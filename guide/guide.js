@@ -51,7 +51,7 @@ const nodes = [...document.querySelectorAll('[data-copy]')];
 const chinese = Object.fromEntries(nodes.map(node => [node.dataset.copy, node.textContent]));
 let lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('diverge_guide_lang') || (navigator.language.startsWith('zh') ? 'zh' : 'en');
 function translate() {
-  lang = lang === 'en' ? 'en' : 'zh';
+  lang = String(lang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
   nodes.forEach(node => { node.textContent = (lang === 'en' ? english : chinese)[node.dataset.copy] || chinese[node.dataset.copy]; });
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
   document.title = lang === 'en' ? 'Diverge · Chess Scanner & Analysis Guide' : '歧路 Diverge · 棋图扫描、分析指南与关于';

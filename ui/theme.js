@@ -1,16 +1,30 @@
 /* Appearance preference only; no engine or game state is touched. */
-import { savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261124-checkup-cards-r2';
+import { savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261130-i18n';
+import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n';
+import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
+
 const themeKey = 'diverge_ui_theme';
 const validThemes = new Set(['light', 'dark']);
 const systemTheme = () => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+const activeLocale = () => normalizeLocale(document.documentElement.lang) || DEFAULT_LOCALE;
 const applyTheme = (theme) => {
   const resolved = validThemes.has(theme) ? theme : systemTheme();
   if (validThemes.has(theme)) document.body.dataset.theme = theme;
   else delete document.body.dataset.theme;
+  const locale = activeLocale();
+  if (!getCachedDict('common', locale)) {
+    void loadNamespace('common', locale).then(() => applyTheme(savedTheme));
+  }
   document.querySelectorAll('[data-theme-toggle]').forEach(button => {
-    const english = document.documentElement.lang.startsWith('en');
-    button.textContent = resolved === 'dark' ? (english ? 'Light' : '浅色') : (english ? 'Dark' : '深色');
-    button.setAttribute('aria-label', english ? `Switch to ${resolved === 'dark' ? 'light' : 'dark'} theme` : `切换为${resolved === 'dark' ? '浅色' : '深色'}界面`);
+    const isDark = resolved === 'dark';
+    button.textContent = translateFromCache('common', locale, isDark ? 'themeLight' : 'themeDark', {}, isDark ? 'Light' : 'Dark');
+    button.setAttribute('aria-label', translateFromCache(
+      'common',
+      locale,
+      isDark ? 'themeSwitchToLight' : 'themeSwitchToDark',
+      {},
+      isDark ? 'Switch to light theme' : 'Switch to dark theme'
+    ));
   });
 };
 const extensionStorage = globalThis.chrome?.storage?.local;

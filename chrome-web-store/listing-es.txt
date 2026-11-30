@@ -1,0 +1,25 @@
+Diverge es una herramienta gratuita y de código abierto para estudiar ajedrez. El análisis se ejecuta localmente en tu navegador y se bloquea automáticamente durante partidas en vivo.
+Revisa una partida terminada de Chess.com o Lichess para comparar lo que recomienda Stockfish con lo que Maia predice que jugaría un humano.
+
+Análisis de partidas con Stockfish 19 y Maia
+Abre la partida de ejemplo de Fischer y ve a 17. Rf1. Las negras pueden capturar una torre en d1, la primera opción de Maia a 1900 Elo con el modelo 5M. Stockfish 19 Lite prefiere 17…Ae6, la jugada que hizo Fischer. Prueba ambas líneas en el tablero. Las flechas azules muestran la elección del módulo y las ámbar las candidatas de Maia.
+
+Analizador PGN gratuito y práctica de errores
+Importa un PGN, pega una partida o abre un enlace público compatible. Sigue el gráfico de evaluación hasta el punto de inflexión, filtra jugadas clave y practica tus errores desde la posición anterior.
+
+Comparte una posición como imagen PNG
+Desde una jugada clave en el estudio, abre Tarjeta para comparar la recomendación de Stockfish con la jugada realizada o la primera opción de Maia. Genera y descarga tarjetas en formato horizontal o vertical directamente en tu dispositivo.
+
+Banco de errores y Revisión del jugador en 4chess.cc
+Guarda trampas intuitivas en tu Banco de errores local y repásalas con práctica espaciada. La Revisión del jugador busca patrones en tus últimas 10 partidas terminadas de Chess.com o Lichess.
+
+Imagen a FEN
+¿Encontraste un diagrama en un artículo o publicación? Haz clic en Escanear página, verifica las piezas y el turno, corrige si hace falta y explora la posición en el estudio.
+
+Análisis local y juego limpio
+El reconocimiento de diagramas, Stockfish y Maia se ejecutan en tu navegador. Las capturas no se suben. Durante partidas en vivo, Diverge desactiva el análisis y limpia flechas y mapas de calor.
+
+Guía: https://4chess.cc/guide/
+Estudio: https://4chess.cc/analysis/?lang=es
+Privacidad: https://4chess.cc/privacy/
+Código fuente: https://github.com/keluoke/4chess

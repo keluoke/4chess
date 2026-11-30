@@ -12,7 +12,7 @@ const server = http.createServer((q, s) => {
     s.end('<!doctype html><html><head><style>button,input,select{font-size:24px;line-height:3;letter-spacing:4px;text-transform:uppercase;min-height:48px;margin:6px}p{margin:22px}</style><link rel="stylesheet" href="/ui/theme.css"><link rel="stylesheet" href="/content/styles.css"></head><body style="background:#ededeb"></body></html>'); return;
   }
   const f = path.join(root, new URL(q.url, 'http://localhost').pathname);
-  s.setHeader('Content-Type', f.endsWith('.js') ? 'application/javascript' : f.endsWith('.css') ? 'text/css' : 'text/plain');
+  s.setHeader('Content-Type', f.endsWith('.js') ? 'application/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.json') ? 'application/json' : 'text/plain');
   if (!f.startsWith(root) || !fs.existsSync(f)) { s.writeHead(404); s.end(); return; }
   fs.createReadStream(f).pipe(s);
 });
@@ -31,9 +31,9 @@ try {
     window.result = { fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', isAvailable: true, turn: 'w', moves: [{ uci: 'e2e4', san: 'e4', prob: 59.3, deltaText: '0.00' }, { uci: 'd2d4', san: 'd4', prob: 27, deltaText: '-0.28' }, { uci: 'g1f3', san: 'Nf3', prob: 8.2, deltaText: '-1.30' }], stockfish: { bestMove: { uci: 'e2e4', san: 'e4' }, scoreCp: 32, score: '+0.32', depth: 8, lines: [{uci:'e2e4', multipv:1, depth:8, scoreCp:32, pv:['e2e4','e7e5','f1c4','b8c6']}, {uci:'d2d4', multipv:2, depth:8, scoreCp:4, pv:['d2d4','g8f6','c2c4','e7e6']}, {uci:'g1f3', multipv:3, depth:8, scoreCp:-98, pv:['g1f3','d7d5','d2d4','g8f6']}] }, comparison: { agreed: true, deltaText: '0.00' }, status: { maia: { state: 'ready', source: 'IndexedDB 缓存' }, stockfish: { state: 'ready' } } };
     panel.update(result, 531);
   });
-  for (const theme of ['light', 'dark']) for (const lang of ['zh', 'en']) for (const [width, height] of [[250, 200], [250, 380], [320, 600], [420, 800]]) {
-    await p.evaluate(({ theme, lang, width, height }) => {
-      panel.open(); panel.userPositioned = true; panel.setLanguage(lang); panel.container.dataset.theme = theme;
+  for (const theme of ['light', 'dark']) for (const lang of ['en', 'zh', 'de', 'ru', 'fr']) for (const [width, height] of [[250, 200], [250, 380], [320, 600], [420, 800]]) {
+    await p.evaluate(async ({ theme, lang, width, height }) => {
+      panel.open(); panel.userPositioned = true; await panel.setLanguage(lang); panel.container.dataset.theme = theme;
       panel.container.style.setProperty('--diverge-panel-width', width + 'px'); panel.container.style.setProperty('--diverge-panel-height', height + 'px');
       panel.setSettings(false); panel.syncPanelSize();
     }, { theme, lang, width, height });

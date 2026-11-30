@@ -28,7 +28,7 @@ try {
 } catch {}
 const { coreVersion: visionCoreVersion, sourceTreeHash: visionSourceTreeHash } = JSON.parse(readFileSync(join(root, 'lib/vision/core-lock.json'), 'utf8'));
 const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
-const entries = ['manifest.json', 'background.js', 'index.html', 'favicon.svg', '_locales', 'analysis', 'content', 'engine', 'lib', 'popup', 'scan', 'offscreen', 'icons', 'ui', 'models', 'guide', 'LICENSE', 'LICENSES', 'THIRD_PARTY_NOTICES.md', 'README.md'];
+const entries = ['manifest.json', 'background.js', 'index.html', 'favicon.svg', '_locales', 'i18n', 'locales', 'analysis', 'content', 'engine', 'lib', 'popup', 'scan', 'offscreen', 'icons', 'ui', 'models', 'guide', 'LICENSE', 'LICENSES', 'THIRD_PARTY_NOTICES.md', 'README.md'];
 
 const excludedPatterns = [
   /\.DS_Store$/,

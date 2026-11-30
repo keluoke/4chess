@@ -1,8 +1,9 @@
 import { CHESS_PIECES_SVG } from './chess-pieces.js';
-import { parseFenBoard, parseUciSquares } from './share-card.js?v=20261124-intuition-labels';
+import { parseFenBoard, parseUciSquares } from './share-card.js?v=20261130-i18n';
 import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261128-review-fixes';
 import { readPgnTags } from '../engine/chess-notation.js?v=20261120-import';
-import { getLang, t } from './i18n.js?v=20261124-intuition-labels';
+import { getLang, t } from './i18n.js?v=20261130-i18n';
+import { intlLocaleFor } from '../i18n/registry.js?v=20261130-i18n';
 import { checkupPlayedAt, FIT_WINDOW_SIZE } from './checkup-insights.js?v=20261124-checkup-cards-r2';
 import {
   CHECKUP_CLOSE_LOG_GAP, CHECKUP_EXAMPLE_POLICY, checkupFitBands, isCheckupFitExample, summarizeCheckupFit
@@ -34,7 +35,7 @@ export function pgnRatingGroups(games = []) {
 export function checkupReportDateRange(games = []) {
   const dates = games.map(checkupPlayedAt);
   if (!dates.length || !dates.every(date => date && Math.abs(date) <= 8.64e15)) return '';
-  const fmt = new Intl.DateTimeFormat(getLang(), { dateStyle: 'medium', timeZone: 'UTC' });
+  const fmt = new Intl.DateTimeFormat(intlLocaleFor(getLang()), { dateStyle: 'medium', timeZone: 'UTC' });
   return fmt.formatRange(Math.min(...dates), Math.max(...dates));
 }
 
@@ -108,7 +109,7 @@ export function checkupScoreSummary(report) {
   return {
     metrics,
     story: !peak ? (report.stability?.density != null ? t('checkupStabilityNoTraps') : '')
-      : phaseLabels.length === 1 ? t('checkupSummaryStory', { count: peak, total: hits, phase: phaseLabels[0].toLocaleLowerCase(getLang()) })
+      : phaseLabels.length === 1 ? t('checkupSummaryStory', { count: peak, total: hits, phase: phaseLabels[0].toLocaleLowerCase(intlLocaleFor(getLang())) })
       : t('checkupSummaryTie', { phase: phaseLabels.join(' / ') }),
     clock: lowClockRate(report.stability)
   };

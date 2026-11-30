@@ -1,0 +1,14 @@
+{
+  "brandName": "Diverge",
+  "uiLanguage": "Język interfejsu",
+  "switchLanguage": "Zmień język",
+  "themeLight": "Jasny",
+  "themeDark": "Ciemny",
+  "themeSwitchToLight": "Przełącz na jasny motyw",
+  "themeSwitchToDark": "Przełącz na ciemny motyw",
+  "hintMaia79m": "Maia 79M: początkowo ok. 159 MiB, większe zużycie pamięci. Ruch może zająć kilka sekund lub dłużej. Wybierz 5M dla szybszej odpowiedzi; pobrane pliki są zapisywane w pamięci podręcznej.",
+  "hintMaia23m": "Maia 23M: początkowo ok. 104 MiB, zwykle wolniejszy niż 5M. Kolejne wizyty korzystają z pamięci podręcznej.",
+  "hintSfStandardExt": "SF19 Standard używa pełnej sieci oceny: początkowo ok. 95 MiB, z dłuższym uruchamianiem i obliczeniami. Ten wybór dotyczy tylko analizy w przeglądarce; pływający panel pozostaje przy SF19 Lite.",
+  "hintSfStandardWeb": "SF19 Standard używa pełnej sieci oceny: początkowo ok. 95 MiB, z dłuższym uruchamianiem i obliczeniami. Wybierz Lite do szybszego przeglądania.",
+  "unknown": "nieznany"
+}

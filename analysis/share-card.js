@@ -3,7 +3,7 @@ import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
 import { intuitionKind } from '../engine/review-policy.js?v=20261120-review';
 import { BOARD_ARROW } from '../ui/board-visuals.js?v=20261124-divergence-cards';
 import { CHESS_PIECES_SVG } from './chess-pieces.js';
-import { getLang, t } from './i18n.js?v=20261124-intuition-labels';
+import { getLang, t } from './i18n.js?v=20261130-i18n';
 import { canvasPng, copyShareLink, drawShareQr, shareQr, SHARE_PAPER } from './share-export.js?v=20261124-divergence-cards';
 
 export const SHARE_CARD_FORMATS = {
@@ -83,26 +83,15 @@ export function buildShareCardSpec(move = {}, {
   const probStr = Number.isFinite(rawProb) ? `${rawProb.toFixed(1)}%` : null;
 
   let headline = '';
-  if (lang === 'en') {
-    if (probStr && humanSan && bestSan && humanSan !== bestSan) {
-      headline = `${elo} Elo: ${probStr} play ${humanSan} — Stockfish plays ${bestSan}`;
-    } else if (bestSan && humanSan && humanSan !== bestSan) {
-      headline = `${moveNum}Stockfish plays ${bestSan} instead of ${humanSan}`;
-    } else if (bestSan) {
-      headline = `${moveNum}Engine best: ${bestSan}`;
-    } else {
-      headline = `${elo} Elo intuition comparison`;
-    }
+  const humanSource = t(usesMaia ? 'shareCardSourceMaia' : 'shareCardSourcePlayed', {}, lang);
+  if (probStr && humanSan && bestSan && humanSan !== bestSan) {
+    headline = t('shareCardHeadlineProb', { elo, prob: probStr, humanSan, bestSan }, lang);
+  } else if (bestSan && humanSan && humanSan !== bestSan) {
+    headline = t('shareCardHeadlineAlt', { moveNum, bestSan, humanSource, humanSan }, lang);
+  } else if (bestSan) {
+    headline = t('shareCardHeadlineBest', { moveNum, bestSan }, lang);
   } else {
-    if (probStr && humanSan && bestSan && humanSan !== bestSan) {
-      headline = `${elo} Elo：${probStr} 会走 ${humanSan} — Stockfish 推荐 ${bestSan}`;
-    } else if (bestSan && humanSan && humanSan !== bestSan) {
-      headline = `${moveNum}Stockfish 推荐 ${bestSan}（${usesMaia ? 'Maia 首选' : '实战'} ${humanSan}）`;
-    } else if (bestSan) {
-      headline = `${moveNum}引擎首选 ${bestSan}`;
-    } else {
-      headline = `${elo} Elo 棋局直觉对比`;
-    }
+    headline = t('shareCardHeadlineFallback', { elo }, lang);
   }
 
   // Stored traps carry confirmed evidence without the review's move-quality fields.
@@ -118,7 +107,7 @@ export function buildShareCardSpec(move = {}, {
   const cleanBlack = String(black || '').replace(/^⚫\s*/, '').trim();
   const players = cleanWhite && cleanBlack ? `${cleanWhite} vs ${cleanBlack}` : '';
   const lossLabel = lossPawns && Number(lossPawns) > 0
-    ? (lang === 'en' ? `Δ -${lossPawns} pawns` : `损耗 -${lossPawns} 兵`)
+    ? t('shareCardDeltaPawns', { lossPawns }, lang)
     : '';
   const subline = [moveNum ? `${moveNum}${playedSan}`.trim() : '', lossLabel, players].filter(Boolean).join(' · ');
 

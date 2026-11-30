@@ -1,10 +1,10 @@
-# Diverge · Chrome Web Store 双语商品文案
+# Diverge · Chrome Web Store 多语言商品文案
 
 以 listing-copy.json 为文案来源；修改后执行 node scripts/sync_store_copy.mjs --write。默认检查不会改文件。
 
-默认语言 English，另填写简体中文商品详情。安装包包含本地化标题与摘要；详细说明仍需分别在商店后台填写。标题不超过 75 字符，摘要不超过 132 字符，以下长度自动核对。
+默认语言 English，另覆盖 Tier 1 多语言商店详情（共 9 种）。安装包包含本地化标题与摘要；详细说明仍需分别在商店后台填写。标题不超过 75 字符，摘要不超过 132 字符，以下长度自动核对。
 
-## English
+## English (en)
 
 名称（71/75）：
 
@@ -53,7 +53,315 @@ Privacy: https://4chess.cc/privacy/
 Source and support: https://github.com/keluoke/4chess
 ```
 
-## 简体中文
+## Español (es)
+
+名称（68/75）：
+
+```text
+Diverge: Análisis Chess.com y Lichess, Stockfish, Maia y Escáner FEN
+```
+
+摘要（120/132）：
+
+```text
+Análisis gratis de Chess.com y Lichess con Stockfish 19 y Maia. Escanea diagramas a FEN. Se bloquea en partidas en vivo.
+```
+
+详细说明（可直接粘贴；同 listing-es.txt）：
+
+```text
+Diverge es una herramienta gratuita y de código abierto para estudiar ajedrez. El análisis se ejecuta localmente en tu navegador y se bloquea automáticamente durante partidas en vivo.
+Revisa una partida terminada de Chess.com o Lichess para comparar lo que recomienda Stockfish con lo que Maia predice que jugaría un humano.
+
+Análisis de partidas con Stockfish 19 y Maia
+Abre la partida de ejemplo de Fischer y ve a 17. Rf1. Las negras pueden capturar una torre en d1, la primera opción de Maia a 1900 Elo con el modelo 5M. Stockfish 19 Lite prefiere 17…Ae6, la jugada que hizo Fischer. Prueba ambas líneas en el tablero. Las flechas azules muestran la elección del módulo y las ámbar las candidatas de Maia.
+
+Analizador PGN gratuito y práctica de errores
+Importa un PGN, pega una partida o abre un enlace público compatible. Sigue el gráfico de evaluación hasta el punto de inflexión, filtra jugadas clave y practica tus errores desde la posición anterior.
+
+Comparte una posición como imagen PNG
+Desde una jugada clave en el estudio, abre Tarjeta para comparar la recomendación de Stockfish con la jugada realizada o la primera opción de Maia. Genera y descarga tarjetas en formato horizontal o vertical directamente en tu dispositivo.
+
+Banco de errores y Revisión del jugador en 4chess.cc
+Guarda trampas intuitivas en tu Banco de errores local y repásalas con práctica espaciada. La Revisión del jugador busca patrones en tus últimas 10 partidas terminadas de Chess.com o Lichess.
+
+Imagen a FEN
+¿Encontraste un diagrama en un artículo o publicación? Haz clic en Escanear página, verifica las piezas y el turno, corrige si hace falta y explora la posición en el estudio.
+
+Análisis local y juego limpio
+El reconocimiento de diagramas, Stockfish y Maia se ejecutan en tu navegador. Las capturas no se suben. Durante partidas en vivo, Diverge desactiva el análisis y limpia flechas y mapas de calor.
+
+Guía: https://4chess.cc/guide/
+Estudio: https://4chess.cc/analysis/?lang=es
+Privacidad: https://4chess.cc/privacy/
+Código fuente: https://github.com/keluoke/4chess
+```
+
+## Русский (ru)
+
+名称（65/75）：
+
+```text
+Diverge: анализ Chess.com и Lichess, Stockfish, Maia и сканер FEN
+```
+
+摘要（125/132）：
+
+```text
+Бесплатный анализ партий Chess.com и Lichess со Stockfish 19 и Maia. Сканирование диаграмм в FEN. Блокировка в живых партиях.
+```
+
+详细说明（可直接粘贴；同 listing-ru.txt）：
+
+```text
+Diverge — бесплатный инструмент с открытым исходным кодом для изучения шахмат. Анализ выполняется локально в браузере и автоматически блокируется во время живых партий.
+Разберите завершённую партию с Chess.com или Lichess, чтобы сравнить рекомендации Stockfish с человеческой интуицией Maia.
+
+Разбор партий со Stockfish 19 и Maia
+Откройте пример партии Фишера и перейдите к 17. Крf1. Чёрные могут забрать ладью на d1 — это первый выбор Maia на уровне 1900 Эло с моделью 5M. Stockfish 19 Lite предпочитает 17…Сe6, как сыграл Фишер. Синие стрелки показывают выбор движка, а янтарные — кандидатов Maia.
+
+Бесплатный анализатор PGN и тренировка ошибок
+Импортируйте PGN, вставьте партию или откройте поддерживаемую публичную ссылку. Переходите к переломным моментам по графику оценки и повторяйте свои ошибки с позиции до хода.
+
+Карточки позиций в PNG
+Создавайте карточки ключевых моментов в формате 16:9 или 3:4 прямо на устройстве, сравнивая выбор Stockfish и Maia.
+
+Банк ошибок и Диагностика игрока на 4chess.cc
+Сохраняйте ловушки интуиции в локальный Банк ошибок для интервального повторения и проверяйте до 10 недавних завершённых партий на Chess.com или Lichess.
+
+Изображение в FEN
+Нашли диаграмму в статье или посте? Нажмите «Сканировать страницу», проверьте расстановку и очередь хода, при необходимости поправьте и откройте позицию в студии.
+
+Локальный расчёт и честная игра
+Распознавание диаграмм, Stockfish и Maia работают в браузере без отправки скриншотов на сервер. Во время активной партии анализ, стрелки и тепловые карты полностью отключаются.
+
+Руководство: https://4chess.cc/guide/
+Студия: https://4chess.cc/analysis/?lang=ru
+Конфиденциальность: https://4chess.cc/privacy/
+Исходный код: https://github.com/keluoke/4chess
+```
+
+## Deutsch (de)
+
+名称（67/75）：
+
+```text
+Diverge: Chess.com & Lichess Analyse, Stockfish, Maia & FEN-Scanner
+```
+
+摘要（119/132）：
+
+```text
+Kostenlose Chess.com & Lichess Partieanalyse mit Stockfish 19 & Maia. Diagramme zu FEN scannen. Im Live-Spiel gesperrt.
+```
+
+详细说明（可直接粘贴；同 listing-de.txt）：
+
+```text
+Diverge ist ein kostenloses Open-Source-Werkzeug für das Schachstudium. Die Analyse läuft lokal in deinem Browser und wird während laufender Partien automatisch gesperrt.
+Überprüfe eine beendete Partie von Chess.com oder Lichess und vergleiche Stockfish-Empfehlungen direkt mit menschlichen Zugprognosen von Maia.
+
+Partieanalyse mit Stockfish 19 und Maia
+Öffne die Fischer-Beispielpartie und gehe zu 17. Kf1. Schwarz kann einen Turm auf d1 schlagen — Maias erste Wahl auf 1900 Elo mit dem 5M-Modell. Stockfish 19 Lite bevorzugt 17…Le6, den Zug von Fischer. Blaue Pfeile zeigen die Engine-Wahl, bernsteinfarbene die Maia-Kandidaten.
+
+Kostenloser PGN-Analyzer und Fehlertraining
+Importiere PGNs, füge Partien ein oder öffne einen unterstützten öffentlichen Link. Nutze das Bewertungsdiagramm, filtere Schlüsselmomente und spiele eigene Fehler ab der Position vor dem Zug nach.
+
+Positionen als PNG teilen
+Erstelle direkt auf deinem Gerät PNG-Karten im Quer- oder Hochformat, um Stockfish mit dem gespielten Zug oder Maias Favoriten zu vergleichen.
+
+Fehlerbank und Spieler-Check auf 4chess.cc
+Speichere Intuitionsfallen in deiner lokalen Fehlerbank für gezieltes Training und analysiere Muster über bis zu 10 beendete Partien auf Chess.com oder Lichess.
+
+Bild zu FEN
+Diagramm in einem Artikel entdeckt? Klicke auf „Seite scannen“, prüfe Figuren und Zugrecht und öffne die Stellung direkt im Studio.
+
+Lokale Berechnung und Fair Play
+Diagrammerkennung, Stockfish und Maia laufen lokal im Browser; Screenshots werden nicht hochgeladen. Während Live-Partien sperrt Diverge Analyse, Pfeile und Heatmaps automatisch.
+
+Anleitung: https://4chess.cc/guide/
+Studio: https://4chess.cc/analysis/?lang=de
+Datenschutz: https://4chess.cc/privacy/
+Quellcode: https://github.com/keluoke/4chess
+```
+
+## Français (fr)
+
+名称（69/75）：
+
+```text
+Diverge : Analyse Chess.com & Lichess, Stockfish, Maia et scanner FEN
+```
+
+摘要（116/132）：
+
+```text
+Analyse gratuite Chess.com & Lichess avec Stockfish 19 et Maia. Scannez des diagrammes en FEN. Verrouillé en partie.
+```
+
+详细说明（可直接粘贴；同 listing-fr.txt）：
+
+```text
+Diverge est un outil gratuit et open source pour étudier les échecs. L’analyse s’exécute localement dans votre navigateur et se verrouille automatiquement pendant les parties en direct.
+Analysez une partie terminée sur Chess.com ou Lichess pour comparer les recommandations de Stockfish aux coups humains prédits par Maia.
+
+Analyse de partie avec Stockfish 19 et Maia
+Ouvrez l’exemple de Fischer et allez à 17. Rf1. Les Noirs peuvent prendre une tour en d1, premier choix de Maia à 1900 Elo avec le modèle 5M. Stockfish 19 Lite préfère 17…Fe6, le coup joué par Fischer. Les flèches bleues indiquent le choix du moteur et les flèches ambre les candidats de Maia.
+
+Analyseur PGN gratuit et entraînement sur vos erreurs
+Importez un PGN, collez une partie ou ouvrez un lien public pris en charge. Suivez le graphique d’évaluation et rejouez vos erreurs depuis la position précédant votre coup.
+
+Partager une position en PNG
+Générez localement des cartes PNG en format paysage ou portrait comparant l’avis de Stockfish au coup joué ou au premier choix de Maia.
+
+Banque d’erreurs et Bilan du joueur sur 4chess.cc
+Enregistrez les pièges d’intuition dans votre Banque d’erreurs locale et détectez des tendances sur vos 10 dernières parties terminées Chess.com ou Lichess.
+
+Image vers FEN
+Repérez un diagramme sur une page web, cliquez sur « Scanner la page », vérifiez les pièces et le trait, puis explorez la position dans le studio.
+
+Analyse locale et fair-play
+La reconnaissance, Stockfish et Maia fonctionnent dans votre navigateur sans envoyer de captures d’écran. En partie en direct, l’analyse, les flèches et les cartes thermiques sont désactivées.
+
+Guide : https://4chess.cc/guide/
+Studio : https://4chess.cc/analysis/?lang=fr
+Confidentialité : https://4chess.cc/privacy/
+Code source : https://github.com/keluoke/4chess
+```
+
+## Português (Brasil) (pt_BR)
+
+名称（67/75）：
+
+```text
+Diverge: Análise Chess.com e Lichess, Stockfish, Maia e Scanner FEN
+```
+
+摘要（117/132）：
+
+```text
+Análise grátis no Chess.com e Lichess com Stockfish 19 e Maia. Converta diagramas em FEN. Bloqueado em jogos ao vivo.
+```
+
+详细说明（可直接粘贴；同 listing-pt-BR.txt）：
+
+```text
+Diverge é uma ferramenta gratuita e de código aberto para estudar xadrez. A análise roda localmente no seu navegador e é bloqueada automaticamente durante partidas ao vivo.
+Revise uma partida encerrada do Chess.com ou Lichess para comparar o que o Stockfish recomenda com o que o Maia prevê que um humano jogaria.
+
+Análise de partidas com Stockfish 19 e Maia
+Abra o exemplo de Fischer e vá para 17. Rf1. As pretas podem capturar uma torre em d1, a primeira escolha do Maia em 1900 Elo com o modelo 5M. O Stockfish 19 Lite prefere 17…Be6, o lance de Fischer. Setas azuis mostram o motor e setas âmbar os candidatos do Maia.
+
+Analisador PGN gratuito e prática de erros
+Importe um PGN, cole uma partida ou abra um link público compatível. Acompanhe o gráfico de avaliação e pratique seus erros a partir da posição anterior ao lance.
+
+Compartilhe uma posição em PNG
+Crie cartões PNG em modo paisagem ou retrato diretamente no seu dispositivo comparando Stockfish e Maia.
+
+Banco de erros e Check-up do jogador em 4chess.cc
+Salve armadilhas intuitivas no seu Banco de erros local com prática espaçada e analise padrões em até 10 partidas recentes encerradas do Chess.com ou Lichess.
+
+Imagem para FEN
+Encontrou um diagrama em um artigo? Clique em Escanear página, confira as peças e a vez de jogar, e explore a posição no estúdio.
+
+Análise local e jogo limpo
+O reconhecimento, Stockfish e Maia rodam no navegador sem enviar capturas de tela. Durante partidas ao vivo, o Diverge bloqueia análises, setas e mapas de calor.
+
+Guia: https://4chess.cc/guide/
+Estúdio: https://4chess.cc/analysis/?lang=pt-BR
+Privacidade: https://4chess.cc/privacy/
+Código-fonte: https://github.com/keluoke/4chess
+```
+
+## Polski (pl)
+
+名称（73/75）：
+
+```text
+Diverge: Analiza partii Chess.com i Lichess, Stockfish, Maia i skaner FEN
+```
+
+摘要（121/132）：
+
+```text
+Darmowa analiza partii Chess.com i Lichess ze Stockfish 19 i Maia. Skanuj diagramy do FEN. Blokada w trakcie gry na żywo.
+```
+
+详细说明（可直接粘贴；同 listing-pl.txt）：
+
+```text
+Diverge to darmowe narzędzie open source do nauki szachów. Analiza działa lokalnie w przeglądarce i automatycznie blokuje się podczas partii na żywo.
+Przejrzyj zakończoną partię z Chess.com lub Lichess i porównaj rekomendacje Stockfish z przewidywaniami ludzkich posunięć Maia.
+
+Analiza partii ze Stockfish 19 i Maia
+Otwórz przykładową partię Fischera i przejdź do 17. Kf1. Czarne mogą zbić wieżę na d1 — to pierwszy wybór Maia przy 1900 Elo w modelu 5M. Stockfish 19 Lite woli 17…Ge6, posunięcie Fischera. Niebieskie strzałki pokazują silnik, a bursztynowe kandydatów Maia.
+
+Darmowy analizator PGN i trening błędów
+Importuj PGN, wklej partię lub otwórz obsługiwany link publiczny. Śledź wykres oceny i powtarzaj swoje błędy z pozycji przed wykonaniem ruchu.
+
+Udostępnianie pozycji jako PNG
+Twórz lokalnie karty PNG w układzie poziomym lub pionowym, porównując ocenę Stockfish z zagranym posunięciem lub wyborem Maia.
+
+Bank błędów i Przegląd gracza na 4chess.cc
+Zapisuj pułapki intuicji w lokalnym Banku błędów i analizuj wzorce w maksymalnie 10 ostatnich zakończonych partiach z Chess.com lub Lichess.
+
+Obraz na FEN
+Znalazłeś diagram w artykule? Kliknij Skanuj stronę, sprawdź bierki i stronę na posunięciu, a następnie otwórz pozycję w studiu.
+
+Lokalne obliczenia i fair play
+Rozpoznawanie diagramów, Stockfish i Maia działają w przeglądarce bez wysyłania zrzutów ekranu. Podczas partii na żywo Diverge wyłącza analizę, strzałki i mapy ciepła.
+
+Przewodnik: https://4chess.cc/guide/
+Studio: https://4chess.cc/analysis/?lang=pl
+Prywatność: https://4chess.cc/privacy/
+Kod źródłowy: https://github.com/keluoke/4chess
+```
+
+## Italiano (it)
+
+名称（67/75）：
+
+```text
+Diverge: Analisi Chess.com e Lichess, Stockfish, Maia e Scanner FEN
+```
+
+摘要（127/132）：
+
+```text
+Analisi gratuita Chess.com e Lichess con Stockfish 19 e Maia. Scansiona diagrammi in FEN. Bloccata durante le partite dal vivo.
+```
+
+详细说明（可直接粘贴；同 listing-it.txt）：
+
+```text
+Diverge è uno strumento gratuito e open source per studiare gli scacchi. L’analisi viene eseguita localmente nel browser e si blocca automaticamente durante le partite dal vivo.
+Rivedi una partita conclusa su Chess.com o Lichess per confrontare i consigli di Stockfish con le mosse umane previste da Maia.
+
+Analisi di partita con Stockfish 19 e Maia
+Apri la partita di esempio di Fischer e vai a 17. Rf1. Il Nero può catturare una torre in d1, prima scelta di Maia a 1900 Elo con il modello 5M. Stockfish 19 Lite preferisce 17…Ae6, la mossa giocata da Fischer. Le frecce blu mostrano il motore e quelle ambra i candidati di Maia.
+
+Analizzatore PGN gratuito e pratica sugli errori
+Importa un PGN, incolla una partita o apri un link pubblico supportato. Segui il grafico di valutazione e riprova i tuoi errori dalla posizione precedente alla mossa.
+
+Condividi una posizione in PNG
+Genera localmente schede PNG in formato orizzontale o verticale confrontando Stockfish con la mossa giocata o la prima scelta di Maia.
+
+Banca degli errori e Check-up giocatore su 4chess.cc
+Salva le trappole intuitive nella Banca degli errori locale e analizza fino a 10 partite recenti concluse su Chess.com o Lichess.
+
+Immagine in FEN
+Hai trovato un diagramma in un articolo? Clicca su Scansiona pagina, controlla pezzi e tratto e apri la posizione nello studio.
+
+Analisi locale e fair play
+Riconoscimento, Stockfish e Maia girano nel browser senza caricare schermate. Durante le partite dal vivo, Diverge disattiva analisi, frecce e mappe termiche.
+
+Guida: https://4chess.cc/guide/
+Studio: https://4chess.cc/analysis/?lang=it
+Privacy: https://4chess.cc/privacy/
+Codice sorgente: https://github.com/keluoke/4chess
+```
+
+## 简体中文 (zh_CN)
 
 名称（48/75）：
 
@@ -105,7 +413,7 @@ Source and support: https://github.com/keluoke/4chess
 
 英文标题覆盖完赛复盘、支持的平台与识图入口。详情用 Fischer 的实战局面说明引擎与人类候选的区别，并说明分享卡片、网页错题本、直觉体检和本地 AI 点评的使用方式。
 
-- English 与简体中文分别填写；不把两个长说明拼成同一语言页面。
+- 各语言分别在 Chrome Web Store 后台对应区域填写；不把多个长说明拼成同一语言页面。
 - 英文截图顺序、30 秒演示与发布草稿见 [英文商店素材](english/README.md)。
 - 单一用途说明、权限理由与 Website Content 数据披露使用 [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md)。
 - 隐私政策：https://4chess.cc/privacy/；指南：https://4chess.cc/guide/。

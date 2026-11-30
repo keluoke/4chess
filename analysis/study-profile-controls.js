@@ -1,5 +1,5 @@
 import { accountKey, DEFAULT_PROFILE_ID, normalizeAccount, normalizeAlias } from './study-store.js?v=20261124-checkup-cards-r2';
-import { t } from './i18n.js?v=20261124-intuition-labels';
+import { t } from './i18n.js?v=20261130-i18n';
 
 function gameAccounts(game) {
   return [game.white, game.black].flatMap((name, index) => {

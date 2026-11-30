@@ -1,7 +1,8 @@
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
 import { EvalChart } from './eval-chart.js?v=20261124-intuition-labels';
-import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261124-intuition-labels';
-import { decodeReviewSnapshot, reviewStoryRows } from './review-snapshot.js?v=20261125-poster-focus';
+import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261130-i18n';
+import { normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n';
+import { decodeReviewSnapshot, reviewStoryRows } from './review-snapshot.js?v=20261130-i18n';
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 
@@ -188,10 +189,15 @@ function renderSnapshot(report, preserved = null) {
 
 const syncSnapshotHeader = () => {
   const lang = getLang();
-  const langBtn = byId('snapshot-lang');
-  if (langBtn) {
-    langBtn.textContent = lang === 'zh' ? 'English' : '中文';
-    langBtn.setAttribute('aria-label', lang === 'zh' ? 'Switch to English' : '切换为中文');
+  const langControl = byId('snapshot-lang');
+  if (langControl) {
+    if (langControl.tagName === 'SELECT') {
+      populateLanguageSelect(langControl, lang);
+      langControl.setAttribute('aria-label', t('uiLanguage'));
+    } else {
+      langControl.textContent = lang === 'zh' ? 'English' : '中文';
+      langControl.setAttribute('aria-label', t('switchLanguage'));
+    }
   }
   document.title = 'Diverge · ' + t('snapshotProvenance');
   const brand = document.querySelector('.snapshot-brand');
@@ -203,22 +209,26 @@ const syncSnapshotHeader = () => {
 window.addEventListener('hashchange', () => location.reload());
 const urlSearch = new URLSearchParams(location.search);
 const urlHash = new URLSearchParams(location.hash.slice(1));
-const explicitLang = urlHash.get('lang') || urlSearch.get('lang');
-initI18n();
-if (explicitLang === 'zh' || explicitLang === 'en') setLanguage(explicitLang);
+const explicitLang = normalizeLocale(urlHash.get('lang') || urlSearch.get('lang'));
+await initI18n();
+if (explicitLang && explicitLang !== getLang()) await setLanguage(explicitLang);
 syncSnapshotHeader();
 
 let loadedReport = null;
 const langBtn = byId('snapshot-lang');
 if (langBtn) {
-  langBtn.onclick = () => {
+  const switchTo = async next => {
     const prev = getViewState?.();
-    const next = getLang() === 'zh' ? 'en' : 'zh';
-    setLanguage(next);
+    await setLanguage(next);
     syncSnapshotHeader();
     if (loadedReport) renderSnapshot(loadedReport, prev);
     else status.textContent = t('snapshotInvalid');
   };
+  if (langBtn.tagName === 'SELECT') {
+    langBtn.onchange = () => { void switchTo(langBtn.value); };
+  } else {
+    langBtn.onclick = () => { void switchTo(getLang() === 'zh' ? 'en' : 'zh'); };
+  }
 }
 
 const status = byId('snapshot-status');

@@ -1,23 +1,23 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta name="description" content="一道来自完赛棋局的国际象棋挑战。先走出你的一步，再看原局选择与 Stockfish 复核首选。">
-  <title>Diverge · 直觉挑战</title>
+  <meta name="description" content="A chess challenge from a finished game. Play your move first, then see what happened in the game and what Stockfish found.">
+  <title>Diverge · Intuition Challenge</title>
   <meta property="og:type" content="website">
-  <meta property="og:locale" content="zh_CN">
-  <meta property="og:title" content="Diverge · 直觉挑战">
-  <meta property="og:description" content="一道来自完赛棋局的国际象棋挑战。先走出你的一步，再看原局选择与 Stockfish 复核首选。">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Diverge · Intuition Challenge">
+  <meta property="og:description" content="A chess challenge from a finished game. Play your move first, then see what happened in the game and what Stockfish found.">
   <meta property="og:image" content="https://4chess.cc/site/challenge-social.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="歧路 Diverge 直觉挑战封面，配有一盘示例棋局。">
+  <meta property="og:image:alt" content="Diverge Intuition Challenge card showing a sample chess position.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Diverge · 直觉挑战">
-  <meta name="twitter:description" content="这一手，你会怎么走？落子后查看原局选择与 Stockfish 复核首选。">
+  <meta name="twitter:title" content="Diverge · Intuition Challenge">
+  <meta name="twitter:description" content="What would you play here? Make a move to compare the game choice with Stockfish.">
   <meta name="twitter:image" content="https://4chess.cc/site/challenge-social.png">
   <link rel="icon" href="../favicon.svg">
   <link rel="stylesheet" href="../ui/theme.css?v=20261025-v115">
@@ -31,7 +31,7 @@
       <a class="snapshot-brand" href="../"><img src="../icons/icon48.png" alt="" width="32" height="32">Diverge</a>
     </header>
     <article class="challenge-panel">
-      <h1 data-i18n="challengeTitle">直觉挑战</h1>
+      <h1 data-i18n="challengeTitle">Intuition Challenge</h1>
       <p id="challenge-status" role="status" tabindex="-1"></p>
       <div id="challenge-play" hidden>
         <div id="challenge-board"></div>
@@ -43,14 +43,14 @@
           </div>
           <p id="challenge-probability" hidden></p>
           <div class="challenge-answer-actions">
-            <a id="challenge-self-test" class="btn-header btn-primary" href="./?tab=checkup" data-i18n="challengeSelfTest">测测你的实战直觉</a>
-            <a id="challenge-analyze" class="btn-header" data-i18n="challengeAnalyze">在工作台分析此局面</a>
-            <button type="button" id="challenge-reset" class="btn-header" data-i18n="challengeRetry">再试一次</button>
+            <a id="challenge-self-test" class="btn-header btn-primary" href="./?tab=checkup" data-i18n="challengeSelfTest">Test your game intuition</a>
+            <a id="challenge-analyze" class="btn-header" data-i18n="challengeAnalyze">Analyze in studio</a>
+            <button type="button" id="challenge-reset" class="btn-header" data-i18n="challengeRetry">Try again</button>
           </div>
         </div>
       </div>
     </article>
   </main>
-  <script type="module" src="./challenge.js?v=20261124-intuition-labels"></script>
+  <script type="module" src="./challenge.js?v=20261130-i18n"></script>
 </body>
 </html>

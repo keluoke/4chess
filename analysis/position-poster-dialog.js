@@ -4,28 +4,9 @@ import { intuitionKind } from '../engine/review-policy.js?v=20261120-review';
 import { whiteEvaluation } from '../engine/position-lines.js';
 import { RATINGS, maiaTrendSeries, probabilities } from './maia-elo-trend.js?v=20261125-position-poster';
 import { canvasPng, copyPng, copyShareLink, downloadPng } from './share-export.js?v=20261124-divergence-cards';
-import { getLang, t } from './i18n.js?v=20261124-intuition-labels';
+import { getLang, t } from './i18n.js?v=20261130-i18n';
 
-const copy = {
-  zh: {
-    starting: '正在请不同段位的棋手看看这步棋…', drawing: '正在把从新手到大师的选择画成海报…',
-    failed: '人类视角暂未算齐，可重试或保存局面。',
-    chart: '人类视角 · 各段位会怎么选', ranges: '从 600 到 2600 分的直觉变化 · Maia 预测',
-    empty: '暂无各段位的选着预测', scan: '扫码在 4chess.cc 试走这个局面',
-    engine: '引擎首选', human: '人类直觉', blind: '全分段盲区', blindNote: '几乎没人想到',
-    even: '均势', white: '白优', black: '黑优', whiteMate: '白方有将杀', blackMate: '黑方有将杀',
-    anchor: '局面分析', source: 'Diverge · 单步复盘'
-  },
-  en: {
-    starting: 'Seeing how players across ratings read this move…', drawing: 'Drawing the rating curve onto your card…',
-    failed: 'The rating curve is incomplete. Retry or save the position as shown.',
-    chart: 'Human perspective · Moves by rating', ranges: 'From 600 to 2600 Elo · Maia predictions',
-    empty: 'Rating predictions unavailable', scan: 'Scan to try this position on 4chess.cc',
-    engine: 'Engine pick', human: 'Human instinct', blind: 'Across-rating blind spot', blindNote: 'Almost nobody finds it',
-    even: 'Even', white: 'White is ahead', black: 'Black is ahead', whiteMate: 'White has mate', blackMate: 'Black has mate',
-    anchor: 'Position analysis', source: 'Diverge · Move review'
-  }
-};
+const posWord = (key, lang) => t(`posPoster${key[0].toUpperCase()}${key.slice(1)}`, {}, lang);
 const byId = id => document.getElementById(id);
 
 export class PositionPosterDialog {
@@ -106,7 +87,7 @@ export class PositionPosterDialog {
     if (!this.current(session)) return;
     const generation = session.generation = (session.generation ?? 0) + 1;
     const current = () => this.current(session) && session.generation === generation;
-    const lang = getLang(), words = copy[lang] ?? copy.en;
+    const lang = getLang(), word = key => posWord(key, lang);
     const { fen, move, history, engine, elo, orientation } = session;
     const board = new ChessBoard(fen);
     const legal = new Map(board.getLegalMoves().map(candidate => [candidate.uci, candidate.san]));
@@ -117,7 +98,7 @@ export class PositionPosterDialog {
     this.canvas.hidden = this.retry.hidden = this.copy.disabled = this.download.disabled = true;
     this.placeholder.hidden = this.progress.hidden = false;
     this.progress.value = 0;
-    this.status.textContent = words.starting;
+    this.status.textContent = word('starting');
     const active = this.app.positionAnalysis;
     const samples = active.eloTrend.samplesFor(engine, { fen, history });
     const bestUci = move.verifiedBestUci || move.bestUci;
@@ -154,7 +135,7 @@ export class PositionPosterDialog {
           }
           if (!current()) return;
           this.progress.value = index + 1;
-          if (index >= 2) this.status.textContent = words.drawing;
+          if (index >= 2) this.status.textContent = word('drawing');
         }
         series = candidates;
       }
@@ -168,24 +149,24 @@ export class PositionPosterDialog {
       const san = move.san || move.playedSan;
       const cp = Number.isFinite(move.evalBeforeCp) && move.evalBefore && move.evalBefore !== '?'
         ? whiteEvaluation({ scoreCp: move.evalBeforeCp, isMate: move.evalBeforeIsMate, score: move.evalBefore }, fen) : null;
-      const outlook = cp ? words[cp.isMate ? (cp.cp > 0 ? 'whiteMate' : 'blackMate')
-        : cp.cp > 0 ? 'white' : cp.cp < 0 ? 'black' : 'even'] + ' ' + cp.text : '';
+      const outlook = cp ? word(cp.isMate ? (cp.cp > 0 ? 'whiteMate' : 'blackMate')
+        : cp.cp > 0 ? 'white' : cp.cp < 0 ? 'black' : 'even') + ' ' + cp.text : '';
       const blind = series.length > 0 && best && RATINGS.every(rating => samples.get(rating)?.get(best.uci) < 3);
       const kind = intuitionKind(move) || (move.divergenceType === 'intuition_trap' && move.divergenceStatus === 'confirmed' &&
         Number.isFinite(move.eslLoss) ? 'trap' : null);
       const poster = {
-        lang, orientation, event: words.source,
-        headline: san ? [moveNumber + san, session.mover].filter(Boolean).join(' · ') : words.anchor,
-        badge: blind ? words.blind : kind ? t('reviewQuality_' + kind, {}, lang) : '',
+        lang, orientation, event: word('source'),
+        headline: san ? [moveNumber + san, session.mover].filter(Boolean).join(' · ') : word('anchor'),
+        badge: blind ? word('blind') : kind ? t('reviewQuality_' + kind, {}, lang) : '',
         subtitle: [session.names, outlook].filter(Boolean).join(' · '),
         move: { fen, bestUci: best?.uci, bestSan: best?.san, maiaTopUci: maia?.uci, maiaTopSan: maia?.san },
-        series, samples, blind, blindUci: best?.uci, blindNote: words.blindNote,
-        chartTitle: words.chart, chartNote: words.ranges, chartUnavailable: words.empty,
-        brand: '4chess.cc/analysis', source: 'Stockfish · Maia-3', scan: words.scan,
+        series, samples, blind, blindUci: best?.uci, blindNote: word('blindNote'),
+        chartTitle: word('chart'), chartNote: word('ranges'), chartUnavailable: word('empty'),
+        brand: '4chess.cc/analysis', source: 'Stockfish · Maia-3', scan: word('scan'),
         qrLink: link.length <= 230 ? link : null,
         legend: [
-          best && { role: 'sf', text: words.engine + ' ' + best.san },
-          maia && { role: 'maia', text: words.human + ' ' + maia.san }
+          best && { role: 'sf', text: word('engine') + ' ' + best.san },
+          maia && { role: 'maia', text: word('human') + ' ' + maia.san }
         ].filter(Boolean)
       };
       if (!await renderPositionPoster(this.canvas, poster, current) || !current()) return;
@@ -194,7 +175,7 @@ export class PositionPosterDialog {
       session.blob = blob;
       this.canvas.hidden = false;
       this.copy.disabled = this.download.disabled = !blob;
-      this.status.textContent = incomplete ? words.failed : '';
+      this.status.textContent = incomplete ? word('failed') : '';
     } catch {
       if (current()) this.status.textContent = t('reviewShareError');
     } finally {

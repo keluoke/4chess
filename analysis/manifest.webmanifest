@@ -1,7 +1,7 @@
 {
-  "name": "歧路 Diverge · 局面分析与棋局复盘",
-  "short_name": "歧路 Diverge",
-  "description": "对比 Stockfish 引擎建议与 Maia 人类直觉，探索网页棋图、FEN 局面、个人分支与完赛棋局。",
+  "name": "Diverge · Chess Analysis & Game Review",
+  "short_name": "Diverge",
+  "description": "Compare Stockfish engine evaluation with Maia human intuition across webpage diagrams, FEN positions, variations, and completed games.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

@@ -19,7 +19,7 @@ const server = http.createServer((req, res) => {
   let file = path.join(root, new URL(req.url, 'http://localhost').pathname);
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
-  res.setHeader('Content-Type', ({ '.html':'text/html', '.js':'application/javascript', '.css':'text/css' })[path.extname(file)] || 'text/plain'); fs.createReadStream(file).pipe(res);
+  res.setHeader('Content-Type', ({ '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.json':'application/json' })[path.extname(file)] || 'text/plain'); fs.createReadStream(file).pipe(res);
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const context = await chromium.launchPersistentContext(path.join(scratch, 'profile'), { channel: 'chromium', headless: process.env.HEADFUL !== '1', locale: 'zh-CN', viewport: { width:1440, height:900 }, args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
@@ -57,7 +57,8 @@ try {
   const linkRect=await about.boundingBox(), panelRect=await panel.boundingBox();
   assert(linkRect.y>=panelRect.y && linkRect.y+linkRect.height<=panelRect.y+panelRect.height,'Settings footer must be reachable within viewport');
   await page.screenshot({path:path.join(screenshots,'settings-small-zh.png')});
-  await drawer.locator('[data-lang="en"]').click();
+  await drawer.locator('#maia-lang-select').selectOption('en');
+  await page.waitForFunction(() => document.querySelector('#maia3-intuition-panel')?.lang === 'en');
   assert.match(await page.locator('#maia-turn-pill').innerText(),/Live/);
   assert.match(await page.locator('#model-switch-hint').innerText(),/Saved/);
   await about.scrollIntoViewIfNeeded(); assert.match(await about.innerText(),/About/);
@@ -135,7 +136,7 @@ try {
   await enginePage.goto(engineFixtureUrl);
   try {
     await enginePage.waitForFunction(()=>document.querySelector('#label-sf-status')?.textContent.includes('WASM'),null,{timeout:20000});
-    await enginePage.waitForFunction(()=>document.querySelector('#maia-moves-container .weui-move-item'),null,{timeout:20000});
+    await enginePage.waitForFunction(()=>document.querySelector('#panel-sf-lines .weui-move-item'),null,{timeout:20000});
     assert.equal(await enginePage.evaluate(()=>crossOriginIsolated),true);
     assert(await enginePage.locator('#maia-sf-arrows-layer line').count()>0);
     assert.doesNotMatch(await enginePage.locator('#label-maia-status').innerText(),/就绪|Ready/);

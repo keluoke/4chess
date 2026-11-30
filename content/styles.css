@@ -296,5 +296,21 @@
   &[data-compact="true"] .weui-insight-box { padding: 6px; }
   &[data-compact="true"] :is(.weui-move-item, .diverge-line-skeleton) { min-height: 25px; padding-block: 3px; }
   &[data-compact="true"] .diverge-pv span:nth-child(n+3) { display: none; }
+  & .weui-select {
+    width: 100%;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--dg-line);
+    border-radius: 6px;
+    background: var(--dg-surface);
+    color: var(--dg-ink);
+    font: inherit;
+    font-size: 12px;
+    max-width: 100%;
+  }
+  & :is(.weui-turn-pill, .weui-moves-header-text, .diverge-list-title, .weui-drawer-label) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }
 @keyframes diverge-loading { from { transform: translateX(0); } to { transform: translateX(185%); } }

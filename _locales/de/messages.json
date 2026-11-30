@@ -1,0 +1,169 @@
+{
+  "extensionName": {
+    "message": "Diverge: Chess.com & Lichess Analyse, Stockfish, Maia & FEN-Scanner",
+    "description": "Extension title"
+  },
+  "extensionDescription": {
+    "message": "Kostenlose Chess.com & Lichess Partieanalyse mit Stockfish 19 & Maia. Diagramme zu FEN scannen. Im Live-Spiel gesperrt.",
+    "description": "Short description"
+  },
+  "actionTitle": {
+    "message": "Diverge · Schachstellungen scannen und vergleichen",
+    "description": "Action icon tooltip"
+  },
+  "checkupBadgeTitle": {
+    "message": "Diverge · Neue beendete Partien zur Analyse"
+  },
+  "popupCheckupTitle": {
+    "message": "Neue beendete Partien"
+  },
+  "popupCheckupOpen": {
+    "message": "Check öffnen"
+  },
+  "popupSubtitle": {
+    "message": "Menschliche Intuition · Engine-Einblick",
+    "description": "Popup subtitle below Diverge"
+  },
+  "statusReady": {
+    "message": "🟢 Beide Engines bereit",
+    "description": "Engine ready status pill"
+  },
+  "floatingPanelTitle": {
+    "message": "Schwebendes Brett-Panel",
+    "description": "Floating panel switch title"
+  },
+  "floatingPanelDesc": {
+    "message": "Genauerer Blick auf jede Stellung",
+    "description": "Floating panel switch description"
+  },
+  "liveEvalTitle": {
+    "message": "Analyse-Overlays"
+  },
+  "liveEvalDesc": {
+    "message": "Maia und Stockfish auf erlaubten Brettern vergleichen"
+  },
+  "btnReviewStudio": {
+    "message": "Analyse-Studio öffnen",
+    "description": "Open review studio button"
+  },
+  "btnLichess": {
+    "message": "Lichess-Analyse",
+    "description": "Open Lichess analysis board"
+  },
+  "btnChesscom": {
+    "message": "Chess.com-Analyse",
+    "description": "Open Chess.com analysis board"
+  },
+  "sectionEnginePrefs": {
+    "message": "Modell- & Download-Einstellungen",
+    "description": "Section header for engine preferences"
+  },
+  "defaultEloLabel": {
+    "message": "Intuitions-Elo",
+    "description": "Default Elo label"
+  },
+  "eloBeginner": {
+    "message": "1100 (Anfänger)",
+    "description": "Elo 1100 label"
+  },
+  "eloIntermediate": {
+    "message": "1500 (Fortgeschritten)",
+    "description": "Elo 1500 label"
+  },
+  "eloClub": {
+    "message": "1900 (Vereinsspieler)",
+    "description": "Elo 1900 label"
+  },
+  "eloMaster": {
+    "message": "2200 (Meister)",
+    "description": "Elo 2200 label"
+  },
+  "dualEngineArchLabel": {
+    "message": "Analyse-Engines",
+    "description": "Dual engine label"
+  },
+  "modelSpecLabel": {
+    "message": "Modellgröße",
+    "description": "Model spec label"
+  },
+  "modelCustomOption": {
+    "message": "Eigene CDN-Adresse",
+    "description": "Custom model option"
+  },
+  "sectionFeatures": {
+    "message": "Kernfunktionen",
+    "description": "Core features section title"
+  },
+  "featureChessformer": {
+    "message": "Sieh, was Spieler deiner Spielstärke ziehen würden",
+    "description": "Chessformer feature"
+  },
+  "featureSliced": {
+    "message": "Brett während der Analyse weiter nutzen",
+    "description": "Sliced computing feature"
+  },
+  "featureLru": {
+    "message": "Vorhandene Analyse beim erneuten Ansehen wiederverwenden",
+    "description": "LRU cache feature"
+  },
+  "reviewOnly": {
+    "message": "Nur zum Lernen"
+  },
+  "popupHeadline": {
+    "message": "Wo weichen Engine und Intuition ab?"
+  },
+  "popupIntro": {
+    "message": "Scanne ein Web-Diagramm oder analysiere eine beendete Partie. Vergleiche beide Perspektiven."
+  },
+  "eloHelp": {
+    "message": "Sieh, was Spieler dieser Stärke ziehen würden"
+  },
+  "modelStandard": {
+    "message": "Standard · 29 MB"
+  },
+  "modelLarge": {
+    "message": "Groß · 109 MB"
+  },
+  "modelCacheHelp": {
+    "message": "Geladene Modelle in diesem Browser wiederverwenden."
+  },
+  "fairPlayNote": {
+    "message": "Im Live-Spiel gesperrt. Analyse wird nach Partieende freigeschaltet."
+  },
+  "firstUseGuide": {
+    "message": "Neu hier? Anleitung lesen ↗"
+  },
+  "firstUseSteps": {
+    "message": "Diagramm scannen oder Analysebrett öffnen → Beide Perspektiven vergleichen"
+  },
+  "aboutCredits": {
+    "message": "Über · Danksagung & Lizenzen"
+  },
+  "sfLite": {
+    "message": "SF19 Lite"
+  },
+  "sfStandardWeb": {
+    "message": "SF19 Standard"
+  },
+  "sfWebHelp": {
+    "message": "Gilt für das Web-Studio. Das schwebende Panel und der Scanner nutzen immer SF19 Lite."
+  },
+  "customModelHelp": {
+    "message": "Die URL muss zur gewählten Maia-Version passen."
+  },
+  "preferencesSaved": {
+    "message": "Gespeichert. Gilt für offene Analysebretter."
+  },
+  "invalidModelUrl": {
+    "message": "HTTPS-Modell-URL eingeben."
+  },
+  "uiLanguage": {
+    "message": "Oberflächensprache"
+  },
+  "sfWebLabel": {
+    "message": "Web-Analyse-Engine"
+  },
+  "popupBrand": {
+    "message": "Diverge"
+  }
+}

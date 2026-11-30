@@ -1,0 +1,25 @@
+Diverge é uma ferramenta gratuita e de código aberto para estudar xadrez. A análise roda localmente no seu navegador e é bloqueada automaticamente durante partidas ao vivo.
+Revise uma partida encerrada do Chess.com ou Lichess para comparar o que o Stockfish recomenda com o que o Maia prevê que um humano jogaria.
+
+Análise de partidas com Stockfish 19 e Maia
+Abra o exemplo de Fischer e vá para 17. Rf1. As pretas podem capturar uma torre em d1, a primeira escolha do Maia em 1900 Elo com o modelo 5M. O Stockfish 19 Lite prefere 17…Be6, o lance de Fischer. Setas azuis mostram o motor e setas âmbar os candidatos do Maia.
+
+Analisador PGN gratuito e prática de erros
+Importe um PGN, cole uma partida ou abra um link público compatível. Acompanhe o gráfico de avaliação e pratique seus erros a partir da posição anterior ao lance.
+
+Compartilhe uma posição em PNG
+Crie cartões PNG em modo paisagem ou retrato diretamente no seu dispositivo comparando Stockfish e Maia.
+
+Banco de erros e Check-up do jogador em 4chess.cc
+Salve armadilhas intuitivas no seu Banco de erros local com prática espaçada e analise padrões em até 10 partidas recentes encerradas do Chess.com ou Lichess.
+
+Imagem para FEN
+Encontrou um diagrama em um artigo? Clique em Escanear página, confira as peças e a vez de jogar, e explore a posição no estúdio.
+
+Análise local e jogo limpo
+O reconhecimento, Stockfish e Maia rodam no navegador sem enviar capturas de tela. Durante partidas ao vivo, o Diverge bloqueia análises, setas e mapas de calor.
+
+Guia: https://4chess.cc/guide/
+Estúdio: https://4chess.cc/analysis/?lang=pt-BR
+Privacidade: https://4chess.cc/privacy/
+Código-fonte: https://github.com/keluoke/4chess

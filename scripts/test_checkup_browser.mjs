@@ -626,8 +626,8 @@ try {
   puzzle.on('pageerror', error => errors.push(error.message));
   const challengeResponse = await puzzle.goto(origin + challengeUrl.pathname + challengeUrl.hash);
   const challengeHtml = await challengeResponse.text();
-  assert.match(challengeHtml, /<meta property="og:title" content="Diverge · 直觉挑战">/);
-  assert.match(challengeHtml, /<meta property="og:description" content="一道来自完赛棋局/);
+  assert.match(challengeHtml, /<meta property="og:title" content="Diverge · Intuition Challenge">/);
+  assert.match(challengeHtml, /<meta property="og:description" content="A chess challenge from a finished game/);
   assert.match(challengeHtml, /<meta name="twitter:card" content="summary_large_image">/);
   const coverUrl = new URL(challengeHtml.match(/<meta property="og:image" content="([^"]+)">/)?.[1]);
   assert.equal(coverUrl.origin, 'https://4chess.cc');

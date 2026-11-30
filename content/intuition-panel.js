@@ -7,222 +7,15 @@ import { engineLines, whiteEvaluation, comparableScoreDelta } from '../engine/po
 import { FairPlayGuard } from './fair-play-guard.js';
 import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { readEnginePreferences, engineExperienceHint } from '../engine/engine-preferences.js';
+import { DEFAULT_LOCALE, guideLangFor, htmlLangFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n';
+import { loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
 
 let appearanceListenerInstalled = false;
-
-const I18N = {
-  zh: {
-    panelTitle: '歧路 Diverge',
-    white: '⚪ 白方',
-    black: '⚫ 黑方',
-    whiteThinking: '⚪ 白方 · 研判中',
-    blackThinking: '⚫ 黑方 · 研判中',
-    btnMore: '设置 (语言/模型/视觉)',
-    btnClose: '最小化到侧边入口',
-    drawerTitle: '复盘偏好',
-    lblLang: '界面语言',
-    lblModelSpec: 'Maia 模型',
-    maiaEngine: 'Maia 3',
-    sfEngine: 'SF19 Lite · 悬浮窗',
-    notStarted: '未启动',
-    connecting: '正在连接...',
-    starting: '启动中...',
-    readyWasm: '就绪 (WASM)',
-    readyLocal: '就绪 (本地 CPU)',
-    initError: '启动异常',
-    eloTitle: '模拟棋手等级',
-    eloDesc: {
-      1100: '1100 · 初学棋手直觉',
-      1500: '1500 · 进阶棋手直觉',
-      1900: '1900 · 俱乐部高手直觉',
-      2200: '2200 · 高等级棋手直觉'
-    },
-    boardVisuals: '棋盘显示',
-    heatmap: 'Maia 落点偏好热力图',
-    arrows: 'Maia 候选箭头',
-    sfArrows: 'Stockfish 最佳箭头',
-    dualIntro: '引擎看质量，Maia 看人类偏好',
-    maiaLegend: '金色实线 · M Maia 预测',
-    sfLegend: '蓝色实线 · ★ 引擎最佳',
-    consensusLegend: '绿色 ★ M · 两者首选一致',
-    heatmapHelp: '暖色越深，Maia 越常选择这个落点；是相对强度，不是胜率或危险程度。',
-    guide: '使用指南与图例 ↗',
-    about: '关于 · 署名与许可 ↗',
-    collapsedTitle: '悬浮窗已收起',
-    collapsedHelp: '保留侧栏覆盖。展开后查看双引擎对比。',
-    expand: '展开分析',
-    sfWebPreference: '网页版复盘引擎',
-    visualLegend: '数值与箭头说明',
-    sfWebOnly: '此选项只影响网页版全盘复盘。悬浮窗始终使用 SF19 Lite。',
-    modelHelp: '首次使用下载所选模型，各版本缓存独立；对局中只保存选择，结束后加载。',
-    modelSaved: '已保存；允许分析时加载所选模型。',
-    candidates: '人类直觉候选着法',
-    whiteCandidates: '白方候选着法',
-    blackCandidates: '黑方候选着法',
-    thinking: '计算中...',
-    consensus: '共识',
-    engineBest: '★ 引擎最优',
-    noLegalMoves: '局面绝杀或无合法着法',
-    readingState: '⏳ 正在读取局面...',
-    consensusBadge: '★ M 人机高度共识',
-    divergenceBadge: '⚠️ 人机着法分歧',
-    intuitionBadge: 'M Maia 直觉首选',
-    evalLabel: '白方评分',
-    deltaLoss: '相对引擎首选的评分变化；负值表示较弱',
-    floatTitle: '歧路 Diverge',
-    btnStandaloneStudio: '全盘分析',
-    fairPlayTitle: '对局进行中 · 公平竞技保护',
-    fairPlayDesc: '为恪守国际象棋反作弊守则，在实时对局进行期间严禁提供任何引擎建议、直觉箭头与意图热力图。',
-    fairPlayUnlockTip: '✓ 对局结束后将自动解锁全盘分析与局面研判',
-    fairPlayLocked: '对局中 · 已锁定'
-  },
-  en: {
-    panelTitle: 'Diverge',
-    white: '⚪ White',
-    black: '⚫ Black',
-    whiteThinking: '⚪ White · Thinking',
-    blackThinking: '⚫ Black · Thinking',
-    btnMore: 'Settings (Language / Elo / Visuals / Model)',
-    btnClose: 'Minimize to Floating Ball',
-    drawerTitle: '⚙️ Settings',
-    lblLang: 'Language:',
-    lblModelSpec: 'Maia model',
-    maiaEngine: 'Maia 3',
-    sfEngine: 'SF19 Lite · Panel',
-    notStarted: 'Not Started',
-    connecting: 'Connecting...',
-    starting: 'Starting...',
-    readyWasm: 'Ready (WASM)',
-    readyLocal: 'Ready (Local CPU)',
-    initError: 'Init Error',
-    eloTitle: 'Simulated player rating',
-    eloDesc: {
-      1100: '1100 · Beginner Intuition',
-      1500: '1500 · Intermediate Intuition',
-      1900: '1900 · Advanced Intuition',
-      2200: '2200 · Higher-rated intuition'
-    },
-    boardVisuals: 'Visual Overlays',
-    heatmap: 'Maia destination heatmap',
-    arrows: 'Maia candidate arrows',
-    sfArrows: 'Stockfish best-move arrow',
-    dualIntro: 'Stockfish quality · Maia likelihood',
-    maiaLegend: 'Gold solid · M Maia prediction',
-    sfLegend: 'Blue solid · ★ Engine best',
-    consensusLegend: 'Green ★ M · Both favor the same move',
-    heatmapHelp: 'Warmer squares are more common Maia destinations. Relative intensity, not win probability or danger.',
-    guide: 'Guide & visual legend ↗',
-    about: 'About · Credits & licenses ↗',
-    collapsedTitle: 'Panel collapsed',
-    collapsedHelp: 'Sidebar cover remains. Expand to compare both engines.',
-    expand: 'Expand analysis',
-    sfWebPreference: 'Web review engine',
-    visualLegend: 'Scores & arrow guide',
-    sfWebOnly: 'This choice applies to the web review studio. The floating panel always uses SF19 Lite.',
-    modelHelp: 'Downloads on first use; each model is cached separately. During a live game, selection is saved and loading waits until it ends.',
-    modelSaved: 'Saved; the selected model loads when analysis is permitted.',
-    candidates: 'Candidate Moves',
-    whiteCandidates: 'White Candidates',
-    blackCandidates: 'Black Candidates',
-    thinking: 'Thinking...',
-    consensus: 'Best',
-    engineBest: '★ Engine Best',
-    noLegalMoves: 'Checkmate or no legal moves',
-    readingState: '⏳ Reading position...',
-    consensusBadge: '★ M High Consensus',
-    divergenceBadge: '⚠️ Engine Divergence',
-    intuitionBadge: 'M Maia Intuition',
-    evalLabel: 'White eval',
-    deltaLoss: 'Score change from the engine best; negative means weaker',
-    floatTitle: 'Diverge',
-    btnStandaloneStudio: 'Full Game Analysis',
-    fairPlayTitle: 'Live Game Active · Fair Play Guard',
-    fairPlayDesc: 'Per Fair Play Anti-Cheat rules, engine assistance, candidate arrows, and attention heatmaps are strictly disabled during live matches.',
-    fairPlayUnlockTip: '✓ Unlocks automatically upon game conclusion',
-    fairPlayLocked: 'Live Match · Locked'
-  }
-};
-
-Object.assign(I18N.zh, {
-  waiting: '等待棋盘 · 未启动', unknown: '正在确认对局状态 · 分析暂停',
-  reading: '允许分析 · 正在读取局面', concluded: '对局已结束 · 正在读取局面',
-  protectedHelp: '对局结束后自动恢复复盘。', unknownHelp: '确认已完赛或进入分析台后自动恢复。',
-  waitingHelp: '打开分析台或已完赛棋谱即可开始。',
-  positionLabel: '当前局面', prediction: 'Maia 预测', likelihood: '选择率', loss: '评分变化',
-  probabilityHelp: '选择率是 Maia 对目标等级棋手的预测，不是胜率或该局面的实测统计。',
-  scoreHelp: '评分以兵为单位，正值对白方有利。Δ 是当前行棋方相对引擎首选的评分差。— 表示尚无评分。',
-  preview: '预览箭头', previewHelp: '悬停、聚焦或点击候选可预览箭头；再次点击取消。',
-  expandDetails: '展开详情', displaySettings: '棋盘显示', resetPosition: '恢复默认位置',
-  collapseContent: '收起内容（保留侧栏）', hidePanel: '隐藏面板（从扩展菜单恢复）',
-  dragHint: '拖动标题可移动面板；可在设置中恢复默认位置。',
-  languageHelp: '语言与帮助', modelGroup: '模型与性能', webAdvanced: '网页版复盘偏好',
-  lightModel: '轻量', balancedModel: '均衡', largeModel: '更大模型',
-  retry: '重试', retryMaia: '重试 Maia 下载', retrySf: '重试引擎', switchLight: '切换轻量 5M',
-  downloadingHelp: '首次下载，完成后缓存在浏览器；下次无需重复下载。',
-  loadingModel: '正在准备直觉预测', sfOnly: '引擎结果可用 · 直觉预测尚未就绪',
-  maiaOnly: '仅直觉预测 · 暂无质量评分', failedMaia: '直觉模型加载失败',
-  failedSf: '质量引擎启动失败', retrying: '正在重试…',
-  applied: '已应用', selected: '已选择', cached: '已缓存',
-  openPosition: '在工作台打开当前局面', openGame: '免费全盘分析', freePosition: '免费局面深析',
-  extracting: '正在提取棋谱…', opening: '正在打开工作台…',
-  openFailed: '未能打开工作台，请重试。', noMoves: '未能取得完整的完赛棋谱。可以重试，或打开当前局面。',
-  saveFailed: '设置保存失败，请重试。',
-  importGame: '导入 PGN / 打开工作台',
-  sameChoice: '双引擎一致', differentChoice: '首选不同 · 评分待确认', closeChoice: '首选不同 · 评分接近',
-  notableChoice: '直觉着法存在评分损失', humanChoice: 'Maia 预测首选',
-  compactLocked: '分析已暂停', compactLoading: '正在准备分析…',
-  engines: '引擎详情', selectRating: '调整模拟棋手等级',
-  positionOpened: '已在新标签页打开当前局面', gameOpened: '已在新标签页打开全盘分析',
-  studioOpened: '已打开工作台，可导入 PGN',
-  sfLines: 'Stockfish 19 Lite', maiaLines: 'Maia 人类直觉', outsideTop: '未进引擎前三 · 暂无评分',
-  evaluationPending: '暂无可比评分', theme: '主题', systemTheme: '跟随系统', lightTheme: '浅色', darkTheme: '深色',
-  customElo: '自定义等级分…', strongGap: '本次搜索中领先次优 {gap} 兵。',
-  sharedFirst: '{move} 是引擎首选，Maia 预测选择率 {prob}%。',
-  comparedMoves: 'Maia 首选 {maia}，引擎首选 {sf}。',
-  moveLoss: '{move} 较引擎首选低 {gap} 兵。', estimatedLoss: '补算估计 {move} 较引擎首选低约 {gap} 兵。',
-  mateDifference: '请对照将杀评分和续着。', higherRank: '引擎第 {rank} 位',
-  partialSearch: '正在比较…'
-});
-Object.assign(I18N.en, {
-  waiting: 'Waiting for a board · Not started', unknown: 'Verifying game state · Analysis paused',
-  reading: 'Analysis permitted · Reading position', concluded: 'Game ended · Reading position',
-  protectedHelp: 'Review resumes automatically when the game ends.', unknownHelp: 'Resumes after a verified game end or on an analysis board.',
-  waitingHelp: 'Open an analysis board or a completed game to begin.',
-  positionLabel: 'Current position', prediction: 'Maia prediction', likelihood: 'Choice %', loss: 'Score Δ',
-  probabilityHelp: 'Maia predicts choices at the target rating. This is not win probability or observed statistics for this position.',
-  scoreHelp: 'Scores are in pawns, positive for White. Δ is relative to the engine’s best move for the side to move. — means unscored.',
-  preview: 'Preview arrow', previewHelp: 'Hover, focus or click a candidate to preview. Click again to clear.',
-  expandDetails: 'Expand details', displaySettings: 'Board display', resetPosition: 'Reset position',
-  collapseContent: 'Collapse content (keep sidebar)', hidePanel: 'Hide (restore from extension menu)',
-  dragHint: 'Drag the title to move the panel. Reset its position in Settings.',
-  languageHelp: 'Language & help', modelGroup: 'Model & performance', webAdvanced: 'Web review preferences',
-  lightModel: 'Light', balancedModel: 'Balanced', largeModel: 'Larger model',
-  retry: 'Retry', retryMaia: 'Retry Maia download', retrySf: 'Retry engine', switchLight: 'Switch to light 5M',
-  downloadingHelp: 'First download; cached in your browser for later visits.',
-  loadingModel: 'Preparing intuition predictions', sfOnly: 'Engine available · Intuition not ready',
-  maiaOnly: 'Intuition only · Quality score unavailable', failedMaia: 'Intuition model failed to load',
-  failedSf: 'Quality engine failed to start', retrying: 'Retrying…',
-  applied: 'Applied', selected: 'Selected', cached: 'Cached',
-  openPosition: 'Open position in studio', openGame: 'Free Full Game Analysis', freePosition: 'Free Deep Analysis',
-  extracting: 'Extracting game…', opening: 'Opening studio…',
-  openFailed: 'Could not open the studio. Please retry.', noMoves: 'Could not load the complete finished game. Retry or open the current position.',
-  saveFailed: 'Could not save preferences. Please retry.',
-  importGame: 'Import PGN / Open studio',
-  sameChoice: 'Both engines agree', differentChoice: 'Different choices · Score pending', closeChoice: 'Different choices · Similar scores',
-  notableChoice: 'Intuition move loses evaluation', humanChoice: 'Maia predicted choice',
-  compactLocked: 'Analysis paused', compactLoading: 'Preparing analysis…',
-  engines: 'Engine details', selectRating: 'Change simulated player rating',
-  positionOpened: 'Opened current position in a new tab', gameOpened: 'Opened full game analysis in a new tab',
-  studioOpened: 'Opened the studio for PGN import',
-  sfLines: 'Stockfish 19 Lite', maiaLines: 'Maia Human Intuition', outsideTop: 'Outside the engine’s top three · Unscored',
-  evaluationPending: 'Comparable scores unavailable', theme: 'Theme', systemTheme: 'System', lightTheme: 'Light', darkTheme: 'Dark',
-  customElo: 'Custom rating…', strongGap: 'Leads the second choice by {gap} pawns in this search.',
-  sharedFirst: '{move} is the engine’s first choice. Maia predicts a {prob}% choice rate.',
-  comparedMoves: 'Maia favors {maia}. The engine favors {sf}.',
-  moveLoss: '{move} trails the engine’s top move by {gap} pawns.', estimatedLoss: 'A follow-up search puts {move} about {gap} pawns behind.',
-  mateDifference: 'See the mate scores and continuations.', higherRank: 'Engine rank {rank}',
-  partialSearch: 'Comparing…'
-});
+const initialPanelLocale = resolveLocale();
+await Promise.all([
+  loadNamespace('panel', initialPanelLocale),
+  loadNamespace('common', initialPanelLocale)
+]);
 
 export class IntuitionPanel {
   constructor({ onEloChange, onToggleChange, onMoveHover, onModelLoaded, onRetryEngine, onCdnSave, onOpenStandaloneAnalysis }) {
@@ -247,7 +40,7 @@ export class IntuitionPanel {
     this.enginePreferences = { maiaVariant: '5m', stockfishVariant: 'lite' };
     this.isFairPlayLocked = false;
     this.currentElo = 1900;
-    this.lang = (navigator.language && navigator.language.startsWith('zh')) ? 'zh' : 'en';
+    this.lang = initialPanelLocale;
 
     this.currentData = null;
     this.viewState = 'reading';
@@ -278,8 +71,8 @@ export class IntuitionPanel {
       if (val && val !== this.currentElo) {
         this.setElo(val, false);
       }
-      if (res?.maia3_lang && res.maia3_lang !== this.lang) {
-        this.setLanguage(res.maia3_lang);
+      if (res?.maia3_lang && normalizeLocale(res.maia3_lang) && normalizeLocale(res.maia3_lang) !== this.lang) {
+        void this.setLanguage(res.maia3_lang);
       }
       if (res?.maia3_panel_pos && this.container) {
         try {
@@ -369,7 +162,7 @@ export class IntuitionPanel {
     this.fab.className = 'weui-float-ball';
     this.fab.setAttribute('role', 'button');
     this.fab.setAttribute('tabindex', '0');
-    this.fab.title = this.lang === 'zh' ? '打开 歧路 Diverge 悬浮面板 (点击恢复)' : 'Open Diverge Panel';
+    this.fab.title = this.t('fabTitle');
     this.fab.innerHTML = `
       <span class="weui-float-dot"></span>
       <span class="weui-float-icon">
@@ -518,13 +311,10 @@ export class IntuitionPanel {
           <button type="button" id="weui-btn-drawer-close" class="weui-drawer-close">✕</button>
         </div>
 
-        <!-- 1. Language Toggle -->
+        <!-- 1. Language Selector -->
         <div class="weui-drawer-item">
           <div class="weui-drawer-label" id="lbl-lang">${this.t('lblLang')}</div>
-          <div class="weui-segmented-bar" style="height: 28px;">
-            <button type="button" class="weui-segment ${this.lang === 'zh' ? 'active' : ''}" data-lang="zh">简体中文</button>
-            <button type="button" class="weui-segment ${this.lang === 'en' ? 'active' : ''}" data-lang="en">English</button>
-          </div>
+          <select id="maia-lang-select" class="weui-select" aria-labelledby="lbl-lang"></select>
         </div>
 
         <!-- 2. Elo Rating Selector -->
@@ -539,7 +329,7 @@ export class IntuitionPanel {
             <button type="button" class="weui-segment ${this.currentElo === 1900 ? 'active' : ''}" data-elo="1900">1900</button>
             <button type="button" class="weui-segment ${this.currentElo === 2200 ? 'active' : ''}" data-elo="2200">2200</button>
           </div>
-          <div id="maia-elo-desc" class="weui-cell-desc" style="padding: 2px 2px 0 2px;">${this.t('eloDesc')[this.currentElo] || ''}</div>
+          <div id="maia-elo-desc" class="weui-cell-desc" style="padding: 2px 2px 0 2px;">${this.eloDescription(this.currentElo)}</div>
           <input type="range" id="maia-elo-slider" min="600" max="2600" step="50" value="${this.currentElo}" class="weui-slider" />
         </div>
 
@@ -608,7 +398,7 @@ export class IntuitionPanel {
           </div>
           <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--dg-muted);">
             <span id="cdn-bytes-label">0 / 28.0 MB</span>
-            <span id="lbl-cdn-cache-tag">${this.lang === 'zh' ? '完成后缓存在浏览器' : 'Cached after download'}</span>
+            <span id="lbl-cdn-cache-tag">${this.t('cachedAfterDownload')}</span>
           </div>
         </div>
 
@@ -880,7 +670,7 @@ export class IntuitionPanel {
     this.syncCompactSummary();
     this.syncAction();
     this.container.querySelectorAll('a[href*="4chess.cc/guide"]').forEach(link => {
-      const url = new URL(link.href); url.searchParams.set('lang', this.lang); link.href = url.href;
+      const url = new URL(link.href); url.searchParams.set('lang', guideLangFor(this.lang)); link.href = url.href;
     });
   }
 
@@ -931,8 +721,7 @@ export class IntuitionPanel {
       if (eloVal) eloVal.textContent = val;
       if (eloSlider) eloSlider.value = val;
       if (eloDesc) {
-        const descMap = this.t('eloDesc');
-        eloDesc.textContent = descMap[val] || (this.lang === 'zh' ? `当前: ${val} 等级分直觉` : `Target: ${val} Elo Intuition`);
+        eloDesc.textContent = this.eloDescription(val);
       }
       segments.forEach(b => {
         b.classList.toggle('active', parseInt(b.dataset.elo, 10) === val);
@@ -978,15 +767,15 @@ export class IntuitionPanel {
       });
     }
 
-    // Language Segmented Control in Drawer
-    const langBtns = this.container.querySelectorAll('[data-lang]');
-    langBtns.forEach(btn => {
-      btn.addEventListener('click', (e) => {
+    // Language Selector in Drawer
+    const langSelect = this.container.querySelector('#maia-lang-select');
+    if (langSelect) {
+      populateLanguageSelect(langSelect, this.lang);
+      langSelect.addEventListener('change', (e) => {
         e.stopPropagation();
-        const selectedLang = btn.dataset.lang;
-        this.setLanguage(selectedLang);
+        void this.setLanguage(e.target.value);
       });
-    });
+    }
 
     // 3. Elo Segmented Tabs & Slider (Inside Settings Drawer)
     const segments = this.container.querySelectorAll('.weui-segment[data-elo]');
@@ -1000,8 +789,7 @@ export class IntuitionPanel {
         btn.classList.toggle('active', isMatch);
       });
       if (eloDesc) {
-        const descMap = this.t('eloDesc');
-        eloDesc.textContent = descMap[elo] || (this.lang === 'zh' ? `当前: ${elo} 等级分直觉` : `Target: ${elo} Elo Intuition`);
+        eloDesc.textContent = this.eloDescription(elo);
       }
     };
 
@@ -1208,7 +996,7 @@ export class IntuitionPanel {
     const stateText = name => {
       if (this.isFairPlayLocked) return this.t('notStarted');
       const state = this.lastEngineStatus?.[name]?.state;
-      return state === 'ready' ? (this.lang === 'zh' ? '就绪' : 'Ready') : state === 'error' ? (this.lang === 'zh' ? '失败' : 'Failed') : state === 'uninitialized' || !state ? this.t('notStarted') : state === 'downloading' ? `${this.lastEngineStatus[name].percent || 0}%` : this.t('starting');
+      return state === 'ready' ? this.t('statusReadyShort') : state === 'error' ? this.t('statusFailedShort') : state === 'uninitialized' || !state ? this.t('notStarted') : state === 'downloading' ? `${this.lastEngineStatus[name].percent || 0}%` : this.t('starting');
     };
     summary.textContent = `Maia ${stateText('maia')} · SF ${stateText('stockfish')}`;
     summary.title = this.t('engines');
@@ -1291,8 +1079,8 @@ export class IntuitionPanel {
       } else if (state === 'ready') {
         if (dotMaia) dotMaia.className = 'weui-status-dot status-ready';
         if (labelMaia) {
-          const sourceLabel = source === 'IndexedDB 缓存' ? (this.lang === 'zh' ? '缓存' : 'Cache') : source;
-          labelMaia.textContent = this.lang === 'zh' ? `就绪 (${sourceLabel || '本地'})` : `Ready (${sourceLabel || 'Local'})`;
+          const sourceLabel = source === 'IndexedDB 缓存' ? this.t('cacheShort') : source;
+          labelMaia.textContent = this.t('readySource', { source: sourceLabel || this.t('localShort') });
           labelMaia.className = 'weui-cell__ft status-green';
         }
         if (cdnCard) cdnCard.style.display = 'none';
@@ -1300,12 +1088,12 @@ export class IntuitionPanel {
         const progress = percent == null ? loadedMB + ' MiB' : percent + '%';
         if (dotMaia) dotMaia.className = 'weui-status-dot status-loading';
         if (labelMaia) {
-          labelMaia.textContent = this.lang === 'zh' ? `下载中 ${progress}` : `Downloading ${progress}`;
+          labelMaia.textContent = this.t('downloadingProgress', { progress });
           labelMaia.className = 'weui-cell__ft';
         }
         if (cdnCard) {
           cdnCard.style.display = 'block';
-          if (cdnStatusLabel) cdnStatusLabel.textContent = this.lang === 'zh' ? `CDN 传输中 (${progress})` : `Downloading (${progress})`;
+          if (cdnStatusLabel) cdnStatusLabel.textContent = this.t('cdnDownloadingProgress', { progress });
           if (cdnSpeedLabel) cdnSpeedLabel.textContent = speed ? `${speed} MB/s` : '-- MB/s';
           if (cdnBarFill) cdnBarFill.style.width = `${percent ?? 0}%`;
           if (cdnBytesLabel) cdnBytesLabel.textContent = `${loadedMB} / ${totalMB} MB`;
@@ -1320,7 +1108,7 @@ export class IntuitionPanel {
       } else {
         if (dotMaia) dotMaia.className = 'weui-status-dot status-loading';
         if (labelMaia) {
-          labelMaia.textContent = status.maia.stage === 'cache' ? (this.lang === 'zh' ? '读取缓存中…' : 'Reading cache…') : status.maia.stage === 'preparing' ? (this.lang === 'zh' ? '初始化模型…' : 'Preparing model…') : this.t('connecting');
+          labelMaia.textContent = status.maia.stage === 'cache' ? this.t('readingCache') : status.maia.stage === 'preparing' ? this.t('preparingModel') : this.t('connecting');
           labelMaia.className = 'weui-cell__ft';
         }
         if (cdnCard) cdnCard.style.display = 'none';
@@ -1364,9 +1152,12 @@ export class IntuitionPanel {
     this.syncCompactSummary();
   }
 
-  t(key) {
-    const dict = I18N[this.lang] || I18N.zh;
-    return dict[key] || '';
+  t(key, params = {}) {
+    return translateFromCache('panel', this.lang, key, params, '');
+  }
+
+  eloDescription(elo) {
+    return this.t(`eloDesc_${elo}`) || this.t('eloCustomTarget', { elo });
   }
 
   _appendFormattedText(container, text) {
@@ -1413,14 +1204,19 @@ export class IntuitionPanel {
     return whiteCp > 0 ? `+${pawns}` : pawns;
   }
 
-  setLanguage(lang) {
-    this.lang = lang;
-    this._setStorage({ maia3_lang: lang });
+  async setLanguage(lang) {
+    const normalized = normalizeLocale(lang);
+    if (!normalized) return;
+    this.lang = normalized;
+    this._setStorage({ maia3_lang: normalized });
 
-    const langBtns = this.container.querySelectorAll('[data-lang]');
-    langBtns.forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.lang === lang);
-    });
+    await Promise.all([
+      loadNamespace('panel', normalized),
+      loadNamespace('common', normalized)
+    ]);
+
+    const langSelect = this.container?.querySelector('#maia-lang-select');
+    if (langSelect) populateLanguageSelect(langSelect, normalized);
 
     this.applyLanguage();
 
@@ -1431,7 +1227,9 @@ export class IntuitionPanel {
 
   applyLanguage() {
     if (!this.container) return;
-    this.container.lang = this.lang === 'zh' ? 'zh-CN' : 'en';
+    this.container.lang = htmlLangFor(this.lang);
+    const langSelect = this.container.querySelector('#maia-lang-select');
+    if (langSelect) populateLanguageSelect(langSelect, this.lang);
     const labels = {
       'txt-panel-title': 'panelTitle', 'txt-drawer-title': 'drawerTitle', 'lbl-lang': 'lblLang',
       'lbl-model-spec': 'lblModelSpec', 'lbl-elo-title': 'eloTitle', 'lbl-visuals-title': 'boardVisuals',
@@ -1444,9 +1242,9 @@ export class IntuitionPanel {
       const button = this.container.querySelector('#' + id); button.title = this.t(key); button.setAttribute('aria-label', this.t(key));
     }
     const close = this.container.querySelector('#weui-btn-drawer-close');
-    close.setAttribute('aria-label', this.lang === 'zh' ? '关闭设置' : 'Close settings');
+    close.setAttribute('aria-label', this.t('closeSettings'));
     this.container.querySelector('#txt-panel-title').title = this.t('dragHint');
-    this.container.querySelector('#maia-elo-desc').textContent = this.t('eloDesc')[this.currentElo] || `${this.currentElo} Elo`;
+    this.container.querySelector('#maia-elo-desc').textContent = this.eloDescription(this.currentElo);
     for (const [variant, key] of [['5m', 'lightModel'], ['23m', 'balancedModel'], ['79m', 'largeModel']]) {
       const button = this.container.querySelector(`[data-model="${variant}"]`);
       const size = { '5m': '28 MiB', '23m': '104 MiB', '79m': '159 MiB' }[variant];
@@ -1543,7 +1341,7 @@ export class IntuitionPanel {
       this.container.querySelector('#maia-moves-header-text').textContent = this.t('positionLabel');
       this.container.querySelector('#maia-inference-time').textContent = '';
       const pill = this.container.querySelector('#maia-turn-pill');
-      pill.textContent = phase === 'live' ? `🛡️ ${this.lang === 'zh' ? '对局中' : 'Live'}` : this.t(phase === 'lobby' ? 'notStarted' : 'compactLocked');
+      pill.textContent = phase === 'live' ? `🛡️ ${this.t('liveShort')}` : this.t(phase === 'lobby' ? 'notStarted' : 'compactLocked');
       pill.title = this.protectionCopy().title;
       const area = this.container.querySelector('#maia-moves-container');
       const banner = document.createElement('div'); banner.className = 'weui-fair-play-banner';
@@ -1792,15 +1590,14 @@ export class IntuitionPanel {
     textEl.replaceChildren();
 
     if (blunderInfo) {
-      const isZh = this.lang === 'zh';
-      const sideText = blunderInfo.turn === 'w' ? (isZh ? '白方' : 'White') : (isZh ? '黑方' : 'Black');
+      const sideText = this.t(blunderInfo.turn === 'w' ? 'insightWhite' : 'insightBlack');
       const probText = blunderInfo.humanProbability ? `${blunderInfo.humanProbability}%` : null;
 
       const line1 = document.createElement('div');
-      const label1 = document.createTextNode(isZh ? '实战' : 'Played by ');
+      const label1 = document.createTextNode(this.t('insightPlayedBy'));
       const sideEl = document.createElement('strong');
       sideEl.textContent = sideText;
-      const labelMid = document.createTextNode(isZh ? '走棋: ' : ': ');
+      const labelMid = document.createTextNode(this.t('insightPlayedColon'));
       const playedEl = document.createElement('strong');
       playedEl.style.color = 'var(--dg-red)';
       playedEl.textContent = blunderInfo.san || '';
@@ -1809,7 +1606,7 @@ export class IntuitionPanel {
 
       if (probText) {
         const probSpan = document.createElement('span');
-        probSpan.textContent = ` (${isZh ? '直觉概率 ' : 'Intuition: '}`;
+        probSpan.textContent = this.t('insightIntuitionPrefix');
         const probStrong = document.createElement('strong');
         probStrong.textContent = probText;
         probSpan.appendChild(probStrong);
@@ -1817,19 +1614,19 @@ export class IntuitionPanel {
         line1.appendChild(probSpan);
       }
 
-      const recLabel = document.createTextNode(isZh ? '，而引擎推荐最优走法为 ' : ', while Engine recommends ');
+      const recLabel = document.createTextNode(this.t('insightEngineRec'));
       const bestEl = document.createElement('strong');
       bestEl.style.color = 'var(--dg-green)';
       bestEl.textContent = blunderInfo.bestSan || '';
       line1.append(recLabel, bestEl);
-      line1.appendChild(document.createTextNode('。'));
+      line1.appendChild(document.createTextNode(this.t('insightSentenceEnd')));
 
       const line2 = document.createElement('div');
       line2.style.marginTop = '3px';
       line2.style.fontSize = '11px';
       line2.style.color = 'var(--dg-muted)';
 
-      const lossLabel = document.createTextNode(isZh ? '局面损耗: ' : 'Centipawn loss: ');
+      const lossLabel = document.createTextNode(this.t('insightLossLabel'));
       const lossEl = document.createElement('strong');
       lossEl.style.color = 'var(--dg-red)';
       lossEl.textContent = `${blunderInfo.lossPawns || 0}`;
@@ -1838,9 +1635,7 @@ export class IntuitionPanel {
       const opponentTurn = blunderInfo.turn === 'w' ? 'b' : 'w';
       const evalAfterStr = this.formatWhiteScore({ score: blunderInfo.evalAfter, scoreCp: blunderInfo.evalAfterCp }, opponentTurn);
 
-      const lossUnit = document.createTextNode(isZh
-        ? ` 兵 (局势变动: ${evalBeforeStr} ➔ ${evalAfterStr})`
-        : ` (${evalBeforeStr} ➔ ${evalAfterStr})`);
+      const lossUnit = document.createTextNode(this.t('insightLossUnit', { before: evalBeforeStr, after: evalAfterStr }));
 
       line2.append(lossLabel, lossEl, lossUnit);
       textEl.append(line1, line2);

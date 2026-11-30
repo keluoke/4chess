@@ -1,0 +1,25 @@
+Diverge ist ein kostenloses Open-Source-Werkzeug für das Schachstudium. Die Analyse läuft lokal in deinem Browser und wird während laufender Partien automatisch gesperrt.
+Überprüfe eine beendete Partie von Chess.com oder Lichess und vergleiche Stockfish-Empfehlungen direkt mit menschlichen Zugprognosen von Maia.
+
+Partieanalyse mit Stockfish 19 und Maia
+Öffne die Fischer-Beispielpartie und gehe zu 17. Kf1. Schwarz kann einen Turm auf d1 schlagen — Maias erste Wahl auf 1900 Elo mit dem 5M-Modell. Stockfish 19 Lite bevorzugt 17…Le6, den Zug von Fischer. Blaue Pfeile zeigen die Engine-Wahl, bernsteinfarbene die Maia-Kandidaten.
+
+Kostenloser PGN-Analyzer und Fehlertraining
+Importiere PGNs, füge Partien ein oder öffne einen unterstützten öffentlichen Link. Nutze das Bewertungsdiagramm, filtere Schlüsselmomente und spiele eigene Fehler ab der Position vor dem Zug nach.
+
+Positionen als PNG teilen
+Erstelle direkt auf deinem Gerät PNG-Karten im Quer- oder Hochformat, um Stockfish mit dem gespielten Zug oder Maias Favoriten zu vergleichen.
+
+Fehlerbank und Spieler-Check auf 4chess.cc
+Speichere Intuitionsfallen in deiner lokalen Fehlerbank für gezieltes Training und analysiere Muster über bis zu 10 beendete Partien auf Chess.com oder Lichess.
+
+Bild zu FEN
+Diagramm in einem Artikel entdeckt? Klicke auf „Seite scannen“, prüfe Figuren und Zugrecht und öffne die Stellung direkt im Studio.
+
+Lokale Berechnung und Fair Play
+Diagrammerkennung, Stockfish und Maia laufen lokal im Browser; Screenshots werden nicht hochgeladen. Während Live-Partien sperrt Diverge Analyse, Pfeile und Heatmaps automatisch.
+
+Anleitung: https://4chess.cc/guide/
+Studio: https://4chess.cc/analysis/?lang=de
+Datenschutz: https://4chess.cc/privacy/
+Quellcode: https://github.com/keluoke/4chess

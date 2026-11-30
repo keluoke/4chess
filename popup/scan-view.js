@@ -7,10 +7,10 @@ import { engineLines, whiteEvaluation } from "../analysis/position-analysis.js";
 import {
   getPreferences,
   subscribePreferences,
-} from "../engine/engine-preferences.js?v=20261124-checkup-cards-r2";
+} from "../engine/engine-preferences.js?v=20261130-i18n";
 import { getUnitSquareToQuadHomography, isAxisAligned } from "../lib/vision/perspective.js";
 import { rotateFen, rotateSquare } from "../lib/vision/image-context.js";
-import { scanMessages } from "./scan-i18n.js";
+import { loadScanLocale, scanText } from "./scan-i18n.js";
 const $ = (id) => document.getElementById(id);
 const send = (payload) => chrome.runtime.sendMessage(payload);
 export function initScanView() {
@@ -32,9 +32,8 @@ export function initScanView() {
     crop = null,
     start = null,
     lastStatus = "";
-  const text = (key) =>
-    scanMessages[getPreferences().maia3_lang === "zh" ? "zh" : "en"][key] ||
-    key;
+  const text = (key) => scanText(key, getPreferences().maia3_lang);
+  void loadScanLocale(getPreferences().maia3_lang).then(() => locale());
   const view = document.createElement("section");
   view.id = "scan-view";
   view.hidden = true;
@@ -147,7 +146,7 @@ export function initScanView() {
       $("scan-source").textContent = text(state.recognition ? "image" : "dom");
   }
   locale();
-  subscribePreferences(locale);
+  subscribePreferences(async prefs => { await loadScanLocale(prefs.maia3_lang); locale(); });
   function show() {
     document.body.classList.add("scanning");
     view.hidden = false;

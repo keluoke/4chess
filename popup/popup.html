@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>歧路 Diverge · 棋图扫描与分析</title>
+  <title>Diverge · Chess Diagram Scanner &amp; Review</title>
   <link rel="stylesheet" href="../ui/theme.css">
   <link rel="stylesheet" href="popup.css">
   <link rel="stylesheet" href="../ui/chessboard.css">
@@ -13,46 +13,46 @@
     <header class="popup-header">
       <div class="popup-brand">
         <span class="popup-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8c0-4.5-6-4.5-6-9m6 9c0-4.5 6-4.5 6-9"/><path d="m3 7 3-3 3 3m6 0 3-3 3 3"/></svg></span>
-        <div><h1 data-i18n="popupBrand">歧路 Diverge</h1><p data-i18n="popupSubtitle">人类直觉 · 引擎洞察</p></div>
+        <div><h1 data-i18n="popupBrand">Diverge</h1><p data-i18n="popupSubtitle">Human intuition · Engine insight</p></div>
       </div>
-      <span id="status-pill" class="status-pill" data-i18n="reviewOnly">仅供学习</span>
+      <span id="status-pill" class="status-pill" data-i18n="reviewOnly">Study only</span>
     </header>
     <section id="popup-checkup" class="popup-checkup" aria-labelledby="popup-checkup-title" hidden>
-      <h2 id="popup-checkup-title" data-i18n="popupCheckupTitle">有新对局待诊断</h2>
+      <h2 id="popup-checkup-title" data-i18n="popupCheckupTitle">New completed games</h2>
       <ul id="popup-checkup-accounts"></ul>
     </section>
     <section class="popup-hero">
       <div class="eyebrow">ANOTHER WAY TO SEE YOUR GAME</div>
-      <h2 data-i18n="popupHeadline">引擎与直觉，会选同一步吗？</h2>
-      <p data-i18n="popupIntro">扫描网页棋图，或复盘完赛棋局，探索两种选择的分歧。</p>
-      <a id="guide-link" class="guide-entry" href="https://4chess.cc/guide/" target="_blank" rel="noopener"><strong data-i18n="firstUseGuide">第一次使用？查看使用指南 ↗</strong><small data-i18n="firstUseSteps">扫描棋图或打开分析板 → 对比引擎与直觉</small></a>
+      <h2 data-i18n="popupHeadline">Where do engine and intuition diverge?</h2>
+      <p data-i18n="popupIntro">Scan a webpage diagram or revisit a finished game. Compare both perspectives.</p>
+      <a id="guide-link" class="guide-entry" href="https://4chess.cc/guide/?lang=en" target="_blank" rel="noopener"><strong data-i18n="firstUseGuide">First time? Read the guide ↗</strong><small data-i18n="firstUseSteps">Scan a diagram or open an analysis board → Compare both perspectives</small></a>
     </section>
-    <nav class="popup-actions" aria-label="分析页面">
-      <a id="studio-link" href="https://4chess.cc/analysis/" target="_blank" rel="noopener" class="action-primary"><span data-i18n="btnReviewStudio">进入分析工作台</span><span aria-hidden="true">↗</span></a>
+    <nav class="popup-actions" aria-label="Analysis pages">
+      <a id="studio-link" href="https://4chess.cc/analysis/" target="_blank" rel="noopener" class="action-primary"><span data-i18n="btnReviewStudio">Open Analysis Studio</span><span aria-hidden="true">↗</span></a>
       <div class="platform-actions">
-        <a href="https://lichess.org/analysis" target="_blank" rel="noopener" data-i18n="btnLichess">Lichess 分析板</a>
-        <a href="https://www.chess.com/analysis" target="_blank" rel="noopener" data-i18n="btnChesscom">Chess.com 分析板</a>
+        <a href="https://lichess.org/analysis" target="_blank" rel="noopener" data-i18n="btnLichess">Lichess Analysis</a>
+        <a href="https://www.chess.com/analysis" target="_blank" rel="noopener" data-i18n="btnChesscom">Chess.com Analysis</a>
       </div>
     </nav>
-    <section class="popup-preferences" aria-label="复盘偏好">
-      <label class="setting-row" for="ui-language"><strong data-i18n="uiLanguage">界面语言</strong><select id="ui-language"><option value="zh">简体中文</option><option value="en">English</option></select></label>
-      <label class="setting-row" for="toggle-panel-switch"><span><strong data-i18n="floatingPanelTitle">棋盘悬浮窗</strong><small data-i18n="floatingPanelDesc">分析时随手查看当前局面</small></span><input type="checkbox" id="toggle-panel-switch" class="weui-switch" checked></label>
-      <label class="setting-row" for="toggle-live-eval-switch"><span><strong data-i18n="liveEvalTitle">实时评估</strong><small data-i18n="liveEvalDesc">棋盘走法建议与直觉热力图</small></span><input type="checkbox" id="toggle-live-eval-switch" class="weui-switch" checked></label>
-      <label class="setting-row" for="default-elo"><span><strong data-i18n="defaultEloLabel">人类直觉等级</strong><small data-i18n="eloHelp">看这个等级分段的棋手可能会怎么走</small></span><select id="default-elo"><option value="1100" data-i18n="eloBeginner">1100 · 初阶</option><option value="1500" data-i18n="eloIntermediate">1500 · 中阶</option><option value="1900" selected data-i18n="eloClub">1900 · 进阶</option><option value="2200" data-i18n="eloMaster">2200 · 大师</option></select></label>
+    <section class="popup-preferences" aria-label="Review preferences">
+      <label class="setting-row" for="ui-language"><strong data-i18n="uiLanguage">Interface language</strong><select id="ui-language"><option value="en">English</option><option value="es">Español</option><option value="ru">Русский</option><option value="de">Deutsch</option><option value="fr">Français</option><option value="pt-BR">Português (Brasil)</option><option value="pl">Polski</option><option value="it">Italiano</option><option value="zh">简体中文</option></select></label>
+      <label class="setting-row" for="toggle-panel-switch"><span><strong data-i18n="floatingPanelTitle">Floating board panel</strong><small data-i18n="floatingPanelDesc">A closer look at each position</small></span><input type="checkbox" id="toggle-panel-switch" class="weui-switch" checked></label>
+      <label class="setting-row" for="toggle-live-eval-switch"><span><strong data-i18n="liveEvalTitle">Analysis overlays</strong><small data-i18n="liveEvalDesc">Compare Maia and Stockfish on permitted boards</small></span><input type="checkbox" id="toggle-live-eval-switch" class="weui-switch" checked></label>
+      <label class="setting-row" for="default-elo"><span><strong data-i18n="defaultEloLabel">Intuition rating</strong><small data-i18n="eloHelp">See what players at this rating might play</small></span><select id="default-elo"><option value="1100" data-i18n="eloBeginner">1100 (Beginner)</option><option value="1500" data-i18n="eloIntermediate">1500 (Intermediate)</option><option value="1900" selected data-i18n="eloClub">1900 (Advanced / Club)</option><option value="2200" data-i18n="eloMaster">2200 (Master)</option></select></label>
     </section>
     <details class="advanced-settings">
-      <summary data-i18n="sectionEnginePrefs">模型与下载设置</summary>
-      <label for="sf-preset-select" data-i18n="sfWebLabel">网页版复盘引擎</label>
-      <select id="sf-preset-select"><option value="lite" data-i18n="sfLite">SF19 Lite</option><option value="standard" data-i18n="sfStandardWeb">SF19 标准版</option></select>
-      <p data-i18n="sfWebHelp">此选项只影响网页版全盘复盘。悬浮窗始终使用 SF19 Lite。</p>
+      <summary data-i18n="sectionEnginePrefs">Model &amp; download settings</summary>
+      <label for="sf-preset-select" data-i18n="sfWebLabel">Web review engine</label>
+      <select id="sf-preset-select"><option value="lite" data-i18n="sfLite">SF19 Lite</option><option value="standard" data-i18n="sfStandardWeb">SF19 Standard</option></select>
+      <p data-i18n="sfWebHelp">This setting affects the web review studio. The floating panel and Scan always use SF19 Lite.</p>
       <label for="model-preset-select">Maia-3</label>
       <select id="model-preset-select"><option value="5m">5M · 29 MB</option><option value="23m">23M · 109 MB</option><option value="79m">79M · 166 MB</option></select>
-      <details class="custom-cdn"><summary data-i18n="modelCustomOption">自定义 CDN 地址</summary><input type="url" id="cdn-url" aria-label="模型 CDN URL" placeholder="https://weights.4chess.cc/maia3_model.bin"><small data-i18n="customModelHelp">地址须对应上方所选的 Maia 版本。</small></details>
-      <p data-i18n="modelCacheHelp">下载后的模型可在此浏览器中复用。</p>
+      <details class="custom-cdn"><summary data-i18n="modelCustomOption">Custom CDN address</summary><input type="url" id="cdn-url" aria-label="Model CDN URL" placeholder="https://weights.4chess.cc/maia3_model.bin"><small data-i18n="customModelHelp">The URL must match the selected Maia version.</small></details>
+      <p data-i18n="modelCacheHelp">Reuse downloaded models in this browser.</p>
       <p id="engine-experience-hint" role="note" aria-live="polite" hidden></p><p id="preference-feedback" role="status"></p>
     </details>
-    <aside class="fair-play-note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 8 3v6c0 5-8 9-8 9S4 17 4 12V6z"/><path d="m8 12 3 3 5-6"/></svg><p data-i18n="fairPlayNote">对局进行中自动锁定，结束后立即解锁复盘。</p></aside>
-    <footer class="popup-footer"><a href="https://4chess.cc/guide/#about" target="_blank" rel="noopener" data-i18n="aboutCredits">关于 · 署名与许可</a><button type="button" data-theme-toggle>深色</button></footer>
+    <aside class="fair-play-note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 8 3v6c0 5-8 9-8 9S4 17 4 12V6z"/><path d="m8 12 3 3 5-6"/></svg><p data-i18n="fairPlayNote">Locked during live games. Review unlocks when the game ends.</p></aside>
+    <footer class="popup-footer"><a href="https://4chess.cc/guide/?lang=en#about" target="_blank" rel="noopener" data-i18n="aboutCredits">About · Credits &amp; licenses</a><button type="button" data-theme-toggle>Dark</button></footer>
   </main>
   <script type="module" src="popup.js"></script>
   <script type="module" src="../ui/theme.js"></script>

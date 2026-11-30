@@ -88,6 +88,8 @@
       "resources": [
         "content/*",
         "engine/*",
+        "i18n/*",
+        "locales/*",
         "lib/stockfish-19.js",
         "lib/stockfish.wasm",
         "icons/*",
@@ -105,7 +107,9 @@
       "resources": [
         "engine/model-cache-frame.html",
         "engine/engine-preferences.js",
-        "engine/engine-variants.js"
+        "engine/engine-variants.js",
+        "i18n/*",
+        "locales/*"
       ],
       "matches": [
         "https://4chess.cc/*"

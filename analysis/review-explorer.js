@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=20261124-intuition-labels';
+import { t } from './i18n.js?v=20261130-i18n';
 import { REVIEW_QUALITIES, reviewCounts, selectReviewMoves, canPractice } from '../engine/review-policy.js?v=20261120-review';
 
 const byId = id => document.getElementById(id);

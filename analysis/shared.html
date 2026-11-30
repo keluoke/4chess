@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Diverge · 棋友分享的复盘</title>
+  <title>Diverge · Shared Game Review</title>
   <link rel="icon" href="../favicon.svg">
   <link rel="stylesheet" href="../ui/theme.css?v=20261025-v115">
   <link rel="stylesheet" href="../ui/chessboard.css?v=20261025-v115">
@@ -16,13 +16,23 @@
     <header class="snapshot-header">
       <a class="snapshot-brand" href="./index.html"><img src="../icons/icon48.png" alt="" width="32" height="32">Diverge</a>
       <div class="snapshot-header-actions">
-        <button id="snapshot-lang" class="btn-header" type="button" aria-label="Switch Language">English</button>
-        <a id="snapshot-analyze" class="btn-header" hidden data-i18n="snapshotAnalyze">分析当前局面</a>
+        <select id="snapshot-lang" class="btn-header" aria-label="Language">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="ru">Русский</option>
+          <option value="de">Deutsch</option>
+          <option value="fr">Français</option>
+          <option value="pt-BR">Português (Brasil)</option>
+          <option value="pl">Polski</option>
+          <option value="it">Italiano</option>
+          <option value="zh">简体中文</option>
+        </select>
+        <a id="snapshot-analyze" class="btn-header" hidden data-i18n="snapshotAnalyze">Analyze current position</a>
       </div>
     </header>
     <p id="snapshot-status" role="status"></p>
     <div id="snapshot-recovery" class="snapshot-recovery" hidden>
-      <a id="snapshot-recovery-link" class="btn-header btn-primary" href="./index.html" data-i18n="snapshotOpenStudio">打开分析工作台</a>
+      <a id="snapshot-recovery-link" class="btn-header btn-primary" href="./index.html" data-i18n="snapshotOpenStudio">Open Analysis Studio</a>
     </div>
     <article id="snapshot-report" hidden>
       <header class="snapshot-summary">
@@ -61,6 +71,6 @@
       </div>
     </article>
   </main>
-  <script type="module" src="./shared-review.js?v=20261125-poster-focus"></script>
+  <script type="module" src="./shared-review.js?v=20261130-i18n"></script>
 </body>
 </html>

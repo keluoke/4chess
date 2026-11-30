@@ -1,6 +1,6 @@
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { accountKey, checkupReportMatchesAccount, normalizeAccount, normalizeAlias, trapId } from './study-store.js?v=20261124-checkup-cards-r2';
-import { getLang, t } from './i18n.js?v=20261124-intuition-labels';
+import { getLang, t } from './i18n.js?v=20261130-i18n';
 import {
   MAX_LOCAL_GAMES, checkupReplayUrl, checkupSourceType, detectBatchPlayer, fetchChesscomRecentGames,
   fetchLichessRecentGames, parsePgnMeta, splitMultiPgn, suggestCheckupPlayer
@@ -16,7 +16,7 @@ import { checkupFitBands } from './checkup-fit.js?v=20261124-checkup-cards-r2';
 import {
   checkupFitScope, checkupPositionView, checkupReportDateRange, checkupScoreSummary, renderCheckupFit,
   renderCheckupFitSummary, renderCheckupMiniBoard, renderCheckupStability, withCheckupFit
-} from './checkup-fit-view.js?v=20261125-checkup-polish';
+} from './checkup-fit-view.js?v=20261130-i18n';
 
 // Keep the original module entry points available to existing callers.
 export {

@@ -11,11 +11,11 @@ import { IntuitionCheckup } from './checkup-runner.js?v=20261125-checkup-polish'
 import { checkupGameContext } from './checkup-archives.js?v=20261128-review-fixes';
 import { StudyProfileControls, inferProfileSide } from './study-profile-controls.js?v=20261125-review-sidebar';
 import { CheckupReminders } from './checkup-reminders.js?v=20261125-checkup-polish';
-import { ReviewShare } from './review-share.js?v=20261128-review-fixes';
+import { ReviewShare } from './review-share.js?v=20261130-i18n';
 import { RecentGamesPicker } from './recent-games.js?v=20261128-v1215';
 import { CHESS_PIECES_SVG } from './chess-pieces.js';
-import { parseFenBoard } from './share-card.js?v=20261124-intuition-labels';
-import { PositionPosterDialog } from './position-poster-dialog.js?v=20261125-position-poster';
+import { parseFenBoard } from './share-card.js?v=20261130-i18n';
+import { PositionPosterDialog } from './position-poster-dialog.js?v=20261130-i18n';
 import { coreTurningPoints, moveQuality, intuitionKind, canPractice, INTUITION_KINDS, selectReviewObservations } from '../engine/review-policy.js?v=20261120-review';
 import { ReviewPractice } from './review-practice.js?v=20261125-trend-lines';
 import { authorizeScan, setScanAvailability, showScanLock } from './scan-authorization.js?v=20261121-study-reminders';
@@ -35,8 +35,8 @@ import { PositionAnalysis } from './position-analysis.js?v=20261125-position-pos
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { soundEffects } from './sound-effects.js?v=20261025-v115';
 import { boardShortcut, playNavigationSound } from './board-controls.js?v=20261124-controls';
-import { t, getLang, setLanguage, toggleLanguage, initI18n, onLanguageChange } from './i18n.js?v=20261124-intuition-labels';
-import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261124-checkup-cards-r2';
+import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-i18n';
+import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
 
 const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'checkupSource', 'overview'];
@@ -106,8 +106,12 @@ class AnalysisStudioApp {
     this.settings = {};
 
     this.initElements();
-    initI18n();
-    onLanguageChange(() => { this.refreshAfterLanguageChange(); if (!this.applyingPreferences) savePreferences({ maia3_lang: getLang() }); });
+    applyTranslations();
+    onLanguageChange(() => {
+      this.lastAppliedLang = getLang();
+      this.refreshAfterLanguageChange();
+      if (!this.applyingPreferences) savePreferences({ maia3_lang: getLang() });
+    });
 
     this.initEngines();
     this.initUI();
@@ -2237,7 +2241,7 @@ class AnalysisStudioApp {
       const partialRow = document.createElement('div');
       partialRow.className = 'notation-partial-notice';
       partialRow.style.cssText = 'padding: 8px 12px; margin: 8px 0; background: var(--dg-gold-soft); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px; font-size: 11.5px; color: var(--brand-gold);';
-      partialRow.textContent = t('errorPartialPgn', { ply: this.positions.stoppedAtPly, san: this.positions.unparsedSan || (getLang() === 'zh' ? '未知' : 'unknown') });
+      partialRow.textContent = t('errorPartialPgn', { ply: this.positions.stoppedAtPly, san: this.positions.unparsedSan || t('unknown') });
       this.el.moveNotationTable.appendChild(partialRow);
     }
     this.renderStudyBranches();
@@ -2389,7 +2393,12 @@ class AnalysisStudioApp {
       const calculate = eloChanged || this.settings.heatmap !== prefs.showHeatmap || this.positionMaxDepth !== prefs.studio_max_depth;
       this.reviewMode = prefs.studio_review_mode;
       this.el.reviewMode.value = this.reviewMode;
-      if (getLang() !== prefs.maia3_lang) setLanguage(prefs.maia3_lang);
+      if (prefs.maia3_lang !== this.lastAppliedLang && getLang() !== prefs.maia3_lang) {
+        this.lastAppliedLang = prefs.maia3_lang;
+        void setLanguage(prefs.maia3_lang);
+      } else {
+        this.lastAppliedLang = prefs.maia3_lang;
+      }
       this.setSessionElo(effectiveElo);
       for (const [id, key, preference] of POSITION_TOGGLES) {
         this.settings[key] = prefs[preference];
@@ -2662,7 +2671,10 @@ async function initApp() {
     url.hash = hash.toString(); history.replaceState(history.state, '', url);
   }
   const scanToken = hash.get('scan');
-  if (scanToken) { setLanguage(getPreferences().maia3_lang); initI18n(); }
+  await initI18n();
+  if ((scanToken || (preferencesLinked() && !value('lang'))) && getLang() !== getPreferences().maia3_lang) {
+    await setLanguage(getPreferences().maia3_lang);
+  }
   let scanRevoked = false;
   if (!await authorizeScan(
     scanToken,

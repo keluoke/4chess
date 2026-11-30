@@ -509,10 +509,10 @@
       const params = new URLSearchParams(window.location.search);
       const urlLang = params.get('lang') || '';
 
-      if (hash === '#en' || urlLang.startsWith('en')) {
-        setLang('en');
-      } else if (hash === '#zh' || urlLang.startsWith('zh')) {
+      if (hash === '#zh' || urlLang.toLowerCase().startsWith('zh')) {
         setLang('zh');
+      } else if (hash === '#en' || urlLang) {
+        setLang('en');
       } else {
         // Detect browser language
         const userLang = (navigator.language || navigator.userLanguage || '').toLowerCase();

@@ -6,126 +6,24 @@ import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { expectedScore, intuitionKind } from '../engine/review-policy.js';
 import { RATINGS, probabilities, highlightMaiaTrend, renderMaiaTrendLegend, renderMaiaTrendPlot
 } from '../analysis/maia-elo-trend.js?v=20261125-position-poster';
-import { engineExperienceHint, getSavedPreferences, initializePreferences, savePreferences, subscribePreferences } from '../engine/engine-preferences.js';
+import { engineExperienceHint, getSavedPreferences, initializePreferences, savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261130-i18n';
 import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { ModelCache } from '../engine/model-cache.js';
 import { modelCacheKeys } from '../engine/model-loader.js?v=20261124-mobile';
 import { canvasPng, copyPng, copyShareLink, downloadPng } from '../analysis/share-export.js?v=20261124-divergence-cards';
 import { sharedAnalysis } from './shared-analysis.js?v=20261125-live-rounds';
+import { DEFAULT_LOCALE, htmlLangFor, intlLocaleFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n';
+import { loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
 
-const copy = {
-  zh: {
-    moves: '实战着法', engines: '双引擎对比', rating: '段位',
-    first: '第一步', previous: '上一步', next: '下一步', latest: '回到最新', share: '分享观赛海报',
-    flip: '翻转棋盘', reviewGame: '查看整盘复盘报告 →',
-    play: '自动播放', pausePlay: '暂停播放', clear: '清除思考箭头', moveSound: '行棋音效',
-    mute: '关闭行棋音效', unmute: '开启行棋音效', threeLines: '3 条候选',
-    trend: '人类视角', trendSubtitle: '600–2600 Elo 怎么走', chart: '曲线', trendData: '采样数据', targetDepth: '目标',
-    trendLegend: '着法图例。★ 为 Stockfish 首选，M 为 Maia 首选。',
-    sharedPending: '正在等待云端分析。', sharedSource: '云端 Stockfish D{depth} · Maia 79M · {elo} Elo',
-    sharedLocal: '本地分析',
-    blindSpot: '全分段盲区：Maia 预测 600–2600 Elo 几乎无人想到 {move}',
-    trendPeak: 'Stockfish 首选 {move} 在 {elo} Elo 的预测选着概率最高（{prob}%）。',
-    posterStart: '正在请不同段位的棋手看看这步棋…', posterDrawing: '正在把从新手到大师的选择画成海报…',
-    posterIncomplete: '还有些棋力的选择没算出来，可以再试一次。', posterTerminal: '这局面已经没有合法着法，可以复制棋谱链接。',
-    posterBlindBadge: '全分段盲区', posterBlindNote: '几乎没人想到',
-    posterVariation: '如果改走 {move}？', posterUpcoming: '即将开战',
-    posterWhiteEdge: '白优', posterBlackEdge: '黑优', posterEqual: '均势',
-    posterWhiteMate: '白方有将杀', posterBlackMate: '黑方有将杀',
-    posterEngineChoice: '引擎首选', posterHumanChoice: '人类直觉',
-    posterChart: '人类视角 · 各段位会怎么选', posterChartNote: '从 600 到 2600 分的直觉变化 · Maia 预测',
-    posterScan: '扫码在 4chess.cc 试走这一步', posterScanGame: '扫码回到本局实战',
-    posterQrFallback: '变化较长。海报扫码回到实战起点，复制链接可分享完整变化。',
-    posterSaved: '已保存海报', posterCopied: '已复制海报',
-    posterCopyFail: '复制图片失败，可用「保存图片」。', enablePoster: '启用双引擎',
-    quickScore: 'Stockfish 快算评估',
-    perspectiveDisabled: '启用 Maia 后查看各段直觉',
-    schedule: '赛程与比分', game: '第 {n} 局', countdown: '距开赛 {time}', title: '2026 棋王战',
-    studioLink: '工作台', boardRegion: '转播棋盘', panelRegion: '着法和双引擎', board: '国际象棋棋盘',
-    cloudActive: '云端分析已就绪', localStandby: '本地待命',
-    mobileTitle: '棋王战', loadMaia: '加载 · {size}', loadMaiaLabel: '加载 {model}，约 {size}', loadingMaia: '加载中…',
-    settings: '设置', sfArrows: 'Stockfish 箭头', maiaArrows: 'Maia 箭头', whiteEvaluation: '白方视角评估',
-    estimatedClock: '根据最近一次官方时钟估算', startPosition: '开局局面',
-    variationUnavailable: '此链接中的试走变化无法在当前棋谱上重现。',
-    variationTooLong: '试走变化超过 128 步，可缩短变化后再分享。',
-    engineIdle: '未启动', engineStarting: '正在启动', engineCache: '正在检查缓存', engineReady: '已就绪', engineError: '加载失败',
-    engineDownloading: '下载中', enginePreparing: '正在装载模型', engineCacheSource: 'IndexedDB 缓存', engineBundled: '站内资源',
-    copyLink: '复制链接', copyImage: '复制图片',
-    linkCopied: '已复制直达链接', linkCopyManual: '可长按下方链接复制。', shareLink: '分享链接', close: '关闭', download: '保存图片',
-    trendRetry: '重试缺失档位', trendProgress: 'Maia 走法选择概率 · 已完成 {count}/{total} 档',
-    sourceLead: '转播数据', delay: '着法和时钟以转播为准，可能晚于现场。',
-    analyze: '启用双引擎', retry: '重试分析', pause: '暂停双引擎',
-    mobileAnalyze: '启用', mobileRetry: '重试', mobilePause: '暂停',
-    engineBusy: '正在分析当前局面…', engineFailed: '双引擎暂不可用。', partial: 'Maia-3 暂不可用。',
-    branch: '试走变化', returnGame: '返回实战', trendTerminal: '这个局面已无合法着法。',
-    live: '转播中', finished: '本局已结束', cancelled: '本局取消',
-    scheduled: '尚未开赛', waiting: '等待官方着法', loading: '正在连接 Lichess 转播',
-    stale: '转播更新暂缓 · 显示最近收到的棋谱', unavailable: '暂时无法连接转播，将自动重试',
-    newMove: '新着法已更新 · 回到最新', waitingMove: '等待第一步', white: '白方', black: '黑方',
-    trap: '直觉陷阱', beyond: '神之一手', precise: '精准突破', card: '棋王战瞬间',
-    of: ' / ', scan: '扫码回到转播', score: '赛况总比分', unknown: '—',
-    shareFailed: '暂时无法生成战报卡。'
-  },
-  en: {
-    moves: 'Moves played', engines: 'Compare engines', rating: 'Rating',
-    first: 'Start position', previous: 'Previous move', next: 'Next move', latest: 'Latest move', share: 'Share broadcast poster',
-    flip: 'Flip board', reviewGame: 'View the full game review →',
-    play: 'Autoplay', pausePlay: 'Pause playback', clear: 'Clear arrows', moveSound: 'Move sounds',
-    mute: 'Mute move sounds', unmute: 'Unmute move sounds', threeLines: '3 lines',
-    trend: 'Human perspective', trendSubtitle: 'How 600–2600 Elo players might move', chart: 'Chart', trendData: 'Samples', targetDepth: 'Target',
-    trendLegend: 'Move legend. ★ marks the Stockfish pick and M marks the Maia pick.',
-    sharedPending: 'Waiting for shared analysis.', sharedSource: 'Cloud Stockfish D{depth} · Maia 79M · {elo} Elo',
-    sharedLocal: 'Analyze locally',
-    blindSpot: 'Across 600–2600 Elo, Maia predicts almost nobody would find {move}',
-    trendPeak: 'Stockfish’s {move} is most likely at {elo} Elo ({prob}% predicted).',
-    posterStart: 'Seeing how players across ratings read this move…', posterDrawing: 'Drawing the rating curve onto your card…',
-    posterIncomplete: 'Some predictions are still missing. Try again to finish your poster.',
-    posterTerminal: 'This position has no legal moves. You can still copy its link.',
-    posterBlindBadge: 'Across-rating blind spot', posterBlindNote: 'Almost nobody finds it',
-    posterVariation: 'What if {move}?', posterUpcoming: 'About to begin',
-    posterWhiteEdge: 'White is ahead', posterBlackEdge: 'Black is ahead', posterEqual: 'Even',
-    posterWhiteMate: 'White has mate', posterBlackMate: 'Black has mate',
-    posterEngineChoice: 'Engine pick', posterHumanChoice: 'Human instinct',
-    posterChart: 'Human perspective · Moves by rating', posterChartNote: 'From 600 to 2600 Elo · Maia predictions',
-    posterScan: 'Scan to try this move on 4chess.cc', posterScanGame: 'Scan to return to the game position',
-    posterQrFallback: 'The QR code opens the game position. Copy the link to share the full variation.',
-    posterSaved: 'Poster saved', posterCopied: 'Poster copied',
-    posterCopyFail: 'Could not copy the image. Use Save image instead.', enablePoster: 'Enable both engines',
-    quickScore: 'Quick Stockfish evaluation',
-    perspectiveDisabled: 'Enable Maia to see rating trends',
-    schedule: 'Schedule and results', game: 'Game {n}', countdown: 'Starts in {time}', title: '2026 World Championship',
-    studioLink: 'Studio', boardRegion: 'Broadcast chessboard', panelRegion: 'Moves and dual engines', board: 'Chessboard',
-    cloudActive: 'Cloud preview active', localStandby: 'Local standby',
-    mobileTitle: 'World Championship', loadMaia: 'Load · {size}', loadMaiaLabel: 'Load {model}, about {size}', loadingMaia: 'Loading…',
-    settings: 'Settings', sfArrows: 'Stockfish arrows', maiaArrows: 'Maia arrows', whiteEvaluation: 'Evaluation from White’s perspective',
-    estimatedClock: 'Estimated from the latest official clock reading', startPosition: 'Starting position',
-    variationUnavailable: 'The linked variation can’t be replayed from the current game score.',
-    variationTooLong: 'This variation exceeds 128 plies. Shorten it to share.',
-    engineIdle: 'Not started', engineStarting: 'Starting', engineCache: 'Checking cache', engineReady: 'Ready', engineError: 'Could not load',
-    engineDownloading: 'Downloading', enginePreparing: 'Loading model', engineCacheSource: 'IndexedDB cache', engineBundled: 'Site assets',
-    copyLink: 'Copy link', copyImage: 'Copy image',
-    linkCopied: 'Direct link copied', linkCopyManual: 'Select and copy the link below.', shareLink: 'Share link', close: 'Close', download: 'Save image',
-    trendRetry: 'Retry missing ratings', trendProgress: 'Maia move probability · {count}/{total} rating bands',
-    sourceLead: 'Broadcast by', delay: 'Moves and clock readings may be delayed.',
-    analyze: 'Enable engines', retry: 'Retry analysis', pause: 'Pause engines',
-    mobileAnalyze: 'Enable', mobileRetry: 'Retry', mobilePause: 'Pause',
-    engineBusy: 'Analyzing the current position…', engineFailed: 'Engine analysis is unavailable.', partial: 'Maia-3 is unavailable.',
-    branch: 'Variation', returnGame: 'Return to game', trendTerminal: 'This position has no legal moves.',
-    live: 'On air', finished: 'Game finished', cancelled: 'Cancelled',
-    scheduled: 'Scheduled', waiting: 'Waiting for official moves', loading: 'Connecting to Lichess Broadcast',
-    stale: 'Feed delayed · showing the last received moves', unavailable: 'Broadcast unavailable. Retrying automatically.',
-    newMove: 'New moves available · go to latest', waitingMove: 'Waiting for the first move', white: 'White', black: 'Black',
-    trap: 'Intuition trap', beyond: 'Brilliant move', precise: 'Precise breakthrough', card: 'World Championship moment',
-    of: ' / ', scan: 'Scan to watch', score: 'Match score', unknown: '—',
-    shareFailed: 'Could not generate the card.'
-  }
-};
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const eventId = params.get('event') || 'wcc2026';
-let lang = params.get('lang') === 'en' ? 'en' : params.get('lang') === 'zh' ? 'zh'
-  : navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
-const t = (key, locale = lang) => copy[locale][key];
+let lang = resolveLocale({ urlLang: params.get('lang') });
+await Promise.all([
+  loadNamespace('live', lang),
+  loadNamespace('common', lang)
+]);
+const t = (key, locale = lang) => translateFromCache('live', normalizeLocale(locale) || DEFAULT_LOCALE, key);
 const foreground = () => !document.hidden;
 const analysisAllowed = () => window.top === window && !FairPlayGuard.isLiveGameInProgress();
 const initialPly = /^\d{1,6}$/.test(params.get('ply') || '') ? Number(params.get('ply')) : null;
@@ -193,7 +91,7 @@ function restoreVariation(line, base, ply) {
 }
 
 function playerName(player, locale = lang) {
-  return player?.[locale === 'en' ? 'nameEn' : 'name'] || '';
+  return player?.[locale === 'zh' ? 'name' : 'nameEn'] || '';
 }
 
 function clock(seconds) {
@@ -205,7 +103,7 @@ function clock(seconds) {
 }
 
 function paintLanguage() {
-  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+  document.documentElement.lang = htmlLangFor(lang);
   for (const element of document.querySelectorAll('[data-copy]')) element.textContent = t(element.dataset.copy);
   for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', t(element.dataset.label));
   for (const [id, keys] of Object.entries({ first: 'Home', previous: 'ArrowLeft J', next: 'ArrowRight K', latest: 'End', 'flip-board': 'F' })) {
@@ -213,10 +111,18 @@ function paintLanguage() {
     $(id).setAttribute('aria-keyshortcuts', keys);
   }
   $('btn-settings').title = t('settings');
-  $('language').textContent = lang === 'en' ? '中文' : 'EN';
+  const langControl = $('language');
+  if (langControl) {
+    if (langControl.tagName === 'SELECT') {
+      populateLanguageSelect(langControl, lang);
+      langControl.setAttribute('aria-label', t('languageLabel'));
+    } else {
+      langControl.textContent = lang === 'en' ? '中文' : 'EN';
+    }
+  }
   $('round-rail').setAttribute('aria-label', t('schedule'));
   const navStudio = $('nav-studio');
-  if (navStudio) navStudio.href = '/analysis/?lang=' + lang;
+  if (navStudio) navStudio.href = '/analysis/?lang=' + encodeURIComponent(lang);
   paint();
 }
 
@@ -245,7 +151,7 @@ const selectRound = id => {
 const roundName = round => round.number ? t('game').replace('{n}', round.number) : round.name;
 
 function roundTime(timestamp) {
-  return timestamp ? new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : 'en-GB', {
+  return timestamp ? new Intl.DateTimeFormat(intlLocaleFor(lang), {
     month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   }).format(timestamp) : '';
 }
@@ -330,7 +236,7 @@ function paintEvent() {
   $('title').textContent = shortTitle;
   const event = state.event;
   if (!event) return;
-  const title = lang === 'en' ? event.titleEn : event.title;
+  const title = lang === 'zh' ? event.title : event.titleEn;
   $('title').textContent = eventId === 'wcc2026' ? shortTitle : title;
   $('title').title = title;
   document.title = title + ' · Diverge';
@@ -701,7 +607,7 @@ function paintCandidateLines(result) {
 
 function paintEngineStatus() {
   const { stockfishVariant, maiaVariant, depth } = state.settings;
-  const sfName = stockfishVariant === 'standard' ? (lang === 'zh' ? 'Stockfish 19 标准版' : 'Stockfish 19 Standard') : 'Stockfish 19 Lite';
+  const sfName = stockfishVariant === 'standard' ? t('sfStandardName') : t('sfLiteName');
   const maiaName = MAIA_VARIANTS[maiaVariant].name;
   const reached = state.analysis?.depth;
   const cloudActive = Boolean(state.analysis?.cloud && state.analysis.maiaReady);
@@ -1146,15 +1052,26 @@ $('flip-board').onclick = () => {
   paintEvaluation(state.analysis);
   paintWorkbenchLink();
 };
-$('language').onclick = () => {
-  lang = lang === 'zh' ? 'en' : 'zh';
+const switchLiveLanguage = async next => {
+  const code = normalizeLocale(next) || DEFAULT_LOCALE;
+  lang = code;
+  await Promise.all([
+    loadNamespace('live', code),
+    loadNamespace('common', code)
+  ]);
+  void savePreferences({ maia3_lang: code });
   try {
     const url = new URL(location.href);
-    url.searchParams.set('lang', lang);
+    url.searchParams.set('lang', code);
     history.replaceState(history.state, '', url);
   } catch {}
   paintLanguage();
 };
+if ($('language').tagName === 'SELECT') {
+  $('language').onchange = () => { void switchLiveLanguage($('language').value); };
+} else {
+  $('language').onclick = () => { void switchLiveLanguage(lang === 'zh' ? 'en' : 'zh'); };
+}
 $('event-elo').onchange = () => void savePreferences({ defaultElo: Number($('event-elo').value) });
 $('live-sf').onchange = () => {
   const stockfishVariant = $('live-sf').value;
@@ -1404,7 +1321,7 @@ $('moment').onclick = () => {
       : roundName(round) + ' · ' + t(status === 'scheduled' ? 'posterUpcoming' : 'startPosition');
   shareSession = {
     fen: state.boardFen, orientation: board.orientation, lang, branch: Boolean(branch),
-    event: [lang === 'en' ? state.event?.titleEn : state.event?.title, roundName(round)].filter(Boolean).join(' · '),
+    event: [lang === 'zh' ? state.event?.title : state.event?.titleEn, roundName(round)].filter(Boolean).join(' · '),
     headline, players: players.filter(Boolean).join(' vs '), ...links,
     filename: ['diverge-wcc', round.id, String(ply), branch && 'variation', 'poster'].filter(Boolean).join('-') + '.png'
   };

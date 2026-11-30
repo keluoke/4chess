@@ -58,7 +58,8 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 .round-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-top: .25rem; }
 .board-share { display: flex; gap: .25rem; margin-left: auto; }
 .live-page button, .live-page select { font: inherit; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; min-height: 36px; padding: .3rem .6rem; }
-.event-nav button, .round-controls button, .engine-controls button { min-height: 31px; padding: .18rem .45rem; font-size: .83rem; }
+.event-nav button, .event-nav select, .round-controls button, .engine-controls button { min-height: 31px; padding: .18rem .45rem; font-size: .83rem; }
+.event-nav #language { max-width: 5.5rem; }
 .event-nav .btn-settings { width: 36px; height: 36px; padding: 0; }
 .live-page .round-controls .btn-nav { width: 32px; height: 32px; padding: 0; border: 0; background: transparent; border-radius: 6px; }
 .live-page .round-controls .btn-nav:hover:not(:disabled) { background: #e1eee5; }
@@ -163,6 +164,7 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
   .event-nav { gap: .25rem; padding-inline: .45rem; }
   .event-nav h1 { font-size: .85rem; min-width: 0; flex: 1 1 auto; }
   .event-nav-link { padding: .15rem .4rem; font-size: .75rem; flex-shrink: 0; }
+  .event-nav #language { max-width: 3.4rem; padding-inline: .25rem; font-size: .74rem; flex-shrink: 0; }
   .event-brand { font-size: .92rem; flex-shrink: 0; }
   .settings-label, .match-score .score-full { display: none; }
   .match-score { gap: .25rem; font-size: .74rem; }

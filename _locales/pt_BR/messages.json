@@ -1,0 +1,169 @@
+{
+  "extensionName": {
+    "message": "Diverge: Análise Chess.com e Lichess, Stockfish, Maia e Scanner FEN",
+    "description": "Extension title"
+  },
+  "extensionDescription": {
+    "message": "Análise grátis no Chess.com e Lichess com Stockfish 19 e Maia. Converta diagramas em FEN. Bloqueado em jogos ao vivo.",
+    "description": "Short description"
+  },
+  "actionTitle": {
+    "message": "Diverge · Escanear e comparar posições de xadrez",
+    "description": "Action icon tooltip"
+  },
+  "checkupBadgeTitle": {
+    "message": "Diverge · Novas partidas encerradas para analisar"
+  },
+  "popupCheckupTitle": {
+    "message": "Novas partidas encerradas"
+  },
+  "popupCheckupOpen": {
+    "message": "Abrir check-up"
+  },
+  "popupSubtitle": {
+    "message": "Intuição humana · Visão do motor",
+    "description": "Popup subtitle below Diverge"
+  },
+  "statusReady": {
+    "message": "🟢 Ambos os motores prontos",
+    "description": "Engine ready status pill"
+  },
+  "floatingPanelTitle": {
+    "message": "Painel flutuante do tabuleiro",
+    "description": "Floating panel switch title"
+  },
+  "floatingPanelDesc": {
+    "message": "Um olhar mais próximo em cada posição",
+    "description": "Floating panel switch description"
+  },
+  "liveEvalTitle": {
+    "message": "Sobreposições de análise"
+  },
+  "liveEvalDesc": {
+    "message": "Compare Maia e Stockfish em tabuleiros permitidos"
+  },
+  "btnReviewStudio": {
+    "message": "Abrir Estúdio de Análise",
+    "description": "Open review studio button"
+  },
+  "btnLichess": {
+    "message": "Análise Lichess",
+    "description": "Open Lichess analysis board"
+  },
+  "btnChesscom": {
+    "message": "Análise Chess.com",
+    "description": "Open Chess.com analysis board"
+  },
+  "sectionEnginePrefs": {
+    "message": "Configurações de modelo e download",
+    "description": "Section header for engine preferences"
+  },
+  "defaultEloLabel": {
+    "message": "Rating de intuição",
+    "description": "Default Elo label"
+  },
+  "eloBeginner": {
+    "message": "1100 (Iniciante)",
+    "description": "Elo 1100 label"
+  },
+  "eloIntermediate": {
+    "message": "1500 (Intermediário)",
+    "description": "Elo 1500 label"
+  },
+  "eloClub": {
+    "message": "1900 (Avançado / Clube)",
+    "description": "Elo 1900 label"
+  },
+  "eloMaster": {
+    "message": "2200 (Mestre)",
+    "description": "Elo 2200 label"
+  },
+  "dualEngineArchLabel": {
+    "message": "Motores de análise",
+    "description": "Dual engine label"
+  },
+  "modelSpecLabel": {
+    "message": "Tamanho do modelo",
+    "description": "Model spec label"
+  },
+  "modelCustomOption": {
+    "message": "Endereço CDN personalizado",
+    "description": "Custom model option"
+  },
+  "sectionFeatures": {
+    "message": "Destaques da arquitetura",
+    "description": "Core features section title"
+  },
+  "featureChessformer": {
+    "message": "Veja o que jogadores do seu rating jogariam",
+    "description": "Chessformer feature"
+  },
+  "featureSliced": {
+    "message": "Continue usando o tabuleiro durante a análise",
+    "description": "Sliced computing feature"
+  },
+  "featureLru": {
+    "message": "Reutilize a análise ao revisitar uma posição",
+    "description": "LRU cache feature"
+  },
+  "reviewOnly": {
+    "message": "Apenas estudo"
+  },
+  "popupHeadline": {
+    "message": "Onde o motor e a intuição divergem?"
+  },
+  "popupIntro": {
+    "message": "Escaneie um diagrama da web ou revisite uma partida encerrada. Compare as duas perspectivas."
+  },
+  "eloHelp": {
+    "message": "Veja o que jogadores deste rating jogariam"
+  },
+  "modelStandard": {
+    "message": "Padrão · 29 MB"
+  },
+  "modelLarge": {
+    "message": "Grande · 109 MB"
+  },
+  "modelCacheHelp": {
+    "message": "Reutilize modelos baixados neste navegador."
+  },
+  "fairPlayNote": {
+    "message": "Bloqueado em jogos ao vivo. A análise libera ao fim da partida."
+  },
+  "firstUseGuide": {
+    "message": "Primeira vez? Leia o guia ↗"
+  },
+  "firstUseSteps": {
+    "message": "Escaneie um diagrama ou abra um tabuleiro de análise → Compare as duas perspectivas"
+  },
+  "aboutCredits": {
+    "message": "Sobre · Créditos e licenças"
+  },
+  "sfLite": {
+    "message": "SF19 Lite"
+  },
+  "sfStandardWeb": {
+    "message": "SF19 Standard"
+  },
+  "sfWebHelp": {
+    "message": "Esta opção afeta o estúdio web. O painel flutuante e o Scanner usam sempre o SF19 Lite."
+  },
+  "customModelHelp": {
+    "message": "A URL deve corresponder à versão do Maia selecionada."
+  },
+  "preferencesSaved": {
+    "message": "Salvo. Aplicado aos tabuleiros de análise abertos."
+  },
+  "invalidModelUrl": {
+    "message": "Informe uma URL HTTPS de modelo."
+  },
+  "uiLanguage": {
+    "message": "Idioma da interface"
+  },
+  "sfWebLabel": {
+    "message": "Motor de análise web"
+  },
+  "popupBrand": {
+    "message": "Diverge"
+  }
+}

@@ -1,6 +1,8 @@
 import { ChessBoard } from '../engine/chess-core.js';
 import { whiteEvaluation, legalVariation } from '../engine/position-lines.js';
 import { coreTurningPoints, intuitionKind, moveQuality } from '../engine/review-policy.js?v=20261120-review';
+import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n';
+import { translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
 
 const RESULTS = ['1-0', '0-1', '1/2-1/2'];
 const QUALITIES = ['unknown', 'forced', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'];
@@ -12,40 +14,8 @@ const MAX_BYTES = 128 * 1024;
 const MAX_PV = 6;
 export const STORY_RATINGS = [1500, 1900, 2600];
 export const STORY_STREAK = 4;
-const STORY_COPY = {
-  zh: {
-    storyRare: '最冷门的引擎首选',
-    storyRareText: '{move} · Maia 预测 {elo} Elo 棋手有 {prob}% 会走这一步',
-    storyNarrow: '走钢丝的局面',
-    storyNarrowText: '核验 {checked}/{total} 步，发现 {narrow} 次窄容错，实战走对 {found} 次',
-    storyNarrowNote: '次选和 Maia 首选都会让 Stockfish 预期得分下降至少 8 个百分点',
-    storySplit: '各段位从哪一步分岔',
-    storyNoSplit: '未出现',
-    storySplitNote: '在实战局面上，Maia 首选首次连续 4 步与实战不同的起点',
-    storyCompare: '比较 1500 / 1900 / 2600 Elo',
-    storyStop: '停止比较',
-    storyComparing: '正在对照各段位与实战的选择… {percent}%',
-    storyDone: '已加入各段位分水岭',
-    storyCompareError: '暂时无法完成段位比较，可以再试一次。'
-  },
-  en: {
-    storyRare: 'Least expected engine pick',
-    storyRareText: '{move} · Maia predicts {prob}% of {elo} Elo players would find it',
-    storyNarrow: 'Walking the tightrope',
-    storyNarrowText: '{checked}/{total} plies checked · {narrow} narrow positions · {found} correct replies',
-    storyNarrowNote: 'The runner-up and Maia’s first choice each drop expected score by at least 8 percentage points',
-    storySplit: 'Where each rating diverged',
-    storyNoSplit: 'No streak',
-    storySplitNote: 'The first run of 4 consecutive plies where Maia’s first choice differs from the game',
-    storyCompare: 'Compare 1500 / 1900 / 2600 Elo',
-    storyStop: 'Stop comparing',
-    storyComparing: 'Comparing each rating with the game… {percent}%',
-    storyDone: 'Rating comparison added',
-    storyCompareError: 'The rating comparison could not finish. Try again.'
-  }
-};
-export function reviewStoryText(key, lang, values = {}) {
-  return (STORY_COPY[lang] ?? STORY_COPY.en)[key].replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+export function reviewStoryText(key, lang = DEFAULT_LOCALE, values = {}) {
+  return translateFromCache('studio', normalizeLocale(lang) || DEFAULT_LOCALE, key, values);
 }
 const clean = (input, limit = 100) => typeof input === 'string' ? input.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, limit) : '';
 const count = value => Number.isInteger(value) && value >= 0 && value <= MAX_PLIES ? value : null;

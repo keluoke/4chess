@@ -1,8 +1,8 @@
-import { t, getLang } from './i18n.js?v=20261124-intuition-labels';
+import { t, getLang } from './i18n.js?v=20261130-i18n';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
-import { parseFenBoard, parseUciSquares, drawShareBoard, prepareShareBoards, readStudioShareBoard } from './share-card.js?v=20261124-intuition-labels';
+import { parseFenBoard, parseUciSquares, drawShareBoard, prepareShareBoards, readStudioShareBoard } from './share-card.js?v=20261130-i18n';
 import { encodeReviewSnapshot, makeReviewSnapshot, publicGameLink, restoreReviewSnapshot, reviewStoryRows, reviewStoryText,
-  STORY_RATINGS, STORY_STREAK } from './review-snapshot.js?v=20261125-poster-focus';
+  STORY_RATINGS, STORY_STREAK } from './review-snapshot.js?v=20261130-i18n';
 import { canvasPng, copyPng, downloadPng, drawShareQr, shareQr, showCopyField } from './share-export.js?v=20261124-divergence-cards';
 
 const VIEWER = 'https://4chess.cc/analysis/shared.html';
@@ -10,27 +10,8 @@ const byId = id => document.getElementById(id);
 const scoreLabel = value => value === null ? '—' : value.toFixed(1) + '%';
 const fit = (ctx, text, x, y, width = 952) => ctx.fillText(text, x, y, width);
 
-const POSTER_COPY = {
-  zh: {
-    title: '整盘战报', noBlunders: '零大漏着', trend: '局势走势', details: '查看分析细节',
-    engine: '引擎首选', intuition: '人类直觉', predicted: 'Maia 预测 {elo} Elo 棋手有 {prob}% 会走这一步',
-    rare: '最冷门的引擎首选', tightrope: '确认 {narrow} 次走钢丝，实战全部走对',
-    narrow: '确认 {narrow} 次走钢丝，实战走对 {found} 次',
-    preciseDraw: '一场高精度和棋', draw: '双方握手言和', win: '{side}在第 {number} 回合取胜',
-    watch: '扫码回看本局', watchHint: '扫码打开棋王战回放。分享链接可查看完整复盘。'
-  },
-  en: {
-    title: 'Game review', noBlunders: 'No blunders', trend: 'Game evaluation', details: 'View analysis details',
-    engine: 'Engine pick', intuition: 'Human instinct', predicted: 'Maia predicts {prob}% of {elo} Elo players would play this move',
-    rare: 'Least expected engine pick', tightrope: 'Found the best move in all {narrow} confirmed tightrope positions',
-    narrow: 'Found the best move in {found} of {narrow} confirmed tightrope positions',
-    preciseDraw: 'A high-accuracy draw', draw: 'The game ended in a draw', win: '{side} won on move {number}',
-    watch: 'Scan to replay the game', watchHint: 'The QR code opens the broadcast replay. Use the share link for the full review.'
-  }
-};
-
 function posterText(key, values = {}) {
-  return (POSTER_COPY[getLang()] ?? POSTER_COPY.en)[key].replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+  return t(`poster${key[0].toUpperCase()}${key.slice(1)}`, values);
 }
 
 function qrSpec(snapshotUrl, source, move) {

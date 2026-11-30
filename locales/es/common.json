@@ -1,0 +1,14 @@
+{
+  "brandName": "Diverge",
+  "uiLanguage": "Idioma de la interfaz",
+  "switchLanguage": "Cambiar idioma",
+  "themeLight": "Claro",
+  "themeDark": "Oscuro",
+  "themeSwitchToLight": "Cambiar a tema claro",
+  "themeSwitchToDark": "Cambiar a tema oscuro",
+  "hintMaia79m": "Maia 79M: unos 159 MiB iniciales, con mayor uso de memoria. Una jugada puede tardar varios segundos o más. Elige 5M para una respuesta más rápida; las descargas se guardan en caché.",
+  "hintMaia23m": "Maia 23M: unos 104 MiB iniciales, normalmente más lento que 5M. Las visitas posteriores reutilizan la caché.",
+  "hintSfStandardExt": "SF19 Standard usa la red de evaluación completa: unos 95 MiB iniciales, con inicio y cálculo más lentos. Esta opción solo aplica al análisis web; el panel flotante usa SF19 Lite.",
+  "hintSfStandardWeb": "SF19 Standard usa la red de evaluación completa: unos 95 MiB iniciales, con inicio y cálculo más lentos. Elige Lite para navegar más rápido.",
+  "unknown": "desconocido"
+}

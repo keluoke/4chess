@@ -94,9 +94,7 @@ export async function initMaiaExtension() {
     },
     onOpenStandaloneAnalysis: async (mode = 'auto') => {
       if (FairPlayGuard.isLiveGameInProgress()) {
-        panel.showToast(panel.lang === 'zh'
-          ? '🔒 当前对局仍在进行中，为恪守公平竞技守则，请待对局结束后开启全盘分析。'
-          : '🔒 Match in progress. Full game analysis will unlock after the game.');
+        panel.showToast(panel.t('liveGameToast'));
         return;
       }
 
@@ -129,7 +127,7 @@ export async function initMaiaExtension() {
         return openStudio({ fen, orientation: currentOrientation, lang: panel.lang });
       }
 
-      panel.showToast(panel.lang === 'zh' ? '正在提取棋谱数据...' : 'Extracting game moves...');
+      panel.showToast(panel.t('extractingMoves'));
       const platform = detector ? detector.platform : (window.location.hostname.includes('lichess') ? 'lichess' : 'chesscom');
       const moves = await GameAnalyzer.extractPageMoves();
 
@@ -359,8 +357,7 @@ export async function initMaiaExtension() {
       panel.update(combined, performance.now() - started);
       if (blunderContext) {
         const isTrap = blunderContext.isHumanTrap || blunderContext.severity === 'blunder';
-        const badge = panel.lang === 'zh' ? (isTrap ? '人机着法分歧 · 关键疑问手' : '人机着法分歧') :
-          (isTrap ? 'Human–engine divergence · Blunder' : 'Human–engine divergence');
+        const badge = panel.t(isTrap ? 'divergenceTrapBadge' : 'divergenceBadgePlain');
         panel.showCustomInsight({ badge, blunderInfo: blunderContext, isTrap });
       }
     };

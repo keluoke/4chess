@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>歧路 Diverge · 局面分析与棋局复盘</title>
+  <title>Diverge · Chess Position Analysis &amp; Game Review</title>
   <link rel="canonical" href="https://4chess.cc/analysis/">
   <meta property="og:title" content="Diverge · Chess Analysis Studio">
   <meta property="og:image" content="https://4chess.cc/site/social.png">
-  <meta name="description" content="对比 Stockfish 引擎建议与 Maia 人类直觉。探索网页棋图识别出的局面、FEN、PGN 与完赛棋局，查看候选分支和人机分歧。">
+  <meta name="description" content="Compare Stockfish engine recommendations with Maia human intuition across webpage diagrams, FEN positions, PGNs, and completed games.">
   <script type="module" src="./live-entry.js?v=20261124"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#f2f5f1">
@@ -31,10 +31,13 @@
         if (theme === 'light' || theme === 'dark') document.body.dataset.theme = theme;
         const search = new URLSearchParams(location.search);
         const hash = new URLSearchParams(location.hash.slice(1));
-        const urlLang = search.get('lang') || hash.get('lang');
-        const lang = urlLang === 'zh' || urlLang === 'en' ? urlLang
-          : (localStorage.getItem('maia3_lang') || (navigator.language?.toLowerCase().startsWith('zh') ? 'zh' : 'en'));
-        document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+        const urlLang = (search.get('lang') || hash.get('lang') || '').trim().toLowerCase();
+        const saved = (localStorage.getItem('maia3_lang') || '').trim().toLowerCase();
+        const nav = (navigator.language || '').trim().toLowerCase();
+        const raw = urlLang || saved || nav;
+        const map = { zh: 'zh-CN', 'zh-cn': 'zh-CN', pt: 'pt-BR', 'pt-br': 'pt-BR' };
+        const prefix = ['en', 'es', 'ru', 'de', 'fr', 'pt', 'pl', 'it', 'zh'].find(p => raw === p || raw.startsWith(p + '-'));
+        document.documentElement.lang = map[raw] || map[prefix] || prefix || 'en';
         const hasInput = ['pgn', 'fen', 'url', 'text', 'scan'].some(k => search.has(k) || hash.has(k))
           || !!history.state?.divergeStudioSession || !!globalThis.chrome?.storage?.local;
         if (!hasInput && search.get('empty') !== '0') document.body.classList.add('empty-study');
@@ -45,7 +48,7 @@
     if (location.protocol === 'file:') {
       const banner = document.createElement('div');
       banner.style.cssText = 'background: #991b1b; color: #fff; padding: 10px 16px; font-size: 13px; text-align: center; position: sticky; top: 0; z-index: 99999; box-shadow: 0 2px 8px rgba(0,0,0,0.3);';
-      banner.innerHTML = '⚠️ <strong>浏览器安全限制 (file:// 协议)</strong>：直接双击本地 HTML 文件会阻断浏览器 ES Module 脚本加载导致功能无法响应。请通过<strong>插件弹窗「进入分析工作台」</strong>、或访问 <strong><a href="https://4chess.cc" target="_blank" style="color: #fef08a; text-decoration: underline;">https://4chess.cc</a></strong>、或启动本地 HTTP 服务预览。';
+      banner.innerHTML = '⚠️ <strong>Browser security restriction (file://)</strong>: Opening local HTML files directly blocks ES module scripts. Use the <strong>extension popup "Open Analysis Studio"</strong>, visit <strong><a href="https://4chess.cc" target="_blank" style="color: #fef08a; text-decoration: underline;">https://4chess.cc</a></strong>, or run a local HTTP server.';
       document.body.prepend(banner);
     }
   </script>
@@ -62,42 +65,38 @@
         </svg>
       </span>
       <div class="studio-title">
-        <span data-i18n="studioName">歧路 Diverge</span>
-        <span class="studio-badge" data-i18n="studioBadge">分析工作台</span>
+        <span data-i18n="studioName">Diverge</span>
+        <span class="studio-badge" data-i18n="studioBadge">Analysis Studio</span>
       </div>
     </div>
 
     <div class="studio-header-center">
       <div class="game-meta-badge" id="game-meta-badge">
-        <span id="meta-white">⚪ 白方</span>
+        <span id="meta-white">⚪ White</span>
         <span id="meta-vs" style="color: var(--text-dim);">vs</span>
-        <span id="meta-black">⚫ 黑方</span>
+        <span id="meta-black">⚫ Black</span>
         <span class="game-meta-result" id="meta-result">*</span>
       </div>
     </div>
 
     <div class="studio-header-actions">
       <a class="btn-header" data-live-entry href="../live/" hidden></a>
-      <button type="button" class="btn-header review-overview-button" id="btn-review-overview" data-i18n="gameOverview" aria-controls="review-summary" aria-haspopup="dialog" hidden>复盘总览</button>
+      <button type="button" class="btn-header review-overview-button" id="btn-review-overview" data-i18n="gameOverview" aria-controls="review-summary" aria-haspopup="dialog" hidden>Game overview</button>
       <div class="studio-profile-picker" id="studio-profile-picker" hidden>
         <span class="studio-profile-name" id="studio-profile-name"></span>
         <select id="studio-profile-select" class="btn-header studio-profile-select" data-i18n-aria="checkupProfile" aria-label="当前档案" hidden></select>
         <button type="button" id="btn-studio-new-profile" class="btn-header" data-i18n-title="bankNewProfile" data-i18n-aria="bankNewProfile" aria-label="新建档案" title="新建档案" aria-haspopup="dialog">＋</button>
       </div>
       <button type="button" class="btn-header" id="btn-intuition-checkup" aria-controls="checkup-dialog" aria-haspopup="dialog" hidden>
-        <span data-i18n="checkupBtn">近期诊断</span><span id="checkup-new-dot" class="checkup-new-dot" aria-hidden="true" hidden></span>
+        <span data-i18n="checkupBtn">Player checkup</span><span id="checkup-new-dot" class="checkup-new-dot" aria-hidden="true" hidden></span>
       </button>
-      <button type="button" class="btn-header" id="btn-mistake-bank" aria-controls="mistake-bank-dialog" aria-haspopup="dialog" hidden><span data-i18n="mistakeBankBtn">错题本</span><span class="bank-due-badge" id="mistake-bank-due-badge" hidden>0</span></button>
+      <button type="button" class="btn-header" id="btn-mistake-bank" aria-controls="mistake-bank-dialog" aria-haspopup="dialog" hidden><span data-i18n="mistakeBankBtn">Mistake bank</span><span class="bank-due-badge" id="mistake-bank-due-badge" hidden>0</span></button>
       <!-- Actions -->
-      <button type="button" class="btn-header" id="btn-focus" data-i18n="focusMode" aria-controls="insight-column" aria-pressed="false">专注</button>
-      <button type="button" class="btn-header" id="btn-recent-games" data-i18n="btnRecentGames" aria-haspopup="dialog" aria-controls="pgn-modal">历史对局</button>
-      <button type="button" class="btn-header btn-import-primary" id="btn-import-pgn" data-i18n="btnImportPgn">
-        导入 PGN
-      </button>
-      <button type="button" class="btn-header btn-primary" id="btn-reanalyze" data-i18n="btnReanalyze" disabled>
-        重新分析
-      </button>
-      <a id="studio-review-guide" class="btn-header btn-review-guide" href="../guide/index.html#review-method" target="_blank" rel="noopener" data-i18n="reviewGuide">复盘说明</a>
+      <button type="button" class="btn-header" id="btn-focus" data-i18n="focusMode" aria-controls="insight-column" aria-pressed="false">Focus</button>
+      <button type="button" class="btn-header" id="btn-recent-games" data-i18n="btnRecentGames" aria-haspopup="dialog" aria-controls="pgn-modal">Recent Games</button>
+      <button type="button" class="btn-header btn-import-primary" id="btn-import-pgn" data-i18n="btnImportPgn">Import PGN</button>
+      <button type="button" class="btn-header btn-primary" id="btn-reanalyze" data-i18n="btnReanalyze" disabled>Re-analyze</button>
+      <a id="studio-review-guide" class="btn-header btn-review-guide" href="../guide/index.html#review-method" target="_blank" rel="noopener" data-i18n="reviewGuide">Review guide</a>
       <button type="button" class="btn-header btn-settings" id="btn-settings" data-i18n-title="reviewSettings" data-i18n-aria="reviewSettings" aria-label="分析设置" title="分析设置" aria-haspopup="dialog">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="../ui/studio-controls.svg#settings"/></svg>
       </button>
@@ -109,59 +108,59 @@
     <section id="empty-study-intro" aria-labelledby="study-home-title" hidden>
       <div class="study-home-intro">
         <h1 id="study-home-title">
-          <span data-i18n="heroTitle">一盘棋，</span>
-          <span data-i18n="homeTitleEnding">换个角度看</span>
+          <span data-i18n="heroTitle">See the game</span>
+          <span data-i18n="homeTitleEnding">from a new angle</span>
         </h1>
-        <p class="study-home-lead" data-i18n="heroSubtitle">对照 Stockfish 的计算和 Maia 的人类直觉，看看一盘棋在哪一步走向分岔。</p>
+        <p class="study-home-lead" data-i18n="heroSubtitle">Compare Stockfish’s calculation with Maia’s human intuition to see where a game could have taken a different turn.</p>
         <button type="button" class="study-home-import" id="btn-home-import" aria-haspopup="dialog" aria-controls="pgn-modal" aria-describedby="study-home-formats">
-          <span data-i18n="btnImportCompleted">导入局面或棋谱</span>
+          <span data-i18n="btnImportCompleted">Import a position or game</span>
           <span aria-hidden="true">→</span>
         </button>
-        <p class="study-home-formats" id="study-home-formats" data-i18n="tipDragDrop">支持 FEN、完赛棋谱链接，也可拖入 PGN 文件。</p>
+        <p class="study-home-formats" id="study-home-formats" data-i18n="tipDragDrop">Paste a FEN or finished game link, or drop a PGN file.</p>
       </div>
 
       <div class="study-home-tools">
         <button type="button" class="study-home-tool" id="btn-home-recent-games" aria-haspopup="dialog" aria-controls="pgn-modal">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
           <span class="study-home-tool-copy">
-            <strong data-i18n="homeRecentGamesTitle">平台历史对局</strong>
-            <span id="home-recent-games-summary" data-i18n="homeRecentGamesSummary">输入 Chess.com / Lichess 用户名，点选完赛对局复盘</span>
+            <strong data-i18n="homeRecentGamesTitle">Recent platform games</strong>
+            <span id="home-recent-games-summary" data-i18n="homeRecentGamesSummary">Look up a Chess.com or Lichess player and pick a finished game</span>
           </span>
           <span aria-hidden="true">→</span>
         </button>
         <button type="button" class="study-home-tool" id="btn-home-checkup" aria-haspopup="dialog" aria-controls="checkup-dialog">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16M8 15l4-5 3 2 5-6"/></svg>
           <span class="study-home-tool-copy">
-            <strong data-i18n="checkupBtn">近期诊断</strong>
-            <span data-i18n="homeCheckupSummary">找出最近对局里的直觉陷阱</span>
+            <strong data-i18n="checkupBtn">Player checkup</strong>
+            <span data-i18n="homeCheckupSummary">Find intuition traps in your recent games</span>
           </span>
           <span aria-hidden="true">→</span>
         </button>
         <a class="study-home-tool" href="https://chromewebstore.google.com/detail/diverge-chess-analysis-sc/egiimjkekgiaimaagaljiclacljmdkmo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4M8 12h8"/></svg>
           <span class="study-home-tool-copy">
-            <strong data-i18n="homeExtensionTitle">安装浏览器扩展</strong>
-            <span data-i18n="homeExtensionSummary">扫描网页上的棋盘截图</span>
+            <strong data-i18n="homeExtensionTitle">Install the browser extension</strong>
+            <span data-i18n="homeExtensionSummary">Scan chess diagrams on the web</span>
           </span>
           <span aria-hidden="true">↗</span>
         </a>
       </div>
 
       <section class="study-home-examples" aria-labelledby="study-home-examples-title">
-        <h2 id="study-home-examples-title" data-i18n="homeExamples">复盘经典对局</h2>
+        <h2 id="study-home-examples-title" data-i18n="homeExamples">Replay a classic</h2>
         <button type="button" class="study-home-feature" id="btn-chip-fischer">
           <span class="study-home-preview" id="study-home-preview" aria-hidden="true"></span>
           <span class="study-home-example-row">
             <span class="study-home-example-copy">
-              <strong data-i18n="chipFischer">菲舍尔世纪之局</strong>
-              <small data-i18n="homeFischerPosition">1956 · 第 17 回合，黑方走</small>
+              <strong data-i18n="chipFischer">Fischer’s Game of the Century</strong>
+              <small data-i18n="homeFischerPosition">1956 · Move 17, Black to play</small>
             </span>
             <span class="study-home-example-arrow" aria-hidden="true">→</span>
           </span>
         </button>
         <button type="button" class="study-home-example-row study-home-alternate" id="btn-chip-kasparov">
           <span class="study-home-example-copy">
-            <strong data-i18n="chipKasparov">卡斯帕罗夫不朽之局</strong>
+            <strong data-i18n="chipKasparov">Kasparov’s Immortal</strong>
             <small>1999</small>
           </span>
           <span class="study-home-example-arrow" aria-hidden="true">→</span>
@@ -172,7 +171,7 @@
     <!-- Left: Chessboard Column -->
     <section class="board-column" data-i18n-aria="boardRegionLabel" aria-label="棋盘与局面走势">
       <p id="practice-context" class="practice-context"></p>
-      <div class="workspace-section-heading"><span data-i18n="boardHeading">棋盘</span></div>
+      <div class="workspace-section-heading"><span data-i18n="boardHeading">Chessboard</span></div>
       <div class="board-with-evaluation">
         <div id="evaluation-gauge" class="evaluation-gauge" role="img" aria-label="白方视角得分：未计算">
           <div class="gauge-black" id="gauge-black"><span id="gauge-score-black"></span></div>
@@ -183,8 +182,8 @@
 
       <!-- Free Branch Exploration Banner -->
       <div id="branch-banner" class="branch-banner" style="display: none;">
-        <span id="branch-banner-text" data-i18n="branchBannerText">分支</span>
-        <button type="button" class="btn-header" id="btn-exit-branch" data-i18n="btnExitBranch" style="height: 26px; padding: 0 10px; font-size: 11px;">返回对局</button>
+        <span id="branch-banner-text" data-i18n="branchBannerText">Branch</span>
+        <button type="button" class="btn-header" id="btn-exit-branch" data-i18n="btnExitBranch" style="height: 26px; padding: 0 10px; font-size: 11px;">Back to Game</button>
       </div>
 
       <!-- Navigation & Playback Controls -->
@@ -210,38 +209,36 @@
             </svg>
           </button>
         </div>
-        <div id="board-status-text" data-i18n="startingPosition" style="font-size: 12px; font-weight: 600; color: var(--text-muted);">
-          开局局面
-        </div>
+        <div id="board-status-text" data-i18n="startingPosition" style="font-size: 12px; font-weight: 600; color: var(--text-muted);">Starting Position</div>
       </div>
       <div id="consequence-bar" class="consequence-bar" hidden>
         <span id="consequence-bar-text" role="status"></span>
         <div class="consequence-bar-actions">
-          <button type="button" class="btn-header" id="btn-consequence-best" data-i18n="consequenceBestBtn" hidden>看引擎正解</button>
-          <button type="button" class="btn-header" id="btn-consequence-exit" data-i18n="consequenceExitBtn">返回局面</button>
+          <button type="button" class="btn-header" id="btn-consequence-best" data-i18n="consequenceBestBtn" hidden>Watch engine line</button>
+          <button type="button" class="btn-header" id="btn-consequence-exit" data-i18n="consequenceExitBtn">Back to position</button>
         </div>
       </div>
 
         <div class="eval-chart-wrapper" id="eval-chart-container"></div>
     </section>
     <nav id="mobile-study-tabs" class="mobile-study-tabs" data-i18n-aria="mobileTabsLabel" aria-label="复盘视图">
-      <button type="button" data-mobile-tab="candidates" aria-current="location" data-i18n="mobileTabCandidates">候选</button>
-      <button type="button" data-mobile-tab="moves" data-i18n="mobileTabMoves">记谱</button>
-      <button type="button" data-mobile-tab="review" data-i18n="mobileTabReview">复盘</button>
+      <button type="button" data-mobile-tab="candidates" aria-current="location" data-i18n="mobileTabCandidates">Candidates</button>
+      <button type="button" data-mobile-tab="moves" data-i18n="mobileTabMoves">Moves</button>
+      <button type="button" data-mobile-tab="review" data-i18n="mobileTabReview">Review</button>
     </nav>
     <section class="analysis-column" data-i18n-aria="positionAnalysis" aria-label="当前局面分析">
       <div class="analysis-scroll">
       <aside id="checkup-background-offer" class="checkup-background-offer" hidden>
-        <p data-i18n="checkupBackgroundOffer">开启提醒后，扩展约每 6 小时检查此档案的新完赛对局。</p>
+        <p data-i18n="checkupBackgroundOffer">Enable reminders to check for new completed games for this profile about every six hours.</p>
         <div>
-          <button id="checkup-background-enable" type="button" class="btn-header" data-i18n="checkupEnableReminders">开启提醒</button>
-          <button id="checkup-background-dismiss" type="button" class="btn-header" data-i18n="studyLinkDismiss">稍后再说</button>
+          <button id="checkup-background-enable" type="button" class="btn-header" data-i18n="checkupEnableReminders">Enable reminders</button>
+          <button id="checkup-background-dismiss" type="button" class="btn-header" data-i18n="studyLinkDismiss">Later</button>
         </div>
       </aside>
       <section id="study-link-guide" class="study-link-guide" aria-labelledby="study-link-title" hidden>
         <div class="study-link-heading">
           <p id="study-link-title"></p>
-          <button type="button" id="study-link-dismiss" class="btn-header" data-i18n="studyLinkWatching">我在观战</button>
+          <button type="button" id="study-link-dismiss" class="btn-header" data-i18n="studyLinkWatching">I’m watching</button>
         </div>
         <div id="study-link-players" class="study-link-players"></div>
       </section>
@@ -258,34 +255,34 @@
         </div>
       </div>
       <div id="temp-analysis-banner" class="consequence-bar temp-analysis-banner" hidden>
-        <span id="temp-analysis-label" data-i18n="tempAnalysisBanner">正在用双引擎分析错题局面</span>
-        <button type="button" class="btn-header btn-primary" id="btn-temp-analysis-back" data-i18n="tempAnalysisBackPractice">返回错题练习</button>
+        <span id="temp-analysis-label" data-i18n="tempAnalysisBanner">Analyzing mistake position with dual engines</span>
+        <button type="button" class="btn-header btn-primary" id="btn-temp-analysis-back" data-i18n="tempAnalysisBackPractice">Back to practice</button>
       </div>
       <div id="checkup-replay-banner" class="consequence-bar checkup-replay-banner" hidden>
-        <button type="button" class="btn-header btn-primary" id="btn-checkup-replay-back" data-i18n="checkupReplayBack">返回诊断报告</button>
+        <button type="button" class="btn-header btn-primary" id="btn-checkup-replay-back" data-i18n="checkupReplayBack">Back to checkup report</button>
       </div>
       <section class="position-analysis">
         <div class="position-heading">
-          <div><span id="position-context" tabindex="-1" data-i18n="currentPosition">当前局面</span><small data-i18n="whitePerspective">白方视角</small></div>
+          <div><span id="position-context" tabindex="-1" data-i18n="currentPosition">Position</span><small data-i18n="whitePerspective">White’s perspective</small></div>
           <div class="position-score-row"><strong id="position-score">—</strong></div>
         </div>
         <div class="candidate-group">
-        <div class="candidate-heading"><span data-i18n="engineCandidates">引擎</span><small id="candidate-engine-status"></small></div>
+        <div class="candidate-heading"><span data-i18n="engineCandidates">Engine</span><small id="candidate-engine-status"></small></div>
         <div class="candidate-lines engine-lines" id="engine-candidate-lines" aria-live="polite"></div>
         </div>
         <div class="candidate-group">
-        <div class="candidate-heading"><span data-i18n="intuitionCandidates">直觉</span><small id="candidate-maia-status"></small></div>
+        <div class="candidate-heading"><span data-i18n="intuitionCandidates">Intuition</span><small id="candidate-maia-status"></small></div>
         <div class="candidate-lines intuition-lines" id="maia-candidate-lines" aria-live="polite"></div>
         </div>
         <button type="button" id="maia-trend-open" class="maia-trend-open" aria-haspopup="dialog" aria-controls="maia-elo-trend" hidden>
           <span class="maia-trend-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M6 15l5-6 4 3 5-7"/></svg></span>
-          <span class="maia-trend-open-label"><strong data-i18n="maiaTrendTitle">Maia 分段趋势</strong><small>600–2600 Elo</small></span>
+          <span class="maia-trend-open-label"><strong data-i18n="maiaTrendTitle">Maia Elo trends</strong><small>600–2600 Elo</small></span>
           <svg class="maia-trend-open-arrow" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
         </button>
         <p class="position-note" id="divergence-content" hidden></p>
       </section>
       <section class="notation-section" data-i18n-aria="notationHeading" aria-label="记谱">
-        <div class="workspace-section-heading"><span><span id="lbl-tab-moves" data-i18n="notationHeading">记谱</span> (<span id="move-count-badge">0</span>)</span><small data-i18n="cardPlayed">实战着法</small></div>
+        <div class="workspace-section-heading"><span><span id="lbl-tab-moves" data-i18n="notationHeading">Moves</span> (<span id="move-count-badge">0</span>)</span><small data-i18n="cardPlayed">Played Move</small></div>
         <div class="move-notation-table" id="move-notation-table"></div>
       </section>
       </div>
@@ -295,7 +292,7 @@
         <div class="review-summary-strip">
           <span id="review-engine-scores" class="review-engine-values" data-i18n-aria="accuracyLabel" aria-label="引擎精度" role="group"></span>
           <button type="button" id="review-report-entry" aria-haspopup="dialog" aria-controls="review-summary" hidden>
-            <span id="review-report-entry-label" data-i18n="reviewReportEntry">查看战报</span> <span aria-hidden="true">→</span>
+            <span id="review-report-entry-label" data-i18n="reviewReportEntry">View report</span> <span aria-hidden="true">→</span>
           </button>
         </div>
         <div class="review-intuition-scan" id="review-intuition-scan" hidden>
@@ -308,27 +305,27 @@
         <p id="review-partial-note" class="review-count-note" data-i18n="reviewPartial" hidden></p>
       </section>
       <section class="current-insight review-studio-summary" id="review-studio-summary" hidden>
-        <h2 data-i18n="commentaryGameTitle">战局回顾</h2>
+        <h2 data-i18n="commentaryGameTitle">Game recap</h2>
         <p></p>
-        <small data-i18n="commentarySourceAi">Chrome 本地 AI · 基于已验证棋理</small>
+        <small data-i18n="commentarySourceAi">Chrome local AI · based on verified chess facts</small>
       </section>
       <section id="current-insight" class="current-insight" aria-live="polite" hidden></section>
       <section class="key-moves-section" data-i18n-aria="keyMovesHeading" aria-label="关键步">
         <div class="review-filter-toolbar" hidden>
           <div class="review-list-controls">
             <div class="review-list-modes">
-              <button type="button" data-filter="all" aria-pressed="true" data-i18n="reviewKeyMoves">关键局面</button>
-              <button type="button" data-filter="moves" aria-pressed="false" data-i18n="reviewAllMoves">全部着法</button>
+              <button type="button" data-filter="all" aria-pressed="true" data-i18n="reviewKeyMoves">Key moments</button>
+              <button type="button" data-filter="moves" aria-pressed="false" data-i18n="reviewAllMoves">All moves</button>
             </div>
             <div class="review-side-controls" role="group" data-i18n-aria="reviewSideFilter" aria-label="筛选着法方">
-              <button type="button" data-review-side="all" aria-pressed="true" data-i18n="reviewBoth">双方</button>
-              <button type="button" data-review-side="w" aria-pressed="false" data-i18n="reviewWhite">白方</button>
-              <button type="button" data-review-side="b" aria-pressed="false" data-i18n="reviewBlack">黑方</button>
+              <button type="button" data-review-side="all" aria-pressed="true" data-i18n="reviewBoth">Both</button>
+              <button type="button" data-review-side="w" aria-pressed="false" data-i18n="reviewWhite">White</button>
+              <button type="button" data-review-side="b" aria-pressed="false" data-i18n="reviewBlack">Black</button>
             </div>
           </div>
           <div class="review-selection">
             <p id="review-selection-label" role="status" tabindex="-1"></p>
-            <button type="button" class="btn-header" id="review-clear-filter" data-i18n="reviewReset" hidden>重置筛选</button>
+            <button type="button" class="btn-header" id="review-clear-filter" data-i18n="reviewReset" hidden>Reset filters</button>
           </div>
         </div>
         <button type="button" class="btn-header review-practice-batch" id="review-practice-batch" disabled></button>
@@ -341,23 +338,23 @@
     <div class="review-report-content">
       <header class="review-report-heading">
         <div>
-          <h1 id="review-report-title" tabindex="-1" data-i18n="gameOverview">复盘总览</h1>
+          <h1 id="review-report-title" tabindex="-1" data-i18n="gameOverview">Game overview</h1>
           <p id="review-report-meta"></p>
           <p id="review-report-context" hidden></p>
         </div>
         <button type="button" class="review-card-close" id="review-card-close" aria-label="关闭复盘总览" data-i18n-aria="reviewClose" data-i18n-title="reviewClose">×</button>
       </header>
-      <div class="accuracy-heading"><strong data-i18n="accuracyLabel">引擎精度</strong><span data-i18n="accuracyScale">0–100 分</span></div>
+      <div class="accuracy-heading"><strong data-i18n="accuracyLabel">Accuracy</strong><span data-i18n="accuracyScale">0–100 points</span></div>
       <div class="review-metrics-card" id="review-metrics-card" style="display: none;">
         <div class="metric-player-row">
-          <div class="metric-side-label"><span class="side-badge side-white" id="metric-side-white" data-i18n="whitePlayer">⚪ 白方</span></div>
+          <div class="metric-side-label"><span class="side-badge side-white" id="metric-side-white" data-i18n="whitePlayer">⚪ White</span></div>
           <div class="metric-group metric-accuracy-group">
             <span class="metric-value" id="val-accuracy-white">—</span>
             <small class="accuracy-samples" id="accuracy-detail-white"></small>
           </div>
         </div>
         <div class="metric-player-row">
-          <div class="metric-side-label"><span class="side-badge side-black" id="metric-side-black" data-i18n="blackPlayer">⚫ 黑方</span></div>
+          <div class="metric-side-label"><span class="side-badge side-black" id="metric-side-black" data-i18n="blackPlayer">⚫ Black</span></div>
           <div class="metric-group metric-accuracy-group">
             <span class="metric-value" id="val-accuracy-black">—</span>
             <small class="accuracy-samples" id="accuracy-detail-black"></small>
@@ -366,7 +363,7 @@
       </div>
 
       <details class="review-score-details">
-        <summary id="review-score-summary" data-i18n="reviewScoreMethod">评分说明</summary>
+        <summary id="review-score-summary" data-i18n="reviewScoreMethod">How accuracy is scored</summary>
         <p id="accuracy-analysis-detail" class="accuracy-provenance"></p>
         <div id="review-accuracy-upgrade" class="review-accuracy-upgrade" hidden>
           <button type="button" class="btn-header" id="btn-upgrade-deep" hidden></button>
@@ -375,7 +372,7 @@
         </div>
       </details>
       <details class="review-classifications" id="review-classifications">
-        <summary data-i18n="reviewMoreStats">更多统计</summary>
+        <summary data-i18n="reviewMoreStats">More stats</summary>
         <div id="review-classification-table"></div>
       </details>
       <div class="review-report-story">
@@ -394,10 +391,10 @@
       </div>
       <div class="review-report-practice">
         <fieldset id="review-report-side" hidden>
-          <legend data-i18n="reviewPracticeSide">练习方</legend>
-          <button type="button" class="btn-header" data-practice-side="all" data-i18n="reviewBoth">双方</button>
-          <button type="button" class="btn-header" data-practice-side="w" data-i18n="reviewWhite">白方</button>
-          <button type="button" class="btn-header" data-practice-side="b" data-i18n="reviewBlack">黑方</button>
+          <legend data-i18n="reviewPracticeSide">Practice as</legend>
+          <button type="button" class="btn-header" data-practice-side="all" data-i18n="reviewBoth">Both</button>
+          <button type="button" class="btn-header" data-practice-side="w" data-i18n="reviewWhite">White</button>
+          <button type="button" class="btn-header" data-practice-side="b" data-i18n="reviewBlack">Black</button>
         </fieldset>
         <p id="review-report-practice-status"></p>
         <div class="review-report-actions">
@@ -409,21 +406,21 @@
     </div>
     <footer class="review-card-footer">
       <div class="review-card-secondary">
-        <button type="button" class="btn-header" id="review-share-open" data-i18n="reviewShareTitle" hidden>分享整盘复盘</button>
-        <button type="button" class="btn-header" id="review-copy-game-link" data-i18n="reviewCopyGameLink" hidden>复制对局链接</button>
+        <button type="button" class="btn-header" id="review-share-open" data-i18n="reviewShareTitle" hidden>Share game review</button>
+        <button type="button" class="btn-header" id="review-copy-game-link" data-i18n="reviewCopyGameLink" hidden>Copy game link</button>
       </div>
       <input id="review-game-link-field" type="url" readonly data-i18n-aria="reviewGameLink" hidden>
-      <button type="button" class="btn-header btn-primary" id="review-report-workbench" data-i18n="reviewOpenScore">进入复盘工作台</button>
+      <button type="button" class="btn-header btn-primary" id="review-report-workbench" data-i18n="reviewOpenScore">Back to workbench</button>
     </footer>
   </dialog>
 
 
   <dialog id="review-share-dialog" aria-labelledby="review-share-title">
     <div class="review-share-heading">
-      <h2 id="review-share-title" data-i18n="reviewShareTitle">分享整盘复盘</h2>
-      <button type="button" class="btn-header" id="review-share-close" data-i18n="btnClose" autofocus>关闭</button>
+      <h2 id="review-share-title" data-i18n="reviewShareTitle">Share game review</h2>
+      <button type="button" class="btn-header" id="review-share-close" data-i18n="btnClose" autofocus>Close</button>
     </div>
-    <label class="review-share-options"><input type="checkbox" id="review-share-anonymize"><span data-i18n="reviewShareAnon">隐藏棋手名</span></label>
+    <label class="review-share-options"><input type="checkbox" id="review-share-anonymize"><span data-i18n="reviewShareAnon">Hide player names</span></label>
     <div class="review-share-options">
       <button type="button" class="btn-header" id="review-share-compare">比较 1500 / 1900 / 2600 Elo</button>
       <span id="review-share-compare-status" role="status"></span>
@@ -432,10 +429,10 @@
     <canvas id="review-share-preview" hidden data-i18n-aria="reviewShareTitle"></canvas>
     <p id="review-share-status" role="status"></p>
     <div class="review-share-actions">
-      <button type="button" class="btn-header" id="review-share-image" data-i18n="shareCardCopy" disabled>复制图片</button>
-      <button type="button" class="btn-header" id="review-share-text" data-i18n="shareExportText" disabled>复制文本摘要</button>
-      <button type="button" class="btn-header" id="review-share-png" data-i18n="reviewSharePng" disabled>下载战报 PNG</button>
-      <button type="button" class="btn-header btn-primary" id="review-share-copy" data-i18n="reviewShareCopy" disabled>复制复盘分享链接</button>
+      <button type="button" class="btn-header" id="review-share-image" data-i18n="shareCardCopy" disabled>Copy image</button>
+      <button type="button" class="btn-header" id="review-share-text" data-i18n="shareExportText" disabled>Copy text summary</button>
+      <button type="button" class="btn-header" id="review-share-png" data-i18n="reviewSharePng" disabled>Download report PNG</button>
+      <button type="button" class="btn-header btn-primary" id="review-share-copy" data-i18n="reviewShareCopy" disabled>Copy snapshot link</button>
     </div>
     <textarea id="review-share-field" readonly hidden rows="3" data-i18n-aria="shareExportField"></textarea>
     <details id="review-share-details" hidden>
@@ -446,63 +443,73 @@
 
   <dialog id="maia-elo-trend" class="maia-trend-dialog" aria-labelledby="maia-trend-heading">
     <div class="maia-trend-heading">
-      <div><h2 id="maia-trend-heading" data-i18n="maiaTrendTitle">Maia 分段趋势</h2><p class="maia-trend-caption"></p></div>
-      <button type="button" class="btn-header" id="maia-trend-close" data-i18n="btnClose" autofocus>关闭</button>
+      <div><h2 id="maia-trend-heading" data-i18n="maiaTrendTitle">Maia Elo trends</h2><p class="maia-trend-caption"></p></div>
+      <button type="button" class="btn-header" id="maia-trend-close" data-i18n="btnClose" autofocus>Close</button>
     </div>
     <div class="maia-trend-toolbar">
       <div class="maia-trend-views" role="group" data-i18n-aria="maiaTrendView" aria-label="趋势显示方式">
-        <button type="button" data-trend-view="chart" aria-pressed="true" data-i18n="maiaTrendChart">曲线</button>
-        <button type="button" data-trend-view="table" aria-pressed="false" data-i18n="maiaTrendData">数据</button>
+        <button type="button" data-trend-view="chart" aria-pressed="true" data-i18n="maiaTrendChart">Chart</button>
+        <button type="button" data-trend-view="table" aria-pressed="false" data-i18n="maiaTrendData">Sampled values</button>
       </div>
       <p class="maia-trend-status" role="status"></p>
     </div>
     <ul class="maia-trend-legend" data-i18n-aria="maiaTrendLegend" aria-label="着法图例"></ul>
     <div class="maia-trend-chart"></div>
     <div class="maia-trend-data" hidden><table></table></div>
-    <button type="button" class="btn-header maia-trend-retry" data-i18n="maiaTrendRetry" hidden>重试缺失档位</button>
+    <button type="button" class="btn-header maia-trend-retry" data-i18n="maiaTrendRetry" hidden>Retry missing ratings</button>
     <footer class="maia-trend-footer">
       <div class="maia-trend-sources"><p id="maia-trend-probability-source"></p><p id="maia-trend-evaluation-source"></p></div>
-      <button type="button" id="maia-trend-settings-toggle" class="btn-header" aria-controls="maia-trend-settings" aria-expanded="false" data-i18n="maiaTrendSettings">引擎设置</button>
+      <button type="button" id="maia-trend-settings-toggle" class="btn-header" aria-controls="maia-trend-settings" aria-expanded="false" data-i18n="maiaTrendSettings">Engine settings</button>
       <form id="maia-trend-settings" hidden>
-        <label><span data-i18n="intuitionEdition">直觉版本</span><select id="maia-trend-model" class="btn-header"></select></label>
-        <label><span data-i18n="engineEdition">引擎版本</span><select id="maia-trend-engine" class="btn-header"></select></label>
-        <p id="maia-trend-extension-note" hidden><a href="https://4chess.cc/analysis/" target="_blank" rel="noopener" data-i18n="standardWebOnly">本地扩展页面使用 SF19 Lite；标准版请打开网页版复盘</a></p>
+        <label><span data-i18n="intuitionEdition">Intuition model</span><select id="maia-trend-model" class="btn-header"></select></label>
+        <label><span data-i18n="engineEdition">Engine version</span><select id="maia-trend-engine" class="btn-header"></select></label>
+        <p id="maia-trend-extension-note" hidden><a href="https://4chess.cc/analysis/" target="_blank" rel="noopener" data-i18n="standardWebOnly">Local extension pages use SF19 Lite; open the web studio for Standard</a></p>
         <div class="maia-trend-settings-actions">
-          <button type="button" id="maia-trend-settings-cancel" class="btn-header" data-i18n="btnCancel">取消</button>
-          <button type="submit" class="btn-header btn-primary" data-i18n="maiaTrendApply">应用并刷新</button>
+          <button type="button" id="maia-trend-settings-cancel" class="btn-header" data-i18n="btnCancel">Cancel</button>
+          <button type="submit" class="btn-header btn-primary" data-i18n="maiaTrendApply">Apply and refresh</button>
         </div>
       </form>
     </footer>
   </dialog>
 
   <dialog class="review-settings-dialog" id="review-settings" data-i18n-aria="reviewSettings" aria-label="复盘设置">
-    <div class="settings-heading"><h2 data-i18n="reviewSettings">复盘设置</h2><button type="button" class="btn-header" id="btn-close-settings" data-i18n="btnClose">关闭</button></div>
+    <div class="settings-heading"><h2 data-i18n="reviewSettings">Analysis settings</h2><button type="button" class="btn-header" id="btn-close-settings" data-i18n="btnClose">Close</button></div>
     <div class="settings-fields">
-      <label><span data-i18n="engineEdition">引擎版本</span><select id="engine-edition" class="btn-header"><option value="lite" data-i18n="sfLiteEdition">SF19 轻量版</option><option value="standard" data-i18n="sfStandardEdition">SF19 标准版</option></select></label>
-      <label><span data-i18n="intuitionEdition">直觉版本</span><select id="intuition-edition" class="btn-header"><option value="5m">Maia-3 5M</option><option value="23m">Maia-3 23M</option><option value="79m">Maia-3 79M</option></select></label>
-      <p class="settings-model-note" data-i18n="largeModelNote">SF19 标准版约 99 MB；Maia 5M / 23M / 79M 约 29 / 109 / 166 MB。首次下载后保存在浏览器，切换版本会重新分析。</p>
+      <label><span data-i18n="engineEdition">Engine version</span><select id="engine-edition" class="btn-header"><option value="lite" data-i18n="sfLiteEdition">SF19 Lite</option><option value="standard" data-i18n="sfStandardEdition">SF19 Standard</option></select></label>
+      <label><span data-i18n="intuitionEdition">Intuition model</span><select id="intuition-edition" class="btn-header"><option value="5m">Maia-3 5M</option><option value="23m">Maia-3 23M</option><option value="79m">Maia-3 79M</option></select></label>
+      <p class="settings-model-note" data-i18n="largeModelNote">SF19 Standard: about 99 MB. Maia 5M / 23M / 79M: about 29 / 109 / 166 MB. Cached in your browser after download. Switching versions starts a new review.</p>
       <p class="settings-model-note" id="studio-engine-experience" role="note" aria-live="polite" hidden></p><p class="settings-model-note" id="preference-sync-status"></p>
       <p class="settings-model-note desktop-interaction-help" data-i18n="boardInteractionHelp"></p>
-      <p class="settings-model-note" id="extension-standard-note" hidden><a href="https://4chess.cc/analysis/" target="_blank" rel="noopener" data-i18n="standardWebOnly">本地扩展页面使用 SF19 Lite；标准版请打开网页版复盘</a></p>
-      <label><span data-i18n="eloLabel">直觉 ELO</span><select id="elo-selector" class="btn-header"><option value="1100" data-i18n="eloBeginner">1100 (初学)</option><option value="1500" data-i18n="eloIntermediate">1500 (进阶)</option><option value="1900" selected data-i18n="eloClub">1900 (俱乐部)</option><option value="2200" data-i18n="eloMaster">2200 (大师)</option></select></label>
+      <p class="settings-model-note" id="extension-standard-note" hidden><a href="https://4chess.cc/analysis/" target="_blank" rel="noopener" data-i18n="standardWebOnly">Local extension pages use SF19 Lite; open the web studio for Standard</a></p>
+      <label><span data-i18n="eloLabel">Intuition Elo:</span><select id="elo-selector" class="btn-header"><option value="1100" data-i18n="eloBeginner">1100 (Beginner)</option><option value="1500" data-i18n="eloIntermediate">1500 (Intermediate)</option><option value="1900" selected data-i18n="eloClub">1900 (Club)</option><option value="2200" data-i18n="eloMaster">2200 (Master)</option></select></label>
       <p class="settings-model-note" id="studio-elo-hint" aria-live="polite" hidden></p>
-      <label><span data-i18n="wholeReviewMode">整盘复盘方式</span><select id="review-mode" class="btn-header"><option value="quick" data-i18n="reviewModeQuick">快速复盘</option><option value="deep" data-i18n="reviewModeDeep">深度复盘 · 全盘 14 层，关键步 18 层</option></select></label>
-      <label><span data-i18n="positionDepthLimit">停步自动精算深度</span><select id="position-depth" class="btn-header"><option value="20">D20</option><option value="22">D22</option></select></label>
-      <label><span data-i18n="showMaiaArrows">显示 Maia 候选箭头</span><input type="checkbox" id="setting-maia-arrows" checked></label>
-      <label><span data-i18n="showStockfishArrows">显示 Stockfish 最佳着法箭头</span><input type="checkbox" id="setting-sf-arrows" checked></label>
-      <label><span data-i18n="showIntuitionHeatmap">显示直觉热力图</span><input type="checkbox" id="setting-heatmap"></label>
-      <label><span data-i18n="showIntuitionProbability">显示直觉概率</span><input type="checkbox" id="setting-probability" checked></label>
-      <label><span data-i18n="commentaryToggle">Chrome 本地 AI 润色英文点评</span><input type="checkbox" id="setting-review-commentary" aria-controls="review-commentary-settings"></label>
+      <label><span data-i18n="wholeReviewMode">Full-game review</span><select id="review-mode" class="btn-header"><option value="quick" data-i18n="reviewModeQuick">Quick review</option><option value="deep" data-i18n="reviewModeDeep">Deep · Full D14, key moves up to D18</option></select></label>
+      <label><span data-i18n="positionDepthLimit">Automatic position depth limit</span><select id="position-depth" class="btn-header"><option value="20">D20</option><option value="22">D22</option></select></label>
+      <label><span data-i18n="showMaiaArrows">Show Maia candidate arrows</span><input type="checkbox" id="setting-maia-arrows" checked></label>
+      <label><span data-i18n="showStockfishArrows">Show Stockfish best-move arrow</span><input type="checkbox" id="setting-sf-arrows" checked></label>
+      <label><span data-i18n="showIntuitionHeatmap">Show intuition heatmap</span><input type="checkbox" id="setting-heatmap"></label>
+      <label><span data-i18n="showIntuitionProbability">Show move probabilities</span><input type="checkbox" id="setting-probability" checked></label>
+      <label><span data-i18n="commentaryToggle">Write English commentary with Chrome local AI</span><input type="checkbox" id="setting-review-commentary" aria-controls="review-commentary-settings"></label>
       <div class="settings-commentary" id="review-commentary-settings" hidden>
-        <p data-i18n="commentaryHelp">用本地模型撰写英文战局回顾和关键手短评。</p>
+        <p data-i18n="commentaryHelp">Use the local model to write a game recap and short notes on key moves.</p>
         <p id="review-commentary-status" role="status"></p>
         <progress id="review-commentary-progress" max="100" data-i18n-aria="commentaryDownloadProgress" hidden></progress>
         <button type="button" class="btn-header" id="review-commentary-download" hidden></button>
       </div>
-      <label><span data-i18n="boardOrientation">棋盘方向</span><select id="setting-orientation" class="btn-header"><option value="white" data-i18n="whiteAtBottom">白方在下</option><option value="black" data-i18n="blackAtBottom">黑方在下</option></select></label>
+      <label><span data-i18n="boardOrientation">Board orientation</span><select id="setting-orientation" class="btn-header"><option value="white" data-i18n="whiteAtBottom">White at bottom</option><option value="black" data-i18n="blackAtBottom">Black at bottom</option></select></label>
       <div class="settings-inline-actions">
-        <button type="button" class="btn-header" id="btn-lang-toggle" aria-label="Switch Language">English</button>
-        <button type="button" class="btn-header btn-theme" data-theme-toggle>深色</button>
+        <select id="btn-lang-toggle" class="btn-header" data-i18n-aria="uiLanguage" aria-label="Interface language">
+          <option value="en">English</option>
+          <option value="es">Español</option>
+          <option value="ru">Русский</option>
+          <option value="de">Deutsch</option>
+          <option value="fr">Français</option>
+          <option value="pt-BR">Português (Brasil)</option>
+          <option value="pl">Polski</option>
+          <option value="it">Italiano</option>
+          <option value="zh">简体中文</option>
+        </select>
+        <button type="button" class="btn-header btn-theme" data-theme-toggle>Dark</button>
       </div>
     </div>
     <div class="settings-engine-status"><div class="engine-status-pill" id="status-sf"><span class="status-dot" id="dot-sf"></span><span id="name-status-sf">Stockfish 19 Lite</span><span id="text-status-sf"></span></div><div class="engine-status-pill" id="status-maia"><span class="status-dot" id="dot-maia"></span><span id="name-status-maia">Maia-3 5M</span><span id="text-status-maia"></span></div></div>
@@ -512,8 +519,8 @@
   <div class="drag-drop-overlay" id="drag-drop-overlay" style="display: none;">
     <div class="drag-drop-card">
       <span style="font-size: 38px;">♟️</span>
-      <div data-i18n="dragDropTitle" style="font-size: 16px; font-weight: 700; color: var(--text-main); margin-top: 6px;">释放以载入 PGN 棋谱</div>
-      <div data-i18n="dragDropSubtitle" style="font-size: 12px; color: var(--text-dim); margin-top: 4px;">支持 .pgn 棋谱文件与文本拖拽</div>
+      <div data-i18n="dragDropTitle" style="font-size: 16px; font-weight: 700; color: var(--text-main); margin-top: 6px;">Drop to Load PGN Game</div>
+      <div data-i18n="dragDropSubtitle" style="font-size: 12px; color: var(--text-dim); margin-top: 4px;">Supports .pgn files and raw PGN text</div>
     </div>
   </div>
 
@@ -521,11 +528,11 @@
   <div class="modal-overlay" id="pgn-modal" inert aria-hidden="true" role="dialog" aria-modal="true" data-i18n-aria="modalTitle" aria-label="导入已完赛对局">
     <div class="modal-card">
       <div class="studio-eyebrow" data-i18n="modalEyebrow">A NEW PERSPECTIVE</div>
-      <h3 class="modal-title" data-i18n="modalTitle">从一个局面或一盘棋开始</h3>
-      <p class="modal-description" data-i18n="modalDesc">导入 FEN 局面或已完赛棋谱，对比引擎与人类直觉。</p>
+      <h3 class="modal-title" data-i18n="modalTitle">Start with a Position or Game</h3>
+      <p class="modal-description" data-i18n="modalDesc">Import a FEN position or completed game to compare engine analysis and human intuition.</p>
       <div class="import-modal-tabs" role="tablist">
-        <button type="button" class="btn-header" role="tab" id="import-tab-paste" aria-selected="true" aria-controls="import-panel-paste" tabindex="0" data-i18n="importTabPaste">粘贴棋谱 / FEN</button>
-        <button type="button" class="btn-header" role="tab" id="import-tab-account" aria-selected="false" aria-controls="import-panel-account" tabindex="-1" data-i18n="importTabAccount">平台历史对局</button>
+        <button type="button" class="btn-header" role="tab" id="import-tab-paste" aria-selected="true" aria-controls="import-panel-paste" tabindex="0" data-i18n="importTabPaste">Paste PGN / FEN</button>
+        <button type="button" class="btn-header" role="tab" id="import-tab-account" aria-selected="false" aria-controls="import-panel-account" tabindex="-1" data-i18n="importTabAccount">Recent Games</button>
       </div>
       <div id="import-panel-paste" role="tabpanel" aria-labelledby="import-tab-paste">
         <textarea id="pgn-input" class="pgn-textarea" data-i18n-placeholder="modalPlaceholder" placeholder="在此粘贴：
@@ -536,18 +543,18 @@
         <p id="pgn-modal-error" class="pgn-modal-error" role="alert" hidden></p>
         <div class="import-paste-meta">
           <div style="display: flex; gap: 8px; font-size: 11.5px; color: var(--text-dim); align-items: center;">
-            <span data-i18n="modalSampleLabel">示例:</span>
-            <button type="button" class="btn-header" id="sample-fischer" data-i18n="sampleFischerBtn" style="height: 24px; padding: 0 8px; font-size: 11px;">菲舍尔世纪之局</button>
-            <button type="button" class="btn-header" id="sample-kasparov" data-i18n="sampleKasparovBtn" style="height: 24px; padding: 0 8px; font-size: 11px;">卡斯帕罗夫对局</button>
+            <span data-i18n="modalSampleLabel">Examples:</span>
+            <button type="button" class="btn-header" id="sample-fischer" data-i18n="sampleFischerBtn" style="height: 24px; padding: 0 8px; font-size: 11px;">Fischer's Century</button>
+            <button type="button" class="btn-header" id="sample-kasparov" data-i18n="sampleKasparovBtn" style="height: 24px; padding: 0 8px; font-size: 11px;">Kasparov's Immortal</button>
           </div>
           <div>
             <input type="file" id="pgn-file-input" accept=".pgn,.txt" style="display: none;">
-            <button type="button" class="btn-header" id="btn-upload-file" data-i18n="btnUploadPgn" style="height: 24px; padding: 0 10px; font-size: 11px;">📁 选择 PGN 文件</button>
+            <button type="button" class="btn-header" id="btn-upload-file" data-i18n="btnUploadPgn" style="height: 24px; padding: 0 10px; font-size: 11px;">📁 Select PGN File</button>
           </div>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn-header" id="btn-cancel-pgn" data-i18n="btnCancel">取消</button>
-          <button type="button" class="btn-header btn-primary" id="btn-submit-pgn" data-i18n="btnSubmitPgn">智能解析并载入</button>
+          <button type="button" class="btn-header" id="btn-cancel-pgn" data-i18n="btnCancel">Cancel</button>
+          <button type="button" class="btn-header btn-primary" id="btn-submit-pgn" data-i18n="btnSubmitPgn">Parse &amp; Load</button>
         </div>
       </div>
       <div id="import-panel-account" class="recent-games-panel" role="tabpanel" aria-labelledby="import-tab-account" hidden>
@@ -559,20 +566,20 @@
           </div>
           <div class="recent-games-search">
             <input type="text" id="recent-games-username" data-i18n-placeholder="recentGamesUsernamePlaceholder" placeholder="输入平台用户名">
-            <button type="button" class="btn-header btn-primary" id="btn-recent-games-fetch" data-i18n="recentGamesFetch">读取对局</button>
+            <button type="button" class="btn-header btn-primary" id="btn-recent-games-fetch" data-i18n="recentGamesFetch">Load games</button>
             <button type="button" class="btn-header" id="btn-recent-games-refresh" data-i18n-title="recentGamesRefresh" data-i18n-aria="recentGamesRefresh" title="刷新" aria-label="刷新">↻</button>
           </div>
         </div>
         <div class="recent-games-subbar">
-          <span class="recent-games-hint" data-i18n="recentGamesOnlyFinishedHint">仅列出已完赛标准棋局，点击即可复盘。</span>
-          <button type="button" class="btn-header recent-games-bind" id="btn-recent-games-bind" data-i18n="recentGamesBind" hidden>绑定到当前档案</button>
+          <span class="recent-games-hint" data-i18n="recentGamesOnlyFinishedHint">Only finished standard games are shown. Click any game to analyze.</span>
+          <button type="button" class="btn-header recent-games-bind" id="btn-recent-games-bind" data-i18n="recentGamesBind" hidden>Save to profile</button>
         </div>
         <p id="recent-games-status" class="recent-games-status" role="status" hidden></p>
         <div id="recent-games-filters" class="recent-games-filters" hidden></div>
         <div id="recent-games-list" class="recent-games-list"></div>
         <div class="modal-actions recent-games-footer">
-          <button type="button" class="btn-header" id="btn-recent-games-more" data-i18n="recentGamesLoadMore" hidden>加载更多</button>
-          <button type="button" class="btn-header" id="btn-cancel-recent-games" data-i18n="btnClose">关闭</button>
+          <button type="button" class="btn-header" id="btn-recent-games-more" data-i18n="recentGamesLoadMore" hidden>Load more</button>
+          <button type="button" class="btn-header" id="btn-cancel-recent-games" data-i18n="btnClose">Close</button>
         </div>
       </div>
     </div>
@@ -580,48 +587,48 @@
 
   <dialog class="mistake-bank-dialog" id="mistake-bank-dialog" aria-labelledby="mistake-bank-title">
     <div class="bank-heading">
-      <h2 id="mistake-bank-title" data-i18n="mistakeBankTitle">直觉错题本</h2>
-      <button type="button" class="btn-header" id="btn-close-mistake-bank" data-i18n="btnClose">关闭</button>
+      <h2 id="mistake-bank-title" data-i18n="mistakeBankTitle">Intuition mistake bank</h2>
+      <button type="button" class="btn-header" id="btn-close-mistake-bank" data-i18n="btnClose">Close</button>
     </div>
     <div class="bank-profile-bar">
       <select id="bank-profile-select" class="btn-header" aria-label="Profile"></select>
-      <button type="button" class="btn-header" id="btn-bank-edit-profile" data-i18n="bankEditProfile">编辑常用名</button>
-      <button type="button" class="btn-header" id="btn-bank-new-profile" data-i18n="bankNewProfile">新建档案</button>
-      <button type="button" class="btn-header" id="btn-bank-delete-profile" data-i18n="bankDeleteProfile" hidden>删除档案</button>
+      <button type="button" class="btn-header" id="btn-bank-edit-profile" data-i18n="bankEditProfile">Edit player names</button>
+      <button type="button" class="btn-header" id="btn-bank-new-profile" data-i18n="bankNewProfile">New profile</button>
+      <button type="button" class="btn-header" id="btn-bank-delete-profile" data-i18n="bankDeleteProfile" hidden>Delete profile</button>
     </div>
     <form id="bank-profile-form" class="bank-profile-form" hidden>
       <input type="text" id="bank-profile-name" maxlength="40" required data-i18n-placeholder="bankProfileNamePlaceholder" placeholder="档案名称（如：孩子 / 自己）">
       <input type="text" id="bank-profile-aliases" data-i18n-placeholder="bankProfileAliasesPlaceholder" placeholder="常用棋手名或平台 ID，用逗号分隔">
       <div class="bank-profile-form-actions">
-        <button type="button" class="btn-header" id="btn-bank-profile-cancel" data-i18n="btnCancel">取消</button>
-        <button type="submit" class="btn-header btn-primary" data-i18n="bankSaveProfile">保存档案</button>
+        <button type="button" class="btn-header" id="btn-bank-profile-cancel" data-i18n="btnCancel">Cancel</button>
+        <button type="submit" class="btn-header btn-primary" data-i18n="bankSaveProfile">Save profile</button>
       </div>
     </form>
     <p class="bank-status-note" id="bank-status-note" role="status"></p>
     <div class="bank-stats-bar" id="bank-stats-bar" hidden></div>
     <div class="bank-toolbar">
       <div class="bank-filters" role="group">
-        <button type="button" class="btn-header" data-bank-filter="due" aria-pressed="true" data-i18n="bankFilterDue">今日待练</button>
-        <button type="button" class="btn-header" data-bank-filter="all" aria-pressed="false" data-i18n="bankFilterAll">全部错题</button>
-        <button type="button" class="btn-header" data-bank-filter="mastered" aria-pressed="false" data-i18n="bankFilterMastered">已掌握</button>
+        <button type="button" class="btn-header" data-bank-filter="due" aria-pressed="true" data-i18n="bankFilterDue">Due today</button>
+        <button type="button" class="btn-header" data-bank-filter="all" aria-pressed="false" data-i18n="bankFilterAll">All traps</button>
+        <button type="button" class="btn-header" data-bank-filter="mastered" aria-pressed="false" data-i18n="bankFilterMastered">Mastered</button>
       </div>
       <div class="bank-selects">
         <select id="bank-phase-filter" class="btn-header">
-          <option value="all" data-i18n="bankPhaseAll">全部阶段</option>
-          <option value="opening" data-i18n="bankPhase_opening">开局</option>
-          <option value="middlegame" data-i18n="bankPhase_middlegame">中局</option>
-          <option value="endgame" data-i18n="bankPhase_endgame">残局</option>
+          <option value="all" data-i18n="bankPhaseAll">All phases</option>
+          <option value="opening" data-i18n="bankPhase_opening">Opening</option>
+          <option value="middlegame" data-i18n="bankPhase_middlegame">Middlegame</option>
+          <option value="endgame" data-i18n="bankPhase_endgame">Endgame</option>
         </select>
         <select id="bank-sort-filter" class="btn-header">
-          <option value="due" data-i18n="bankSortDue">到期优先</option>
-          <option value="loss" data-i18n="bankSortLoss">损失优先</option>
+          <option value="due" data-i18n="bankSortDue">Due first</option>
+          <option value="loss" data-i18n="bankSortLoss">Biggest loss</option>
         </select>
       </div>
     </div>
     <div class="bank-primary-actions">
       <button type="button" class="btn-header btn-primary" id="btn-bank-practice" disabled></button>
-      <button type="button" class="btn-header" id="btn-bank-export" data-i18n="bankExport">导出备份</button>
-      <button type="button" class="btn-header" id="btn-bank-import" data-i18n="bankImport">导入备份</button>
+      <button type="button" class="btn-header" id="btn-bank-export" data-i18n="bankExport">Export backup</button>
+      <button type="button" class="btn-header" id="btn-bank-import" data-i18n="bankImport">Import backup</button>
       <input type="file" id="bank-import-file" accept=".json,application/json" hidden>
     </div>
     <div class="bank-trap-list" id="bank-trap-list"></div>
@@ -630,46 +637,46 @@
   <dialog class="checkup-dialog" id="checkup-dialog" aria-labelledby="checkup-title">
     <div class="bank-heading">
       <div>
-        <h2 id="checkup-title" data-i18n="checkupTitle">近期对局直觉诊断</h2>
-        <p class="checkup-subtitle" data-i18n="checkupSubtitle">自动拉取最近 10 盘完赛标准棋，或导入最多 15 盘本地 PGN。</p>
+        <h2 id="checkup-title" data-i18n="checkupTitle">Recent games intuition checkup</h2>
+        <p class="checkup-subtitle" data-i18n="checkupSubtitle">Fetch up to 10 recent finished standard games, or import up to 15 local PGNs.</p>
       </div>
-      <button type="button" class="btn-header" id="btn-close-checkup" data-i18n="btnClose">关闭</button>
+      <button type="button" class="btn-header" id="btn-close-checkup" data-i18n="btnClose">Close</button>
     </div>
     <div class="checkup-profile">
-      <span id="checkup-profile-label" data-i18n="checkupProfile">当前档案</span>
+      <span id="checkup-profile-label" data-i18n="checkupProfile">Active profile</span>
       <strong id="checkup-profile-name"></strong>
       <select id="checkup-profile-select" class="btn-header" aria-labelledby="checkup-profile-label" hidden></select>
-      <button type="button" id="btn-checkup-new-profile" class="btn-header" aria-haspopup="dialog" data-i18n="studyNewProfileAction">＋ 新建档案</button>
+      <button type="button" id="btn-checkup-new-profile" class="btn-header" aria-haspopup="dialog" data-i18n="studyNewProfileAction">+ New profile</button>
     </div>
     <div class="checkup-view-tabs" role="tablist" data-i18n-aria="checkupViews">
-      <button type="button" class="btn-header" role="tab" id="checkup-tab-report" tabindex="-1" data-checkup-view="report" aria-controls="checkup-panel-report" aria-selected="false" data-i18n="checkupReportTab">报告</button>
-      <button type="button" class="btn-header" role="tab" id="checkup-tab-settings" data-checkup-view="settings" aria-controls="checkup-panel-settings" aria-selected="true" data-i18n="checkupSettingsTab">诊断设置</button>
+      <button type="button" class="btn-header" role="tab" id="checkup-tab-report" tabindex="-1" data-checkup-view="report" aria-controls="checkup-panel-report" aria-selected="false" data-i18n="checkupReportTab">Report</button>
+      <button type="button" class="btn-header" role="tab" id="checkup-tab-settings" data-checkup-view="settings" aria-controls="checkup-panel-settings" aria-selected="true" data-i18n="checkupSettingsTab">Checkup settings</button>
     </div>
     <section id="checkup-panel-settings" role="tabpanel" aria-labelledby="checkup-tab-settings">
     <p id="checkup-reminder-note" class="checkup-reminder-note" hidden></p>
-    <p id="checkup-background-tip" class="checkup-reminder-note" data-i18n="checkupBackgroundOffer" hidden>开启提醒后，扩展约每 6 小时检查此档案的新完赛对局。</p>
+    <p id="checkup-background-tip" class="checkup-reminder-note" data-i18n="checkupBackgroundOffer" hidden>Enable reminders to check for new completed games for this profile about every six hours.</p>
     <label id="checkup-background-control" class="checkup-background-control" hidden>
       <input type="checkbox" id="checkup-background-toggle">
-      <span data-i18n="checkupBackgroundToggle">为此档案启用扩展后台提醒</span>
+      <span data-i18n="checkupBackgroundToggle">Enable extension reminders for this profile</span>
     </label>
     <ul id="checkup-accounts" class="checkup-accounts" data-i18n-aria="checkupAccounts" aria-label="已绑定账号" hidden></ul>
     <div class="checkup-input-options">
       <div class="checkup-sources" role="group">
         <button type="button" class="btn-header" data-checkup-source="lichess" aria-pressed="true">Lichess</button>
         <button type="button" class="btn-header" data-checkup-source="chesscom" aria-pressed="false">Chess.com</button>
-        <button type="button" class="btn-header" data-checkup-source="local" aria-pressed="false" data-i18n="checkupSourceLocal">本地多盘 PGN</button>
+        <button type="button" class="btn-header" data-checkup-source="local" aria-pressed="false" data-i18n="checkupSourceLocal">Local PGN batch</button>
       </div>
       <label class="checkup-screen-control">
-        <span data-i18n="checkupScreenSetting">陷阱参考分段</span>
+        <span data-i18n="checkupScreenSetting">Screening rating</span>
         <select id="checkup-screen-elo" class="btn-header">
-          <option value="" data-i18n="checkupScreenAuto">自动（优先实战等级分）</option>
+          <option value="" data-i18n="checkupScreenAuto">Auto (prefer game ratings)</option>
         </select>
       </label>
       <label class="checkup-screen-control">
-        <span data-i18n="checkupFitSetting">直觉分段</span>
+        <span data-i18n="checkupFitSetting">Intuition fit</span>
         <select id="checkup-fit-method" class="btn-header">
-          <option value="standard" data-i18n="checkupFitStandard">标准（4 档）</option>
-          <option value="fine" data-i18n="checkupFitFine">精细（6 档，较慢）</option>
+          <option value="standard" data-i18n="checkupFitStandard">Standard (4 bands)</option>
+          <option value="fine" data-i18n="checkupFitFine">Detailed (6 bands, slower)</option>
         </select>
       </label>
     </div>
@@ -680,19 +687,19 @@
     <div id="checkup-local-row" class="checkup-local-row" hidden>
       <div class="checkup-local-actions">
         <input type="file" id="checkup-pgn-files" accept=".pgn,.txt" multiple hidden>
-        <button type="button" class="btn-header" id="btn-checkup-files" data-i18n="checkupSelectFiles">选择多个 .pgn 文件</button>
+        <button type="button" class="btn-header" id="btn-checkup-files" data-i18n="checkupSelectFiles">Choose .pgn files</button>
       </div>
       <textarea id="checkup-pgn-text" rows="4" data-i18n-placeholder="checkupLocalPlaceholder" placeholder="或在此粘贴多盘 PGN 文本（最多 15 盘）"></textarea>
     </div>
     <div class="checkup-fetch-row">
-      <button type="button" class="btn-header btn-primary" id="btn-checkup-fetch" data-i18n="checkupFetchGames">读取对局并诊断</button>
-      <button type="button" class="btn-header" id="btn-checkup-save-account" data-i18n="checkupSaveAccount">绑定账号</button>
+      <button type="button" class="btn-header btn-primary" id="btn-checkup-fetch" data-i18n="checkupFetchGames">Fetch &amp; run checkup</button>
+      <button type="button" class="btn-header" id="btn-checkup-save-account" data-i18n="checkupSaveAccount">Link account</button>
     </div>
     <div id="checkup-confirm-box" class="checkup-confirm-box" hidden>
       <p id="checkup-confirm-prompt"></p>
       <div class="checkup-confirm-row">
         <input type="text" id="checkup-confirm-name" data-i18n-placeholder="checkupConfirmNamePlaceholder" placeholder="确认统计的棋手名">
-        <button type="button" class="btn-header btn-primary" id="btn-checkup-start" data-i18n="checkupStart">开始诊断</button>
+        <button type="button" class="btn-header btn-primary" id="btn-checkup-start" data-i18n="checkupStart">Start checkup</button>
       </div>
     </div>
     </section>
@@ -701,21 +708,21 @@
         <span id="checkup-progress-text" role="status"></span>
         <progress id="checkup-progress-bar" data-i18n-aria="checkupProgressLabel" aria-label="诊断进度"></progress>
       </div>
-      <button type="button" class="btn-header" id="btn-checkup-cancel" data-i18n="checkupStop">停止诊断</button>
+      <button type="button" class="btn-header" id="btn-checkup-cancel" data-i18n="checkupStop">Stop checkup</button>
       <div id="checkup-progress-details" class="checkup-progress-details">
         <p id="checkup-eta" hidden></p>
-        <p data-i18n="checkupKeepPage">请保持页面开启。诊断期间主棋盘复盘暂停。</p>
-        <p data-i18n="checkupResultsPreview">完成后可查看实战直觉分段和已复核陷阱，回到原局或按主题练习。</p>
+        <p data-i18n="checkupKeepPage">Keep this page open. Board review pauses while the checkup runs.</p>
+        <p data-i18n="checkupResultsPreview">See your intuition fit and verified traps, then review the original game or practice by topic.</p>
       </div>
     </div>
     <p id="checkup-status" class="bank-status-note" role="status"></p>
     <section id="checkup-panel-report" role="tabpanel" aria-labelledby="checkup-tab-report" hidden>
       <div id="checkup-report-tools" class="checkup-report-actions"></div>
       <div id="checkup-history-hint" class="checkup-history-hint" hidden></div>
-      <p id="checkup-report-empty" data-i18n="checkupReportEmpty" hidden>暂无可查看的报告。</p>
+      <p id="checkup-report-empty" data-i18n="checkupReportEmpty" hidden>Start a checkup in Checkup settings to see a report here.</p>
       <div id="checkup-report-box" class="checkup-report-box" tabindex="-1" hidden></div>
       <details id="checkup-overview-section" class="checkup-report-details checkup-overview-section">
-        <summary data-i18n="checkupOverviewSectionTitle">近 100 盘对局概览（战绩 · 开局 · 时间压力）</summary>
+        <summary data-i18n="checkupOverviewSectionTitle">Game overview · Up to 100 games</summary>
         <div id="checkup-panel-overview" class="checkup-overview-embedded">
           <div class="checkup-overview-toolbar">
             <select id="checkup-overview-account" class="btn-header" data-i18n-aria="checkupOverviewAccount"></select>
@@ -741,37 +748,37 @@
   <dialog id="checkup-share-dialog" class="checkup-share-dialog" aria-labelledby="checkup-share-title">
     <div class="review-share-heading">
       <h2 id="checkup-share-title"></h2>
-      <button type="button" class="btn-header" id="checkup-share-close" data-i18n="btnClose" autofocus>关闭</button>
+      <button type="button" class="btn-header" id="checkup-share-close" data-i18n="btnClose" autofocus>Close</button>
     </div>
     <div class="checkup-pills checkup-share-modes" id="checkup-share-modes" role="group" data-i18n-aria="checkupShareMode" hidden>
-      <button type="button" class="btn-header" data-checkup-share-mode="profile" data-i18n="checkupShareProfileTitle">棋风卡</button>
-      <button type="button" class="btn-header" data-checkup-share-mode="challenge" data-i18n="checkupChallengeCard">考考你 · 关键局面</button>
+      <button type="button" class="btn-header" data-checkup-share-mode="profile" data-i18n="checkupShareProfileTitle">Playing profile</button>
+      <button type="button" class="btn-header" data-checkup-share-mode="challenge" data-i18n="checkupChallengeCard">Find the move</button>
     </div>
     <div class="checkup-share-options" id="checkup-share-options">
       <div class="checkup-pills" role="group" data-i18n-aria="shareExportFormat">
         <button type="button" class="btn-header" data-checkup-share-format="portrait">3:4</button>
         <button type="button" class="btn-header" data-checkup-share-format="landscape">16:9</button>
       </div>
-      <label class="review-share-options"><input type="checkbox" id="checkup-share-anonymous" checked><span data-i18n="reviewShareAnon">隐藏棋手名</span></label>
-      <label class="review-share-options" hidden><input type="checkbox" id="checkup-share-spoiler"><span data-i18n="checkupShareSpoiler">显示参考走法</span></label>
+      <label class="review-share-options"><input type="checkbox" id="checkup-share-anonymous" checked><span data-i18n="reviewShareAnon">Hide player names</span></label>
+      <label class="review-share-options" hidden><input type="checkbox" id="checkup-share-spoiler"><span data-i18n="checkupShareSpoiler">Show the answer</span></label>
     </div>
     <canvas id="checkup-share-canvas" hidden data-i18n-aria="checkupSharePreview"></canvas>
     <p id="checkup-share-status" role="status"></p>
     <div class="review-share-actions">
-      <button type="button" class="btn-header btn-primary" id="checkup-share-image" data-i18n="shareCardCopy" disabled>复制图片</button>
-      <button type="button" class="btn-header" id="checkup-share-png" data-i18n="shareCardDownload" disabled>下载 PNG</button>
-      <button type="button" class="btn-header" id="checkup-share-text" data-i18n="shareExportText" disabled>复制文本摘要</button>
-      <button type="button" class="btn-header" id="checkup-share-link" data-i18n="challengeCopy" hidden>复制挑战链接</button>
+      <button type="button" class="btn-header btn-primary" id="checkup-share-image" data-i18n="shareCardCopy" disabled>Copy image</button>
+      <button type="button" class="btn-header" id="checkup-share-png" data-i18n="shareCardDownload" disabled>Download PNG</button>
+      <button type="button" class="btn-header" id="checkup-share-text" data-i18n="shareExportText" disabled>Copy text summary</button>
+      <button type="button" class="btn-header" id="checkup-share-link" data-i18n="challengeCopy" hidden>Copy challenge link</button>
     </div>
     <textarea id="checkup-share-field" readonly hidden rows="3" data-i18n-aria="shareExportField"></textarea>
   </dialog>
 
   <dialog class="checkup-dialog study-mini-dialog" id="checkup-stop-dialog" aria-labelledby="checkup-stop-title" aria-describedby="checkup-stop-message">
-    <h2 id="checkup-stop-title" data-i18n="checkupStop">停止诊断</h2>
+    <h2 id="checkup-stop-title" data-i18n="checkupStop">Stop checkup</h2>
     <p id="checkup-stop-message"></p>
     <div class="study-mini-actions">
-      <button type="button" class="btn-header btn-primary" id="btn-checkup-continue" data-i18n="checkupContinue" autofocus>继续诊断</button>
-      <button type="button" class="btn-header" id="btn-checkup-stop-confirm" data-i18n="checkupStopKeep">停止并保留结果</button>
+      <button type="button" class="btn-header btn-primary" id="btn-checkup-continue" data-i18n="checkupContinue" autofocus>Continue checkup</button>
+      <button type="button" class="btn-header" id="btn-checkup-stop-confirm" data-i18n="checkupStopKeep">Stop and keep results</button>
     </div>
   </dialog>
 
@@ -779,27 +786,27 @@
     <h2 id="study-profile-title"></h2>
     <p id="study-profile-hint"></p>
     <form method="dialog">
-      <label for="study-profile-name" data-i18n="studyProfileName">档案名称</label>
+      <label for="study-profile-name" data-i18n="studyProfileName">Profile name</label>
       <input id="study-profile-name" type="text" maxlength="40" required pattern=".*\S.*" data-i18n-placeholder="studyProfileExample" placeholder="例如：孩子、小号" autofocus>
       <div class="study-mini-actions">
-        <button type="submit" value="create" id="study-profile-save" class="btn-header btn-primary" data-i18n="bankNewProfile">新建档案</button>
-        <button type="button" id="study-profile-keep" class="btn-header" data-i18n="studyKeepProfile" hidden>留在当前档案</button>
-        <button type="button" id="study-profile-cancel" class="btn-header" data-i18n="btnCancel">取消</button>
+        <button type="submit" value="create" id="study-profile-save" class="btn-header btn-primary" data-i18n="bankNewProfile">New profile</button>
+        <button type="button" id="study-profile-keep" class="btn-header" data-i18n="studyKeepProfile" hidden>Keep in this profile</button>
+        <button type="button" id="study-profile-cancel" class="btn-header" data-i18n="btnCancel">Cancel</button>
       </div>
     </form>
   </dialog>
 
   <dialog class="share-card-dialog" id="share-card-dialog" aria-labelledby="share-card-title">
     <div class="bank-heading">
-      <h2 id="share-card-title" data-i18n="shareCardTitle">单步分歧分享卡</h2>
-      <button type="button" class="btn-header" id="btn-close-share-card" data-i18n="btnClose">关闭</button>
+      <h2 id="share-card-title" data-i18n="shareCardTitle">Share divergence card</h2>
+      <button type="button" class="btn-header" id="btn-close-share-card" data-i18n="btnClose">Close</button>
     </div>
     <div class="share-card-toolbar">
       <div class="share-card-actions">
-        <button type="button" class="btn-header" id="btn-share-card-link" data-i18n="shareCardCopyLink">复制局面链接</button>
-        <button type="button" class="btn-header" id="btn-share-card-copy" data-i18n="shareCardCopy" disabled>复制图片</button>
-        <button type="button" class="btn-header btn-primary" id="btn-share-card-download" data-i18n="shareCardDownload" disabled>下载 PNG</button>
-        <button type="button" class="btn-header" id="position-poster-retry" data-i18n="maiaTrendRetry" hidden>重试</button>
+        <button type="button" class="btn-header" id="btn-share-card-link" data-i18n="shareCardCopyLink">Copy position link</button>
+        <button type="button" class="btn-header" id="btn-share-card-copy" data-i18n="shareCardCopy" disabled>Copy image</button>
+        <button type="button" class="btn-header btn-primary" id="btn-share-card-download" data-i18n="shareCardDownload" disabled>Download PNG</button>
+        <button type="button" class="btn-header" id="position-poster-retry" data-i18n="maiaTrendRetry" hidden>Retry missing ratings</button>
       </div>
     </div>
     <p id="share-card-status" class="bank-status-note" role="status"></p>
@@ -811,12 +818,12 @@
     <input id="share-card-link-field" class="share-export-field" type="url" readonly data-i18n-aria="shareExportField" hidden>
   </dialog>
 
-  <script type="module" src="../ui/theme.js?v=20261124-checkup-cards-r2"></script>
-  <script type="module" src="analysis.js?v=20261128-review-fixes"></script>
+  <script type="module" src="../ui/theme.js?v=20261130-i18n"></script>
+  <script type="module" src="analysis.js?v=20261130-i18n"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=20261128-v1215').catch((e) => {
+        navigator.serviceWorker.register('sw.js?v=20261130-i18n').catch((e) => {
           console.debug('[PWA] SW register skipped:', e);
         });
       });

@@ -1,0 +1,169 @@
+{
+  "extensionName": {
+    "message": "Diverge: анализ Chess.com и Lichess, Stockfish, Maia и сканер FEN",
+    "description": "Extension title"
+  },
+  "extensionDescription": {
+    "message": "Бесплатный анализ партий Chess.com и Lichess со Stockfish 19 и Maia. Сканирование диаграмм в FEN. Блокировка в живых партиях.",
+    "description": "Short description"
+  },
+  "actionTitle": {
+    "message": "Diverge · Сканирование и сравнение позиций",
+    "description": "Action icon tooltip"
+  },
+  "checkupBadgeTitle": {
+    "message": "Diverge · Новые завершённые партии для разбора"
+  },
+  "popupCheckupTitle": {
+    "message": "Новые завершённые партии"
+  },
+  "popupCheckupOpen": {
+    "message": "Открыть диагностику"
+  },
+  "popupSubtitle": {
+    "message": "Интуиция человека · Точность движка",
+    "description": "Popup subtitle below Diverge"
+  },
+  "statusReady": {
+    "message": "🟢 Оба движка готовы",
+    "description": "Engine ready status pill"
+  },
+  "floatingPanelTitle": {
+    "message": "Плавающая панель",
+    "description": "Floating panel switch title"
+  },
+  "floatingPanelDesc": {
+    "message": "Подробный разбор каждой позиции",
+    "description": "Floating panel switch description"
+  },
+  "liveEvalTitle": {
+    "message": "Стрелки и подсветка"
+  },
+  "liveEvalDesc": {
+    "message": "Сравнение Maia и Stockfish на разрешённых досках"
+  },
+  "btnReviewStudio": {
+    "message": "Открыть студию анализа",
+    "description": "Open review studio button"
+  },
+  "btnLichess": {
+    "message": "Анализ Lichess",
+    "description": "Open Lichess analysis board"
+  },
+  "btnChesscom": {
+    "message": "Анализ Chess.com",
+    "description": "Open Chess.com analysis board"
+  },
+  "sectionEnginePrefs": {
+    "message": "Настройки моделей и загрузки",
+    "description": "Section header for engine preferences"
+  },
+  "defaultEloLabel": {
+    "message": "Рейтинг интуиции",
+    "description": "Default Elo label"
+  },
+  "eloBeginner": {
+    "message": "1100 (Новичок)",
+    "description": "Elo 1100 label"
+  },
+  "eloIntermediate": {
+    "message": "1500 (Средний)",
+    "description": "Elo 1500 label"
+  },
+  "eloClub": {
+    "message": "1900 (Клубный)",
+    "description": "Elo 1900 label"
+  },
+  "eloMaster": {
+    "message": "2200 (Мастер)",
+    "description": "Elo 2200 label"
+  },
+  "dualEngineArchLabel": {
+    "message": "Движки анализа",
+    "description": "Dual engine label"
+  },
+  "modelSpecLabel": {
+    "message": "Размер модели",
+    "description": "Model spec label"
+  },
+  "modelCustomOption": {
+    "message": "Свой адрес CDN",
+    "description": "Custom model option"
+  },
+  "sectionFeatures": {
+    "message": "Ключевые возможности",
+    "description": "Core features section title"
+  },
+  "featureChessformer": {
+    "message": "Узнайте, как сыграют игроки вашего рейтинга",
+    "description": "Chessformer feature"
+  },
+  "featureSliced": {
+    "message": "Работайте с доской без зависаний во время расчёта",
+    "description": "Sliced computing feature"
+  },
+  "featureLru": {
+    "message": "Мгновенный повторный показ кэшированного анализа",
+    "description": "LRU cache feature"
+  },
+  "reviewOnly": {
+    "message": "Только для изучения"
+  },
+  "popupHeadline": {
+    "message": "Где расходятся движок и интуиция?"
+  },
+  "popupIntro": {
+    "message": "Сканируйте диаграмму на странице или откройте завершённую партию для сравнения обоих взглядов."
+  },
+  "eloHelp": {
+    "message": "Показывает вероятные ходы игроков этого рейтинга"
+  },
+  "modelStandard": {
+    "message": "Стандарт · 29 МБ"
+  },
+  "modelLarge": {
+    "message": "Большая · 109 МБ"
+  },
+  "modelCacheHelp": {
+    "message": "Повторное использование загруженных моделей в браузере."
+  },
+  "fairPlayNote": {
+    "message": "Блокируется во время живых партий. Разбор откроется после завершения."
+  },
+  "firstUseGuide": {
+    "message": "Впервые здесь? Открыть руководство ↗"
+  },
+  "firstUseSteps": {
+    "message": "Сканируйте диаграмму или откройте доску анализа → Сравните оба подхода"
+  },
+  "aboutCredits": {
+    "message": "О расширении · Лицензии"
+  },
+  "sfLite": {
+    "message": "SF19 Lite"
+  },
+  "sfStandardWeb": {
+    "message": "SF19 Standard"
+  },
+  "sfWebHelp": {
+    "message": "Этот параметр влияет на веб-студию. Плавающая панель и сканер всегда используют SF19 Lite."
+  },
+  "customModelHelp": {
+    "message": "URL должен соответствовать выбранной версии Maia."
+  },
+  "preferencesSaved": {
+    "message": "Сохранено. Применено к открытым доскам."
+  },
+  "invalidModelUrl": {
+    "message": "Введите HTTPS-адрес модели."
+  },
+  "uiLanguage": {
+    "message": "Язык интерфейса"
+  },
+  "sfWebLabel": {
+    "message": "Движок веб-разбора"
+  },
+  "popupBrand": {
+    "message": "Diverge"
+  }
+}

@@ -11,7 +11,7 @@ const server = http.createServer((req, res) => {
   if (req.url === '/fixture') { res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><html><head><link rel="stylesheet" href="/ui/theme.css"><link rel="stylesheet" href="/content/styles.css"></head><body><button id="host-button">Host</button></body></html>'); return; }
   const f = path.join(root, new URL(req.url, 'http://localhost').pathname);
   if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
-  res.setHeader('Content-Type', f.endsWith('.js') ? 'application/javascript' : f.endsWith('.css') ? 'text/css' : 'text/plain'); fs.createReadStream(f).pipe(res);
+  res.setHeader('Content-Type', f.endsWith('.js') ? 'application/javascript' : f.endsWith('.css') ? 'text/css' : f.endsWith('.json') ? 'application/json' : 'text/plain'); fs.createReadStream(f).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -30,7 +30,7 @@ try {
     });
     panel.setFairPlayLocked(false);
     if (panel.container.dataset.fairPlayLocked !== 'false') throw Error('An initially safe page must expose its unlocked state');
-    panel.userPositioned = true; panel.setLanguage('zh'); panel.container.dataset.theme = 'light';
+    panel.userPositioned = true; await panel.setLanguage('zh'); panel.container.dataset.theme = 'light';
     window.fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     window.data = { fen, isAvailable: true, turn: 'w',
       moves: [{ uci: 'e2e4', san: 'e4', prob: 59.3 }, { uci: 'd2d4', san: 'd4', prob: 27 }],
@@ -129,7 +129,7 @@ try {
   assert.deepEqual(await page.evaluate(() => retryCalls), ['maia', 'stockfish']);
   await page.evaluate(() => { resolveRetry(); panel.update(data); });
   // Full semantic state survives a language switch during a calculation.
-  await page.evaluate(() => { overlay.clear(); panel.setEvaluating(fen); panel.setLanguage('en'); });
+  await page.evaluate(async () => { overlay.clear(); panel.setEvaluating(fen); await panel.setLanguage('en'); });
   assert.equal(await page.locator('.diverge-line-skeleton').count(), 6);
   assert.equal(await page.locator('#panel-sf-lines .weui-move-item').count(), 0);
   assert.equal(await page.locator('#panel-white-score').textContent(), '');
@@ -137,7 +137,7 @@ try {
   assert.match(await page.locator('#maia-turn-pill').innerText(), /Thinking/);
   assert.match(await page.locator('#maia-moves-header-text').innerText(), /White/);
   assert.match(await page.locator('#maia-inference-time').textContent(), /Thinking/);
-  await page.evaluate(() => { panel.setLanguage('zh'); panel.update(data); });
+  await page.evaluate(async () => { await panel.setLanguage('zh'); panel.update(data); });
   await panel.screenshot({ path: path.join(shots, 'ready.png') });
   // The open action stays busy until the result is known; errors give executable recovery.
   await page.locator('#btn-trigger-standalone').click();
@@ -194,8 +194,8 @@ try {
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><link rel="stylesheet" href="/ui/theme.css"><link rel="stylesheet" href="/content/styles.css"><wc-chess-board style="display:block;width:400px;height:400px"></wc-chess-board>' });
     }
     const file = path.join(root, pathname);
-    if (pathname.endsWith('.js') || pathname.endsWith('.css'))
-      return route.fulfill({ path: file, contentType: pathname.endsWith('.js') ? 'application/javascript' : 'text/css' });
+    if (pathname.endsWith('.js') || pathname.endsWith('.css') || pathname.endsWith('.json'))
+      return route.fulfill({ path: file, contentType: pathname.endsWith('.js') ? 'application/javascript' : pathname.endsWith('.css') ? 'text/css' : 'application/json' });
     return route.abort();
   });
   await host.goto('https://www.chess.com/analysis/floating-fixture');

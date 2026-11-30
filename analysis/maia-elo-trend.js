@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=20261124-intuition-labels';
+import { t } from './i18n.js?v=20261130-i18n';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { RATINGS, TREND_WIDTH, TREND_HEIGHT, TREND_TICKS, trendX as x, trendY as y } from './maia-trend-geometry.js';
 

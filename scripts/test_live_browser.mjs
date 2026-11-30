@@ -437,7 +437,8 @@ try {
       return fillText.call(this, text, ...args);
     };
   });
-  await page.locator('#language').click();
+  await page.locator('#language').selectOption('en');
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
   const cachedSamples = await page.evaluate(() => window.sampleMaiaRequests.length);
   await page.locator('#moment').click();
   await page.locator('#share-card-dialog[open]').waitFor();
@@ -477,7 +478,8 @@ try {
   assert.equal(posterFile.suggestedFilename(), 'diverge-wcc-' + current.id + '-4-poster.png');
   if (process.env.LIVE_SCREENSHOTS) await posterFile.saveAs(path.join(process.env.LIVE_SCREENSHOTS, 'poster-full.png'));
   await page.locator('#btn-close-share-card').click();
-  await page.locator('#language').click();
+  await page.locator('#language').selectOption('zh');
+  await page.waitForFunction(() => document.documentElement.lang === 'zh-CN');
   await page.evaluate(() => { window.holdAssessment = true; });
   await page.locator('#previous').click();
   assert.equal(await page.locator('#live-trend').isVisible(), false);

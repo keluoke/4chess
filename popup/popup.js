@@ -1,13 +1,34 @@
 import { initScanView } from './scan-view.js';
 import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { CHECKUP_BACKGROUND_KEY, hasNewCheckupGames, isCheckupReminderToken } from '../engine/checkup-watch.js';
-import { initializePreferences, getPreferences, savePreferences, subscribePreferences, engineExperienceHint, readEnginePreferences, studioUrl } from '../engine/engine-preferences.js?v=20261124-checkup-cards-r2';
+import { initializePreferences, getPreferences, savePreferences, subscribePreferences, engineExperienceHint, readEnginePreferences, studioUrl } from '../engine/engine-preferences.js?v=20261130-i18n';
+import { DEFAULT_LOCALE, chromeLocaleFor, guideLangFor, htmlLangFor, normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n';
+import { loadNamespace } from '../i18n/loader.js?v=20261130-i18n';
 
 document.addEventListener('DOMContentLoaded', async () => {
   await initializePreferences();
   let prefs = getPreferences();
-  const dictionaries = Object.fromEntries(await Promise.all(['en', 'zh'].map(async lang => [lang, await (await fetch(`../_locales/${lang === 'zh' ? 'zh_CN' : 'en'}/messages.json`)).json()])));
-  const message = (key, fallback = '') => dictionaries[prefs.maia3_lang]?.[key]?.message || fallback;
+  const dictionaries = {};
+  const loadMessages = async lang => {
+    const code = normalizeLocale(lang) || DEFAULT_LOCALE;
+    const targets = code === DEFAULT_LOCALE ? [DEFAULT_LOCALE] : [DEFAULT_LOCALE, code];
+    await Promise.all([
+      loadNamespace('common', code),
+      ...targets.map(async target => {
+        if (dictionaries[target]) return;
+        try {
+          dictionaries[target] = await (await fetch(`../_locales/${chromeLocaleFor(target)}/messages.json`)).json();
+        } catch {
+          dictionaries[target] = {};
+        }
+      })
+    ]);
+  };
+  await loadMessages(prefs.maia3_lang);
+  const message = (key, fallback = '') => {
+    const code = normalizeLocale(prefs.maia3_lang) || DEFAULT_LOCALE;
+    return dictionaries[code]?.[key]?.message ?? dictionaries[DEFAULT_LOCALE]?.[key]?.message ?? fallback;
+  };
   const elo = document.getElementById('default-elo');
   const model = document.getElementById('model-preset-select');
   const sf = document.getElementById('sf-preset-select');
@@ -43,20 +64,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     reminderCard.hidden = !rows.length;
   };
   const render = () => {
-    document.documentElement.lang = prefs.maia3_lang === 'zh' ? 'zh-CN' : 'en';
+    const code = normalizeLocale(prefs.maia3_lang) || DEFAULT_LOCALE;
+    document.documentElement.lang = htmlLangFor(code);
     document.querySelectorAll('[data-i18n]').forEach(el => { const text = message(el.dataset.i18n); if (text) el.textContent = text; });
     if (![...elo.options].some(option => option.value === String(prefs.defaultElo))) elo.add(new Option(String(prefs.defaultElo), String(prefs.defaultElo)));
-    elo.value = String(prefs.defaultElo); model.value = prefs.maiaVariant; sf.value = prefs.stockfishVariant; language.value = prefs.maia3_lang;
-    document.getElementById('guide-link').href = 'https://4chess.cc/guide/?lang=' + prefs.maia3_lang;
-    document.querySelector('.popup-footer a').href = 'https://4chess.cc/guide/?lang=' + prefs.maia3_lang + '#about';
-    document.getElementById('studio-link').href = studioUrl(prefs, prefs.defaultElo, prefs.maia3_lang);
+    elo.value = String(prefs.defaultElo); model.value = prefs.maiaVariant; sf.value = prefs.stockfishVariant;
+    populateLanguageSelect(language, code);
+    const guideLang = guideLangFor(code);
+    document.getElementById('guide-link').href = 'https://4chess.cc/guide/?lang=' + guideLang;
+    document.querySelector('.popup-footer a').href = 'https://4chess.cc/guide/?lang=' + guideLang + '#about';
+    document.getElementById('studio-link').href = studioUrl(prefs, prefs.defaultElo, code);
     renderReminders();
-    const hint = document.getElementById('engine-experience-hint'); hint.textContent = engineExperienceHint(prefs, prefs.maia3_lang, true); hint.hidden = !hint.textContent;
+    const hint = document.getElementById('engine-experience-hint'); hint.textContent = engineExperienceHint(prefs, code, true); hint.hidden = !hint.textContent;
   };
   const refreshCdn = async () => { const engines = await readEnginePreferences(); cdn.value = engines.cloudflareCdnUrl; };
   render(); await refreshCdn();
   if (globalThis.chrome?.runtime?.id) initScanView();
-  subscribePreferences(next => { prefs = next; render(); refreshCdn(); });
+  subscribePreferences(async next => { prefs = next; await loadMessages(prefs.maia3_lang); render(); refreshCdn(); });
   if (!globalThis.chrome?.storage?.local) return;
   const saved = await chrome.storage.local.get(['liveEvaluation', CHECKUP_BACKGROUND_KEY]);
   overlays.checked = saved.liveEvaluation !== false;

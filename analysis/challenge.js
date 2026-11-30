@@ -1,10 +1,10 @@
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
-import { getLang, initI18n, t } from './i18n.js?v=20261124-intuition-labels';
+import { getLang, initI18n, t } from './i18n.js?v=20261130-i18n';
 import { challengeChoices, decodeChallenge } from './challenge-link.js?v=20261124-checkup-cards-r2';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 
 const params = new URLSearchParams(location.hash.slice(1));
-initI18n();
+await initI18n();
 document.title = 'Diverge · ' + t('challengeTitle');
 document.querySelector('meta[name="description"]').content = t('challengeDescription');
 

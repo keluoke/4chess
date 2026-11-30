@@ -1,7 +1,7 @@
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { checkupReplayUrl, fetchRecentGamesPage, suggestCheckupPlayer } from './checkup-archives.js?v=20261128-review-fixes';
 import { accountKey, normalizeAccount, normalizeAlias } from './study-store.js?v=20261124-checkup-cards-r2';
-import { getLang, t } from './i18n.js?v=20261124-intuition-labels';
+import { getLang, t } from './i18n.js?v=20261130-i18n';
 
 const CACHE_TTL_MS = 3 * 60_000;
 const PAGE_SIZE = 20;
