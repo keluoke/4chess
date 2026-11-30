@@ -1,8 +1,11 @@
-import { DEFAULT_LOCALE, normalizeLocale } from './registry.js?v=20261130-i18n';
+import { DEFAULT_LOCALE, normalizeLocale } from './registry.js?v=20261130-i18n-r2';
 
 const cache = new Map();
 const inflight = new Map();
+const failed = new Map();
+const FAILURE_COOLDOWN_MS = 30_000;
 const nodeFs = globalThis.process?.versions?.node ? globalThis.process.getBuiltinModule?.('fs') || null : null;
+globalThis.addEventListener?.('online', () => failed.clear());
 
 function namespaceCache(namespace) {
   let map = cache.get(namespace);
@@ -39,15 +42,25 @@ async function fetchLocaleDict(namespace, code) {
   if (map.has(code)) return map.get(code);
   const key = `${namespace}:${code}`;
   if (inflight.has(key)) return inflight.get(key);
+  const failedAt = failed.get(key);
+  if (failedAt && Date.now() - failedAt < FAILURE_COOLDOWN_MS) {
+    throw new Error(`Cooldown active for ${namespace}/${code}`);
+  }
   const task = (async () => {
     if (nodeFs) {
       return getCachedDict(namespace, code) || {};
     }
-    const response = await fetch(localeUrl(namespace, code));
-    if (!response.ok) throw new Error(`HTTP ${response.status} loading ${namespace}/${code}`);
-    const parsed = await response.json();
-    map.set(code, parsed);
-    return parsed;
+    try {
+      const response = await fetch(localeUrl(namespace, code));
+      if (!response.ok) throw new Error(`HTTP ${response.status} loading ${namespace}/${code}`);
+      const parsed = await response.json();
+      failed.delete(key);
+      map.set(code, parsed);
+      return parsed;
+    } catch (error) {
+      failed.set(key, Date.now());
+      throw error;
+    }
   })().finally(() => {
     inflight.delete(key);
   });

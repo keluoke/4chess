@@ -907,5 +907,11 @@
   "shareCardHeadlineFallback": "{elo} Elo 棋局直觉对比",
   "shareCardDeltaPawns": "损耗 -{lossPawns} 兵",
   "shareCardSourceMaia": "Maia 首选",
-  "shareCardSourcePlayed": "实战"
+  "shareCardSourcePlayed": "实战",
+  "errorAnalyzerNoMoves": "未检测到可分析的棋局步数",
+  "errorAnalyzerParseFailed": "棋步解析失败，无法构建局面",
+  "errorAnalyzerEngineNotReady": "Stockfish WebAssembly 引擎初始化超时或未就绪，无法开始复盘分析",
+  "errorAnalyzerFairPlayLocked": "公平竞技保护生效中：检测到棋盘处于实时对局进行状态，已中止复盘分析",
+  "errorAnalyzerCircuitBreaker": "Stockfish 引擎计算无响应（已连续失败 {count} 步），已触发熔断保护终止复盘",
+  "errorAnalyzerFailureRate": "引擎计算超时或无响应，失败率过高（{failed}/{total}），无法生成可信复盘"
 }

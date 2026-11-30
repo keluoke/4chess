@@ -7,8 +7,8 @@ import { engineLines, whiteEvaluation, comparableScoreDelta } from '../engine/po
 import { FairPlayGuard } from './fair-play-guard.js';
 import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { readEnginePreferences, engineExperienceHint } from '../engine/engine-preferences.js';
-import { DEFAULT_LOCALE, guideLangFor, htmlLangFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n';
-import { loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
+import { DEFAULT_LOCALE, guideLangFor, htmlLangFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
+import { loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
 let appearanceListenerInstalled = false;
 const initialPanelLocale = resolveLocale();
@@ -1207,6 +1207,7 @@ export class IntuitionPanel {
   async setLanguage(lang) {
     const normalized = normalizeLocale(lang);
     if (!normalized) return;
+    const epoch = (this.langEpoch = (this.langEpoch || 0) + 1);
     this.lang = normalized;
     this._setStorage({ maia3_lang: normalized });
 
@@ -1214,6 +1215,7 @@ export class IntuitionPanel {
       loadNamespace('panel', normalized),
       loadNamespace('common', normalized)
     ]);
+    if (epoch !== this.langEpoch) return;
 
     const langSelect = this.container?.querySelector('#maia-lang-select');
     if (langSelect) populateLanguageSelect(langSelect, normalized);

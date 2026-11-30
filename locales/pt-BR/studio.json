@@ -907,5 +907,11 @@
   "shareCardHeadlineFallback": "Comparação intuitiva {elo} Elo",
   "shareCardDeltaPawns": "Δ -{lossPawns} peões",
   "shareCardSourceMaia": "Maia",
-  "shareCardSourcePlayed": "Jogado"
+  "shareCardSourcePlayed": "Jogado",
+  "errorAnalyzerNoMoves": "Nenhum lance analisável detectado",
+  "errorAnalyzerParseFailed": "Falha ao processar os lances para montar as posições",
+  "errorAnalyzerEngineNotReady": "O motor Stockfish WebAssembly expirou ou não está pronto",
+  "errorAnalyzerFairPlayLocked": "Proteção de Jogo Limpo ativa: partida ao vivo detectada, análise abortada",
+  "errorAnalyzerCircuitBreaker": "O motor Stockfish parou de responder ({count} falhas consecutivas)",
+  "errorAnalyzerFailureRate": "O motor expirou ou falhou vezes demais ({failed}/{total})"
 }

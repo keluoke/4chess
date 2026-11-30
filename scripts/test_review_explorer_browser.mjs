@@ -362,7 +362,8 @@ try {
   await page.evaluate(() => { __maiaStudioApp.el.blunderList.closest('.insight-column').scrollTop = 0; });
   await page.screenshot({ path: path.join(output, 'desktop-en.png'), fullPage: true });
   await page.locator('#btn-settings').click();
-  await page.locator('#review-settings #btn-lang-toggle').click();
+  await page.locator('#review-settings #btn-lang-toggle').selectOption('zh');
+  await page.waitForFunction(() => document.documentElement.lang.startsWith('zh'));
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#review-overview').getAttribute('aria-label'), '双方复盘总览');
   assert.deepEqual(await intuitionTitles.evaluateAll(nodes => nodes.map(node => node.firstChild.textContent)), ['直觉陷阱', '精准突破', '神之一手']);
@@ -497,8 +498,8 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(async () => {
     const app = __maiaStudioApp;
-    const { setLanguage } = await import('/analysis/i18n.js?v=20261124-intuition-labels');
-    setLanguage('en');
+    const { setLanguage } = await import('/analysis/i18n.js?v=20261130-i18n-r2');
+    await setLanguage('en');
     window.aiCalls = { probes: 0, creates: 0, prompts: 0, gamePrompts: 0, aborts: 0, childDestroys: 0, rootDestroys: 0, availability: 'downloadable' };
     Object.defineProperty(globalThis, 'LanguageModel', { configurable: true, value: {
       async availability(options) {
@@ -616,14 +617,16 @@ try {
   await page.getByRole('button', { name: 'Back to Studio' }).click();
 
   await page.locator('#btn-settings').click();
-  await page.locator('#btn-lang-toggle').click();
+  await page.locator('#btn-lang-toggle').selectOption('zh');
+  await page.waitForFunction(() => document.documentElement.lang.startsWith('zh'));
   assert.match(await status.innerText(), /中文版/);
   assert.equal(await download.isVisible(), false);
   assert.equal(await page.evaluate(() => aiCalls.rootDestroys), 0);
   await page.keyboard.press('Escape');
   assert.match(await commentary.innerText(), /已验证的棋理说明/);
   await page.locator('#btn-settings').click();
-  await page.locator('#btn-lang-toggle').click();
+  await page.locator('#btn-lang-toggle').selectOption('en');
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
   assert.match(await commentary.innerText(), /Chrome local AI/);
   assert.equal(await page.evaluate(() => aiCalls.creates), 1);
   await page.keyboard.press('Escape');

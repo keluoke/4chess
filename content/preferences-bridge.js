@@ -5,9 +5,14 @@
   const moduleReady = import(chrome.runtime.getURL('engine/engine-preferences.js'));
   const send = async () => {
     if (!requestId) return;
-    const { SHARED_PREFERENCE_KEYS, storedPreferencePatch } = await moduleReady;
+    const { SHARED_PREFERENCE_KEYS, SUPPORTED_LOCALE_CODES, storedPreferencePatch } = await moduleReady;
     const raw = await chrome.storage.local.get([...SHARED_PREFERENCE_KEYS, 'cloudflareCdnUrl']);
-    window.postMessage({ type: 'DIVERGE_PREFS_SNAPSHOT', requestId, preferences: storedPreferencePatch(raw) }, location.origin);
+    window.postMessage({
+      type: 'DIVERGE_PREFS_SNAPSHOT',
+      requestId,
+      supportedLocales: SUPPORTED_LOCALE_CODES,
+      preferences: storedPreferencePatch(raw),
+    }, location.origin);
   };
   window.addEventListener('message', async event => {
     if (event.source !== window || event.origin !== location.origin || !['DIVERGE_PREFS_READ', 'DIVERGE_PREFS_WRITE'].includes(event.data?.type) || typeof event.data.requestId !== 'string' || event.data.requestId.length > 64) return;

@@ -510,10 +510,10 @@
   "reviewClose": "Fermer la vue d'ensemble",
   "reviewOpenScore": "Retour à l'atelier",
   "reviewReportEntry": "Voir le rapport",
-  "reviewReportEntryEngine": "Bref moteur",
+  "reviewReportEntryEngine": "Résumé Stockfish",
   "reviewReportEntryComplete": "Voir le rapport complet",
   "reviewReportEntryReady": "Rapport complet prêt",
-  "reviewReportEntryScanningTitle": "La précision moteur est prête pendant que l'intuition Maia analyse ; prévisualisez le bref moteur",
+  "reviewReportEntryScanningTitle": "La précision moteur est prête pendant que l'intuition Maia analyse ; prévisualisez le résumé Stockfish",
   "reviewScoreMethod": "Calcul de la précision",
   "reviewScoreSummaryBrief": "Calcul de la précision · {engine} {depth}",
   "reviewUpgradeDeep": "Réévaluer en mode Profond (D14 / D18)",
@@ -907,5 +907,11 @@
   "shareCardHeadlineFallback": "Comparaison d'intuition {elo} Elo",
   "shareCardDeltaPawns": "Δ -{lossPawns} pions",
   "shareCardSourceMaia": "Maia",
-  "shareCardSourcePlayed": "Joué"
+  "shareCardSourcePlayed": "Joué",
+  "errorAnalyzerNoMoves": "Aucun coup analysable détecté",
+  "errorAnalyzerParseFailed": "Impossible d'analyser les coups pour construire les positions",
+  "errorAnalyzerEngineNotReady": "Le moteur Stockfish WebAssembly a expiré ou n'est pas prêt",
+  "errorAnalyzerFairPlayLocked": "Protection Fair-Play active : partie en cours détectée, analyse interrompue",
+  "errorAnalyzerCircuitBreaker": "Le moteur Stockfish ne répond plus ({count} échecs consécutifs)",
+  "errorAnalyzerFailureRate": "Trop d'échecs ou de délais dépassés du moteur ({failed}/{total})"
 }

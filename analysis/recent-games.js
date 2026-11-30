@@ -1,7 +1,8 @@
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { checkupReplayUrl, fetchRecentGamesPage, suggestCheckupPlayer } from './checkup-archives.js?v=20261128-review-fixes';
 import { accountKey, normalizeAccount, normalizeAlias } from './study-store.js?v=20261124-checkup-cards-r2';
-import { getLang, t } from './i18n.js?v=20261130-i18n';
+import { getLang, t } from './i18n.js?v=20261130-i18n-r2';
+import { intlLocaleFor } from '../i18n/registry.js?v=20261130-i18n-r2';
 
 const CACHE_TTL_MS = 3 * 60_000;
 const PAGE_SIZE = 20;
@@ -66,7 +67,7 @@ function formatGameDate(game) {
   const playedAt = game?.meta?.playedAt;
   if (Number.isFinite(playedAt) && playedAt > 0) {
     try {
-      return new Intl.DateTimeFormat(getLang() === 'zh' ? 'zh-CN' : 'en-US', {
+      return new Intl.DateTimeFormat(intlLocaleFor(getLang()), {
         month: 'short', day: 'numeric'
       }).format(new Date(playedAt));
     } catch {}

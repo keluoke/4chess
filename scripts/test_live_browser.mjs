@@ -756,6 +756,60 @@ try {
   assert.equal(narrow.overflow, false, '320px English header has no horizontal overflow');
   assert.ok(narrow.titleWidth > 20, '320px English header keeps event title visible: ' + narrow.titleWidth);
 
+  for (const locale of ['ru', 'pt-BR']) {
+    await phone.locator('#language').selectOption(locale);
+    await phone.waitForFunction(expected => document.documentElement.lang.toLowerCase().startsWith(expected.toLowerCase().split('-')[0]), locale);
+    const reflow = await phone.evaluate(() => {
+      const btn = document.getElementById('load-maia');
+      const group = btn?.closest('.maia-group');
+      const btnRect = btn?.getBoundingClientRect();
+      const groupRect = group?.getBoundingClientRect();
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth,
+        btnFits: !btn || btn.hidden || !groupRect || btnRect.right <= groupRect.right + 1
+      };
+    });
+    assert.ok(reflow.scrollWidth <= reflow.innerWidth, `320px ${locale} /live/ must not overflow (${reflow.scrollWidth} > ${reflow.innerWidth})`);
+    assert.equal(reflow.btnFits, true, `320px ${locale} #load-maia must fit inside .maia-group`);
+  }
+
+  // Language continuity from localStorage + rapid de->fr switch race guard
+  const langCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  await mockEngines(langCtx);
+  await langCtx.route('**/api/live/event?*', route => route.fulfill({ json: eventView('wcc2026', event, rounds, new Map([[current.id, { games: parseRoundPgn(pgn(line), event) }]]), updatedAt) }));
+  await langCtx.route('**/api/live/round?*', route => {
+    const roundId = new URL(route.request().url()).searchParams.get('id');
+    return route.fulfill({ json: { ...parseRoundPgn(pgn(line), event)[0], roundId, updatedAt, roundName: 'Game 1', status: 'live' } });
+  });
+  let releaseDelayedDe = null;
+  const waitForDelayedDe = () => new Promise(resolve => {
+    const check = () => (releaseDelayedDe ? resolve() : setTimeout(check, 20));
+    check();
+  });
+  await langCtx.route('**/locales/de/live.json*', async route => {
+    await new Promise(resolve => { releaseDelayedDe = resolve; });
+    await route.continue();
+  });
+  const langPage = await langCtx.newPage();
+  langPage.on('pageerror', error => issues.push(error.message));
+  await langPage.addInitScript(() => localStorage.setItem('maia3_lang', 'es'));
+  await langPage.goto(origin + '/live/');
+  await langPage.waitForFunction(() => document.documentElement.lang === 'es');
+  // Now trigger rapid de -> fr while de live.json is delayed
+  const deSelectPromise = langPage.locator('#language').selectOption('de');
+  await waitForDelayedDe();
+  await langPage.locator('#language').selectOption('fr');
+  await langPage.waitForFunction(() => document.documentElement.lang === 'fr');
+  releaseDelayedDe();
+  releaseDelayedDe = null;
+  await deSelectPromise;
+  await langPage.waitForTimeout(100);
+  assert.equal(await langPage.evaluate(() => document.documentElement.lang), 'fr');
+  assert.equal(await langPage.evaluate(() => new URLSearchParams(location.search).get('lang')), 'fr');
+  assert.equal(await langPage.evaluate(() => localStorage.getItem('maia3_lang')), 'fr');
+  await langCtx.close();
+
   let phase = 'intermission';
   const intermissionRounds = rounds.map((round, index) => ({
     ...round,

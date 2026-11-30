@@ -256,7 +256,7 @@
         console.error('[Stockfish Sandbox] Stockfish 19 Lite WASM 引擎就绪等待超时 (15000ms)');
         sendToParent({
           type: 'STOCKFISH_ERROR',
-          error: 'Stockfish 19 Lite WASM 引擎就绪等待超时 (15000ms)'
+          error: 'Stockfish 19 Lite WASM engine initialization timed out (15000ms)'
         });
       }
     }, 15000);

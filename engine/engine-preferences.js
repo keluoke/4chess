@@ -1,6 +1,8 @@
 import { MAIA_VARIANTS, STOCKFISH_VARIANTS } from './engine-variants.js';
-import { DEFAULT_LOCALE, SUPPORTED_LOCALE_CODES, normalizeLocale, resolveLocale } from '../i18n/registry.js?v=20261130-i18n';
-import { translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
+import { DEFAULT_LOCALE, SUPPORTED_LOCALE_CODES, normalizeLocale, resolveLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
+import { translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
+
+export { SUPPORTED_LOCALE_CODES };
 
 export function normalizeEnginePreferences(raw = {}) {
   const legacy = Object.entries(MAIA_VARIANTS).find(([, spec]) => spec.url === raw.cloudflareCdnUrl)?.[0];
@@ -74,6 +76,8 @@ export function storedPreferencePatch(raw = {}) {
 const listeners = new Set();
 let snapshot = null, linked = false, initialized = false;
 let pendingBridgePatch = {};
+let bridgeSupportedLocales = null;
+let lastBridgeLang = null;
 const requestId = Math.random().toString(36).slice(2);
 const hasExtensionStorage = () => !!globalThis.chrome?.storage?.local;
 function localSnapshot() {
@@ -109,6 +113,12 @@ function receive(patch) {
   notifyPreferences();
 }
 export function subscribePreferences(listener) { listeners.add(listener); return () => listeners.delete(listener); }
+function filterBridgePatch(patch) {
+  if (!bridgeSupportedLocales || !patch.maia3_lang || bridgeSupportedLocales.has(patch.maia3_lang)) return patch;
+  const { maia3_lang: _ignored, ...rest } = patch;
+  return rest;
+}
+
 export async function savePreferences(raw) {
   const patch = preferencePatch(raw);
   if (!Object.keys(patch).length) return;
@@ -119,7 +129,10 @@ export async function savePreferences(raw) {
     receive(patch);
   } else {
     receive(patch);
-    if (linked) window.postMessage({ type: 'DIVERGE_PREFS_WRITE', requestId, patch }, location.origin);
+    if (linked) {
+      const bridgePatch = filterBridgePatch(patch);
+      if (Object.keys(bridgePatch).length) window.postMessage({ type: 'DIVERGE_PREFS_WRITE', requestId, patch: bridgePatch }, location.origin);
+    }
     else if (initialized) Object.assign(pendingBridgePatch, patch);
   }
 }
@@ -150,10 +163,24 @@ export async function initializePreferences() {
       if (event.source !== window || event.origin !== location.origin || event.data?.type !== 'DIVERGE_PREFS_SNAPSHOT' || event.data.requestId !== requestId) return;
       linked = true;
       clearTimeout(timer);
+      const supportedList = Array.isArray(event.data.supportedLocales) && event.data.supportedLocales.length
+        ? event.data.supportedLocales.map(normalizeLocale).filter(Boolean)
+        : ['zh', 'en'];
+      bridgeSupportedLocales = new Set(supportedList);
+      const incoming = storedPreferencePatch(event.data.preferences);
+      const incomingLang = incoming.maia3_lang || null;
+      const currentLang = getPreferences().maia3_lang;
+      if (currentLang && !bridgeSupportedLocales.has(currentLang)) {
+        if (lastBridgeLang === null || !incomingLang || incomingLang === lastBridgeLang) {
+          delete incoming.maia3_lang;
+        }
+      }
+      if (incomingLang) lastBridgeLang = incomingLang;
       const pending = pendingBridgePatch;
       pendingBridgePatch = {};
-      receive({ ...storedPreferencePatch(event.data.preferences), ...pending });
-      if (Object.keys(pending).length) window.postMessage({ type: 'DIVERGE_PREFS_WRITE', requestId, patch: pending }, location.origin);
+      receive({ ...incoming, ...pending });
+      const bridgePatch = filterBridgePatch(pending);
+      if (Object.keys(bridgePatch).length) window.postMessage({ type: 'DIVERGE_PREFS_WRITE', requestId, patch: bridgePatch }, location.origin);
       resolve(getPreferences());
     });
     window.postMessage({ type: 'DIVERGE_PREFS_READ', requestId }, location.origin);

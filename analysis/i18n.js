@@ -11,12 +11,12 @@ import {
   normalizeLocale,
   populateLanguageSelect,
   resolveLocale
-} from '../i18n/registry.js?v=20261130-i18n';
+} from '../i18n/registry.js?v=20261130-i18n-r2';
 import {
   getCachedDict,
   interpolate,
   loadNamespace
-} from '../i18n/loader.js?v=20261130-i18n';
+} from '../i18n/loader.js?v=20261130-i18n-r2';
 
 const STORAGE_KEY = 'maia3_lang';
 
@@ -127,18 +127,20 @@ export function applyTranslations() {
   });
 }
 
-export async function setLanguage(lang) {
+export async function setLanguage(lang, { persist = true } = {}) {
   const normalized = normalizeLocale(lang);
   if (!normalized) return;
   const epoch = ++langEpoch;
   currentLang = normalized;
-  try {
-    localStorage.setItem(STORAGE_KEY, normalized);
-  } catch (e) {}
-  if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+  if (persist) {
     try {
-      chrome.storage.local.set({ [STORAGE_KEY]: normalized });
+      localStorage.setItem(STORAGE_KEY, normalized);
     } catch (e) {}
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      try {
+        chrome.storage.local.set({ [STORAGE_KEY]: normalized });
+      } catch (e) {}
+    }
   }
   await Promise.all([
     loadNamespace('studio', normalized),

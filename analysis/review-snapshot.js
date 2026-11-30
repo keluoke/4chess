@@ -1,8 +1,8 @@
 import { ChessBoard } from '../engine/chess-core.js';
 import { whiteEvaluation, legalVariation } from '../engine/position-lines.js';
 import { coreTurningPoints, intuitionKind, moveQuality } from '../engine/review-policy.js?v=20261120-review';
-import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n';
-import { translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
+import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
+import { translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
 const RESULTS = ['1-0', '0-1', '1/2-1/2'];
 const QUALITIES = ['unknown', 'forced', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'];

@@ -907,5 +907,11 @@
   "shareCardHeadlineFallback": "{elo}-Elo-Intuitionsvergleich",
   "shareCardDeltaPawns": "Δ -{lossPawns} Bauern",
   "shareCardSourceMaia": "Maia",
-  "shareCardSourcePlayed": "Gespielt"
+  "shareCardSourcePlayed": "Gespielt",
+  "errorAnalyzerNoMoves": "Keine analysierbaren Züge erkannt",
+  "errorAnalyzerParseFailed": "Züge konnten nicht geparst werden, um Stellungen aufzubauen",
+  "errorAnalyzerEngineNotReady": "Zeitüberschreitung oder Stockfish-WebAssembly-Engine nicht bereit",
+  "errorAnalyzerFairPlayLocked": "Fair-Play-Schutz aktiv: laufende Partie erkannt, Analyse abgebrochen",
+  "errorAnalyzerCircuitBreaker": "Stockfish-Engine reagiert nicht mehr ({count} Fehler in Folge)",
+  "errorAnalyzerFailureRate": "Engine hat zu oft nicht geantwortet oder Zeit überschritten ({failed}/{total})"
 }

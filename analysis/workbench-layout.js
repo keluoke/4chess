@@ -1,4 +1,4 @@
-import { t, onLanguageChange } from './i18n.js?v=20261130-i18n';
+import { t, onLanguageChange } from './i18n.js?v=20261130-i18n-r2';
 
 /** Move the existing chart, preserving its data and listeners across breakpoints. */
 export function initWorkbenchLayout() {

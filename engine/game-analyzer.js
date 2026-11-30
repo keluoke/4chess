@@ -11,6 +11,13 @@ import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { decodeTcn, tcnToSanMoves, movesToPgn, withPgnTermination } from './chess-notation.js';
 import { OpeningBook } from './opening-book.js';
 
+function analyzerError(code, fallbackMessage, params = {}) {
+  const err = new Error(fallbackMessage);
+  err.code = code;
+  err.params = params;
+  return err;
+}
+
 export class GameAnalyzer {
   constructor(stockfishEngine, maiaEngine) {
     this.stockfish = stockfishEngine;
@@ -780,12 +787,12 @@ export class GameAnalyzer {
 
     try {
       if (!moves || moves.length === 0) {
-        throw new Error('未检测到可分析的棋局步数 (No moves detected)');
+        throw analyzerError('NO_MOVES', 'No analyzable moves detected');
       }
 
       const positions = GameAnalyzer.buildPositionChain(moves);
       if (positions.length <= 1) {
-        throw new Error('棋步解析失败，无法构建局面 (Failed to parse moves)');
+        throw analyzerError('PARSE_MOVES_FAILED', 'Failed to parse moves to build positions');
       }
 
       const totalPositions = positions.length;
@@ -811,7 +818,7 @@ export class GameAnalyzer {
             return null;
           }
           if (!this.stockfish || !this.stockfish.isReady) {
-            throw new Error('Stockfish WebAssembly 引擎初始化超时或未就绪，无法开始复盘分析');
+            throw analyzerError('ENGINE_NOT_READY', 'Stockfish WebAssembly engine initialization timed out or is not ready');
           }
           const readyWorkers = allWorkers.filter(w => w.isReady);
           let completed = 0;
@@ -832,7 +839,7 @@ export class GameAnalyzer {
                 this.isCancelled = true;
                 this.isAnalyzing = false;
                 stopAllWorkers();
-                abortedError = new Error('公平竞技保护生效中：检测到棋盘处于实时对局进行状态，已中止复盘分析');
+                abortedError = analyzerError('FAIR_PLAY_LOCKED', 'Fair Play protection active: live game detected, analysis aborted');
                 break;
               }
               if (waitForTurn) await waitForTurn(invalid);
@@ -849,7 +856,11 @@ export class GameAnalyzer {
                 await new Promise(r => setTimeout(r, 20));
                 if (workerConsecutiveFailures >= 3 && evalFailures >= Math.max(3, readyWorkers.length * 2)) {
                   stopAllWorkers();
-                  abortedError = new Error(`Stockfish 引擎计算无响应 (已连续失败 ${workerConsecutiveFailures} 步)，已触发熔断保护终止复盘。`);
+                  abortedError = analyzerError(
+                    'ENGINE_CIRCUIT_BREAKER',
+                    `Stockfish engine stopped responding (${workerConsecutiveFailures} consecutive failures)`,
+                    { count: workerConsecutiveFailures }
+                  );
                   break;
                 }
               } else {
@@ -887,7 +898,7 @@ export class GameAnalyzer {
           const ready = await this.stockfish.initialize();
           if (invalid()) return null;
           if (!ready || !this.stockfish.isReady) {
-            throw new Error('Stockfish WebAssembly 引擎初始化超时或未就绪，无法开始复盘分析');
+            throw analyzerError('ENGINE_NOT_READY', 'Stockfish WebAssembly engine initialization timed out or is not ready');
           }
         }
 
@@ -902,7 +913,7 @@ export class GameAnalyzer {
           if (FairPlayGuard?.isLiveGameInProgress && FairPlayGuard.isLiveGameInProgress()) {
             this.isCancelled = true;
             this.isAnalyzing = false;
-            throw new Error('公平竞技保护生效中：检测到棋盘处于实时对局进行状态，已中止复盘分析');
+            throw analyzerError('FAIR_PLAY_LOCKED', 'Fair Play protection active: live game detected, analysis aborted');
           }
 
           if (onProgress) {
@@ -931,7 +942,11 @@ export class GameAnalyzer {
 
             // Early Circuit Breaker: Stop early if engine is permanently dead
             if (consecutiveFailures >= 3) {
-              throw new Error(`Stockfish 引擎计算无响应 (已连续失败 ${consecutiveFailures} 步)，已触发熔断保护终止复盘。`);
+              throw analyzerError(
+                'ENGINE_CIRCUIT_BREAKER',
+                `Stockfish engine stopped responding (${consecutiveFailures} consecutive failures)`,
+                { count: consecutiveFailures }
+              );
             }
           } else {
             consecutiveFailures = 0;
@@ -942,7 +957,11 @@ export class GameAnalyzer {
 
       // If failure rate > 30%, fail cleanly instead of masquerading
       if (evalFailures > 0 && (evalFailures / totalPositions) > 0.3) {
-        throw new Error(`引擎计算超时或无响应，失败率过高 (${evalFailures}/${totalPositions})，无法生成可信复盘`);
+        throw analyzerError(
+          'ENGINE_FAILURE_RATE',
+          `Engine timed out or failed too often (${evalFailures}/${totalPositions})`,
+          { failed: evalFailures, total: totalPositions }
+        );
       }
 
       // Step 2: Compute centipawn loss, legal moves, opening book lookup, and move accuracy per move

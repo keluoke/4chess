@@ -4,7 +4,7 @@ import { intuitionKind } from '../engine/review-policy.js?v=20261120-review';
 import { whiteEvaluation } from '../engine/position-lines.js';
 import { RATINGS, maiaTrendSeries, probabilities } from './maia-elo-trend.js?v=20261125-position-poster';
 import { canvasPng, copyPng, copyShareLink, downloadPng } from './share-export.js?v=20261124-divergence-cards';
-import { getLang, t } from './i18n.js?v=20261130-i18n';
+import { getLang, t } from './i18n.js?v=20261130-i18n-r2';
 
 const posWord = (key, lang) => t(`posPoster${key[0].toUpperCase()}${key.slice(1)}`, {}, lang);
 const byId = id => document.getElementById(id);

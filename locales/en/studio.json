@@ -907,5 +907,11 @@
   "shareCardHeadlineFallback": "{elo} Elo intuition comparison",
   "shareCardDeltaPawns": "Δ -{lossPawns} pawns",
   "shareCardSourceMaia": "Maia",
-  "shareCardSourcePlayed": "Played"
+  "shareCardSourcePlayed": "Played",
+  "errorAnalyzerNoMoves": "No analyzable moves detected",
+  "errorAnalyzerParseFailed": "Failed to parse moves to build positions",
+  "errorAnalyzerEngineNotReady": "Stockfish WebAssembly engine timed out or is not ready",
+  "errorAnalyzerFairPlayLocked": "Fair Play protection active: live game detected, analysis aborted",
+  "errorAnalyzerCircuitBreaker": "Stockfish engine stopped responding ({count} consecutive failures)",
+  "errorAnalyzerFailureRate": "Engine timed out or failed too often ({failed}/{total})"
 }

@@ -1,19 +1,25 @@
 /* Appearance preference only; no engine or game state is touched. */
-import { savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261130-i18n';
-import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n';
-import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
+import { savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
+import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
+import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
 const themeKey = 'diverge_ui_theme';
 const validThemes = new Set(['light', 'dark']);
 const systemTheme = () => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 const activeLocale = () => normalizeLocale(document.documentElement.lang) || DEFAULT_LOCALE;
+const attemptedLocales = new Set();
+globalThis.addEventListener?.('online', () => attemptedLocales.clear());
+
 const applyTheme = (theme) => {
   const resolved = validThemes.has(theme) ? theme : systemTheme();
   if (validThemes.has(theme)) document.body.dataset.theme = theme;
   else delete document.body.dataset.theme;
   const locale = activeLocale();
-  if (!getCachedDict('common', locale)) {
-    void loadNamespace('common', locale).then(() => applyTheme(savedTheme));
+  if (!getCachedDict('common', locale) && !attemptedLocales.has(locale)) {
+    attemptedLocales.add(locale);
+    void loadNamespace('common', locale).then(() => {
+      if (getCachedDict('common', locale)) applyTheme(savedTheme);
+    });
   }
   document.querySelectorAll('[data-theme-toggle]').forEach(button => {
     const isDark = resolved === 'dark';

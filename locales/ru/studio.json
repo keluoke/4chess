@@ -907,5 +907,11 @@
   "shareCardHeadlineFallback": "Сравнение интуиции {elo} Elo",
   "shareCardDeltaPawns": "Δ -{lossPawns} пеш.",
   "shareCardSourceMaia": "Maia",
-  "shareCardSourcePlayed": "Сыграно"
+  "shareCardSourcePlayed": "Сыграно",
+  "errorAnalyzerNoMoves": "Не найдено ходов для анализа",
+  "errorAnalyzerParseFailed": "Не удалось разобрать ходы для построения позиций",
+  "errorAnalyzerEngineNotReady": "Истекло время ожидания или движок Stockfish WebAssembly не готов",
+  "errorAnalyzerFairPlayLocked": "Активна защита честной игры: обнаружена текущая партия, анализ прерван",
+  "errorAnalyzerCircuitBreaker": "Движок Stockfish перестал отвечать ({count} ошибок подряд)",
+  "errorAnalyzerFailureRate": "Слишком много сбоев или таймаутов движка ({failed}/{total})"
 }

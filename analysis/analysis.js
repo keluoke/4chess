@@ -7,15 +7,15 @@ import { ReviewCommentary } from './review-commentary.js?v=20261124-intuition-la
 import { ConsequencePlayer } from './consequence-player.js?v=20261124-intuition-labels';
 import { MistakeBank } from './mistake-bank.js?v=20261124-intuition-labels';
 import { resolvePerspective } from './study-store.js?v=20261124-checkup-cards-r2';
-import { IntuitionCheckup } from './checkup-runner.js?v=20261125-checkup-polish';
+import { IntuitionCheckup } from './checkup-runner.js?v=20261130-i18n-r2';
 import { checkupGameContext } from './checkup-archives.js?v=20261128-review-fixes';
 import { StudyProfileControls, inferProfileSide } from './study-profile-controls.js?v=20261125-review-sidebar';
 import { CheckupReminders } from './checkup-reminders.js?v=20261125-checkup-polish';
-import { ReviewShare } from './review-share.js?v=20261130-i18n';
-import { RecentGamesPicker } from './recent-games.js?v=20261128-v1215';
+import { ReviewShare } from './review-share.js?v=20261130-i18n-r2';
+import { RecentGamesPicker } from './recent-games.js?v=20261130-i18n-r2';
 import { CHESS_PIECES_SVG } from './chess-pieces.js';
-import { parseFenBoard } from './share-card.js?v=20261130-i18n';
-import { PositionPosterDialog } from './position-poster-dialog.js?v=20261130-i18n';
+import { parseFenBoard } from './share-card.js?v=20261130-i18n-r2';
+import { PositionPosterDialog } from './position-poster-dialog.js?v=20261130-i18n-r2';
 import { coreTurningPoints, moveQuality, intuitionKind, canPractice, INTUITION_KINDS, selectReviewObservations } from '../engine/review-policy.js?v=20261120-review';
 import { ReviewPractice } from './review-practice.js?v=20261125-trend-lines';
 import { authorizeScan, setScanAvailability, showScanLock } from './scan-authorization.js?v=20261121-study-reminders';
@@ -27,7 +27,7 @@ import { authorizeScan, setScanAvailability, showScanLock } from './scan-authori
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
 import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261124-checkup-cards-r2';
 import { MaiaEngine } from '../engine/maia-engine.js?v=20261128-v1215';
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261128-review-fixes';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-i18n-r2';
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
 import { EvalChart } from './eval-chart.js?v=20261124-intuition-labels';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
@@ -35,8 +35,8 @@ import { PositionAnalysis } from './position-analysis.js?v=20261125-position-pos
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { soundEffects } from './sound-effects.js?v=20261025-v115';
 import { boardShortcut, playNavigationSound } from './board-controls.js?v=20261124-controls';
-import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-i18n';
-import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n';
+import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-i18n-r2';
+import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
 
 const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'checkupSource', 'overview'];
@@ -1775,10 +1775,23 @@ class AnalysisStudioApp {
       console.error('[Analysis Studio] Review failed:', err);
       this.el.progressCard.style.display = 'none';
 
+      const analyzerErrorMessage = (() => {
+        const keyMap = {
+          NO_MOVES: 'errorAnalyzerNoMoves',
+          PARSE_MOVES_FAILED: 'errorAnalyzerParseFailed',
+          ENGINE_NOT_READY: 'errorAnalyzerEngineNotReady',
+          FAIR_PLAY_LOCKED: 'errorAnalyzerFairPlayLocked',
+          ENGINE_CIRCUIT_BREAKER: 'errorAnalyzerCircuitBreaker',
+          ENGINE_FAILURE_RATE: 'errorAnalyzerFailureRate',
+        };
+        const key = err?.code && keyMap[err.code];
+        return key ? t(key, err.params || {}) : (err?.message || String(err || ''));
+      })();
+
       this.el.divergenceContent.replaceChildren();
       const errSpan = document.createElement('span');
       errSpan.style.color = 'var(--brand-red)';
-      errSpan.textContent = t('errorReviewError', { error: err.message });
+      errSpan.textContent = t('errorReviewError', { error: analyzerErrorMessage });
       this.el.divergenceContent.appendChild(errSpan);
       this.el.divergenceContent.hidden = false;
       this.updateEngineStatus();
@@ -1789,7 +1802,7 @@ class AnalysisStudioApp {
       errBox.style.cssText = 'padding: 28px; text-align: center; color: var(--brand-red); font-size: 13px;';
       const msgDiv = document.createElement('div');
       msgDiv.style.marginBottom = '8px';
-      msgDiv.textContent = t('errorAnalysisFailed', { error: err.message });
+      msgDiv.textContent = t('errorAnalysisFailed', { error: analyzerErrorMessage });
       errBox.appendChild(msgDiv);
 
       const retryBtn = document.createElement('button');

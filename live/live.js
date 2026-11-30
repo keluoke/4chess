@@ -6,19 +6,26 @@ import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { expectedScore, intuitionKind } from '../engine/review-policy.js';
 import { RATINGS, probabilities, highlightMaiaTrend, renderMaiaTrendLegend, renderMaiaTrendPlot
 } from '../analysis/maia-elo-trend.js?v=20261125-position-poster';
-import { engineExperienceHint, getSavedPreferences, initializePreferences, savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261130-i18n';
+import { engineExperienceHint, getSavedPreferences, initializePreferences, savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { ModelCache } from '../engine/model-cache.js';
 import { modelCacheKeys } from '../engine/model-loader.js?v=20261124-mobile';
 import { canvasPng, copyPng, copyShareLink, downloadPng } from '../analysis/share-export.js?v=20261124-divergence-cards';
 import { sharedAnalysis } from './shared-analysis.js?v=20261125-live-rounds';
-import { DEFAULT_LOCALE, htmlLangFor, intlLocaleFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n';
-import { loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
+import { DEFAULT_LOCALE, htmlLangFor, intlLocaleFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
+import { loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const eventId = params.get('event') || 'wcc2026';
-let lang = resolveLocale({ urlLang: params.get('lang') });
+const urlLang = normalizeLocale(params.get('lang'));
+let savedLang = getSavedPreferences().maia3_lang;
+if (!savedLang) {
+  try { savedLang = localStorage.getItem('maia3_lang'); } catch {}
+}
+let lang = resolveLocale({ urlLang, savedLang });
+let liveLangEpoch = 0;
+let userSwitchedLang = false;
 await Promise.all([
   loadNamespace('live', lang),
   loadNamespace('common', lang)
@@ -640,6 +647,9 @@ function paintEngineStatus() {
 
 function applyPreferences() {
   const saved = getSavedPreferences();
+  if (!urlLang && !userSwitchedLang && saved.maia3_lang && saved.maia3_lang !== lang) {
+    void switchLiveLanguage(saved.maia3_lang, { persist: false, updateUrl: false });
+  }
   if (typeof saved.diverge_sound_enabled === 'boolean' && soundEffects.enabled !== saved.diverge_sound_enabled) {
     soundEffects.enabled = saved.diverge_sound_enabled;
   }
@@ -1052,19 +1062,24 @@ $('flip-board').onclick = () => {
   paintEvaluation(state.analysis);
   paintWorkbenchLink();
 };
-const switchLiveLanguage = async next => {
+const switchLiveLanguage = async (next, { persist = true, updateUrl = true } = {}) => {
   const code = normalizeLocale(next) || DEFAULT_LOCALE;
-  lang = code;
+  const epoch = ++liveLangEpoch;
+  if (persist) userSwitchedLang = true;
   await Promise.all([
     loadNamespace('live', code),
     loadNamespace('common', code)
   ]);
-  void savePreferences({ maia3_lang: code });
-  try {
-    const url = new URL(location.href);
-    url.searchParams.set('lang', code);
-    history.replaceState(history.state, '', url);
-  } catch {}
+  if (epoch !== liveLangEpoch) return;
+  lang = code;
+  if (persist) void savePreferences({ maia3_lang: code });
+  if (updateUrl) {
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set('lang', code);
+      history.replaceState(history.state, '', url);
+    } catch {}
+  }
   paintLanguage();
 };
 if ($('language').tagName === 'SELECT') {

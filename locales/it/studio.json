@@ -907,5 +907,11 @@
   "shareCardHeadlineFallback": "Confronto intuizione {elo} Elo",
   "shareCardDeltaPawns": "Δ -{lossPawns} pedoni",
   "shareCardSourceMaia": "Maia",
-  "shareCardSourcePlayed": "Giocata"
+  "shareCardSourcePlayed": "Giocata",
+  "errorAnalyzerNoMoves": "Nessuna mossa analizzabile rilevata",
+  "errorAnalyzerParseFailed": "Impossibile analizzare le mosse per costruire le posizioni",
+  "errorAnalyzerEngineNotReady": "Il motore Stockfish WebAssembly è scaduto o non è pronto",
+  "errorAnalyzerFairPlayLocked": "Protezione Fair Play attiva: partita in corso rilevata, analisi interrotta",
+  "errorAnalyzerCircuitBreaker": "Il motore Stockfish ha smesso di rispondere ({count} errori consecutivi)",
+  "errorAnalyzerFailureRate": "Il motore è scaduto o ha fallito troppo spesso ({failed}/{total})"
 }

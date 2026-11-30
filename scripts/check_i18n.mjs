@@ -115,4 +115,44 @@ assert.deepEqual(preferencePatch({ maia3_lang: 'pt-BR' }), { maia3_lang: 'pt-BR'
 assert.deepEqual(preferencePatch({ maia3_lang: 'zh-CN' }), { maia3_lang: 'zh' });
 assert.deepEqual(preferencePatch({ maia3_lang: '__proto__' }), {});
 
-console.log(`PASS i18n check: ${SUPPORTED_LOCALES.length} locales x ${namespaces.length} namespaces + _locales + resolver + preferencePatch`);
+// Legacy extension bridge protection: old extension without supportedLocales must not overwrite web Tier-1 locale
+const listeners = [];
+const postedMessages = [];
+const storageMap = new Map([['maia3_lang', 'de']]);
+globalThis.localStorage = {
+  getItem: k => (storageMap.has(k) ? storageMap.get(k) : null),
+  setItem: (k, v) => storageMap.set(k, String(v)),
+  removeItem: k => storageMap.delete(k)
+};
+globalThis.location = { origin: 'https://4chess.cc', pathname: '/analysis/' };
+globalThis.window = {
+  addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
+  postMessage: (data, targetOrigin) => {
+    postedMessages.push({ data, targetOrigin });
+    if (data?.type === 'DIVERGE_PREFS_READ') {
+      queueMicrotask(() => {
+        for (const fn of listeners) {
+          fn({
+            source: globalThis.window,
+            origin: 'https://4chess.cc',
+            data: {
+              type: 'DIVERGE_PREFS_SNAPSHOT',
+              requestId: data.requestId,
+              preferences: { maia3_lang: 'en', maiaVariant: '5m' }
+            }
+          });
+        }
+      });
+    }
+  }
+};
+const { initializePreferences, getPreferences, savePreferences } = await import('../engine/engine-preferences.js');
+const initializedPrefs = await initializePreferences();
+assert.equal(initializedPrefs.maia3_lang, 'de', 'Legacy extension snapshot must not overwrite web de locale with en');
+await savePreferences({ maia3_lang: 'fr', defaultElo: 2000 });
+assert.equal(getPreferences().maia3_lang, 'fr');
+const lastWrite = postedMessages.filter(m => m.data?.type === 'DIVERGE_PREFS_WRITE').at(-1);
+assert.equal(lastWrite?.data?.patch?.maia3_lang, undefined, 'Unsupported locale must not be sent back to legacy extension bridge');
+assert.equal(lastWrite?.data?.patch?.defaultElo, 2000);
+
+console.log(`PASS i18n check: ${SUPPORTED_LOCALES.length} locales x ${namespaces.length} namespaces + _locales + resolver + preferencePatch + legacyBridge`);

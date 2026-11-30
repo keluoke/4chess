@@ -1,8 +1,8 @@
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
 import { EvalChart } from './eval-chart.js?v=20261124-intuition-labels';
-import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261130-i18n';
-import { normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n';
-import { decodeReviewSnapshot, reviewStoryRows } from './review-snapshot.js?v=20261130-i18n';
+import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261130-i18n-r2';
+import { normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n-r2';
+import { decodeReviewSnapshot, reviewStoryRows } from './review-snapshot.js?v=20261130-i18n-r2';
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 
@@ -211,15 +211,31 @@ const urlSearch = new URLSearchParams(location.search);
 const urlHash = new URLSearchParams(location.hash.slice(1));
 const explicitLang = normalizeLocale(urlHash.get('lang') || urlSearch.get('lang'));
 await initI18n();
-if (explicitLang && explicitLang !== getLang()) await setLanguage(explicitLang);
+if (explicitLang && explicitLang !== getLang()) await setLanguage(explicitLang, { persist: false });
 syncSnapshotHeader();
 
 let loadedReport = null;
+let snapshotLangEpoch = 0;
 const langBtn = byId('snapshot-lang');
 if (langBtn) {
   const switchTo = async next => {
+    const normalized = normalizeLocale(next);
+    if (!normalized) return;
+    const epoch = ++snapshotLangEpoch;
     const prev = getViewState?.();
-    await setLanguage(next);
+    await setLanguage(normalized, { persist: true });
+    if (epoch !== snapshotLangEpoch) return;
+    try {
+      const url = new URL(location.href);
+      if (url.hash && url.hash.includes('lang=')) {
+        const hp = new URLSearchParams(url.hash.slice(1));
+        hp.set('lang', normalized);
+        url.hash = '#' + hp.toString();
+      } else {
+        url.searchParams.set('lang', normalized);
+      }
+      history.replaceState(history.state, '', url);
+    } catch {}
     syncSnapshotHeader();
     if (loadedReport) renderSnapshot(loadedReport, prev);
     else status.textContent = t('snapshotInvalid');

@@ -1,5 +1,5 @@
-import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n';
-import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n';
+import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
+import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
 export const scanMessages = {
   get en() { return getCachedDict('scan', 'en') || {}; },

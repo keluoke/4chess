@@ -174,6 +174,12 @@ try {
   await view.locator('#snapshot-story').getByRole('button', { name: '2. Nf3', exact: true }).click();
   assert.equal(await view.locator('#snapshot-position').innerText(), '1… e5');
   assert.equal(await view.evaluate(() => document.documentElement.scrollWidth), 390);
+  await view.locator('#snapshot-lang').selectOption('es');
+  await view.waitForFunction(() => document.documentElement.lang === 'es');
+  await view.reload();
+  await view.locator('#snapshot-report').waitFor();
+  await view.waitForFunction(() => document.documentElement.lang === 'es');
+  assert.equal(await view.locator('#snapshot-lang').inputValue(), 'es');
   assert.deepEqual(engineAssets, [], 'Viewing and replaying a snapshot must never start an engine');
   if (process.env.TEST_SHARE_SCREENSHOT) {
     await view.screenshot({ path: process.env.TEST_SHARE_SCREENSHOT, fullPage: true });
@@ -311,7 +317,7 @@ try {
     };
     await renderShareCardCanvas(spec, canvas);
     const legendRows = rows.slice();
-    const { loadNamespace } = await import('/i18n/loader.js?v=20261130-i18n');
+    const { loadNamespace } = await import('/i18n/loader.js?v=20261130-i18n-r2');
     await loadNamespace('studio', 'zh');
     const highlight = { ...move, divergenceType: 'beyond_intuition', severity: 'good', lossCp: 0 };
     await renderShareCardCanvas(buildShareCardSpec(highlight, { lang: 'zh', theme, format: 'portrait' }), canvas);

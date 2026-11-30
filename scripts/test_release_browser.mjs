@@ -19,18 +19,18 @@ const releaseModules = new Map([
   '/analysis/review-snapshot.js', '/analysis/shared-review.js',
   '/analysis/challenge.js', '/analysis/checkup-fit-view.js',
   '/ui/theme.js', '/engine/engine-preferences.js',
-  '/i18n/registry.js', '/i18n/loader.js'
- ].map(path => [path, '20261130-i18n']),
+  '/i18n/registry.js', '/i18n/loader.js',
+  '/analysis/recent-games.js', '/analysis/checkup-runner.js', '/engine/game-analyzer.js'
+ ].map(path => [path, '20261130-i18n-r2']),
  ['/analysis/checkup-overview.js', '20261124-intuition-labels'],
  ['/analysis/board-controls.js', '20261124-controls'],
  ...['/analysis/intuition-review.js', '/analysis/review-overview.js',
-   '/analysis/checkup-archives.js', '/engine/game-analyzer.js']
+   '/analysis/checkup-archives.js']
   .map(path => [path, '20261128-review-fixes']),
- ...['/analysis/recent-games.js', '/engine/maia-engine.js']
-  .map(path => [path, '20261128-v1215']),
+ ['/engine/maia-engine.js', '20261128-v1215'],
  ...['/engine/maia-inbrowser.js', '/engine/maia-worker.js']
   .map(path => [path, '20261127-maia-simd']),
- ...['/analysis/checkup-runner.js', '/analysis/checkup-share.js', '/analysis/checkup-reminders.js']
+ ...['/analysis/checkup-share.js', '/analysis/checkup-reminders.js']
   .map(path => [path, '20261125-checkup-polish']),
  ...['/analysis/review-explorer.js', '/analysis/study-profile-controls.js']
   .map(path => [path, '20261125-review-sidebar']),

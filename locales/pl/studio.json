@@ -907,5 +907,11 @@
   "shareCardHeadlineFallback": "Porównanie intuicji {elo} Elo",
   "shareCardDeltaPawns": "Δ -{lossPawns} p.",
   "shareCardSourceMaia": "Maia",
-  "shareCardSourcePlayed": "Zagrano"
+  "shareCardSourcePlayed": "Zagrano",
+  "errorAnalyzerNoMoves": "Nie wykryto posunięć do analizy",
+  "errorAnalyzerParseFailed": "Nie udało się przeanalizować posunięć, aby zbudować pozycje",
+  "errorAnalyzerEngineNotReady": "Silnik Stockfish WebAssembly przekroczył limit czasu lub nie jest gotowy",
+  "errorAnalyzerFairPlayLocked": "Ochrona Fair Play aktywna: wykryto trwającą partię, przerwano analizę",
+  "errorAnalyzerCircuitBreaker": "Silnik Stockfish przestał odpowiadać ({count} kolejnych błędów)",
+  "errorAnalyzerFailureRate": "Silnik zbyt często przekraczał limit czasu lub zawodził ({failed}/{total})"
 }

@@ -1,6 +1,7 @@
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { accountKey, checkupReportMatchesAccount, normalizeAccount, normalizeAlias, trapId } from './study-store.js?v=20261124-checkup-cards-r2';
-import { getLang, t } from './i18n.js?v=20261130-i18n';
+import { getLang, t } from './i18n.js?v=20261130-i18n-r2';
+import { intlLocaleFor } from '../i18n/registry.js?v=20261130-i18n-r2';
 import {
   MAX_LOCAL_GAMES, checkupReplayUrl, checkupSourceType, detectBatchPlayer, fetchChesscomRecentGames,
   fetchLichessRecentGames, parsePgnMeta, splitMultiPgn, suggestCheckupPlayer
@@ -16,7 +17,7 @@ import { checkupFitBands } from './checkup-fit.js?v=20261124-checkup-cards-r2';
 import {
   checkupFitScope, checkupPositionView, checkupReportDateRange, checkupScoreSummary, renderCheckupFit,
   renderCheckupFitSummary, renderCheckupMiniBoard, renderCheckupStability, withCheckupFit
-} from './checkup-fit-view.js?v=20261130-i18n';
+} from './checkup-fit-view.js?v=20261130-i18n-r2';
 
 // Keep the original module entry points available to existing callers.
 export {
@@ -1621,7 +1622,7 @@ export class IntuitionCheckup {
       path += `${previous ? 'L' : 'M'}${x} ${y} `;
       previous = true;
       const dot = svg('circle', { cx: x, cy: y, r: 3 });
-      dot.append(svg('title', {}, `${new Date(point.time).toLocaleDateString()} · ${format(point[metric])} · ${t('checkupWindowCoverage', { count: point.count })}`));
+      dot.append(svg('title', {}, `${new Date(point.time).toLocaleDateString(intlLocaleFor(getLang()))} · ${format(point[metric])} · ${t('checkupWindowCoverage', { count: point.count })}`));
       markers.push(dot);
       if (point === valid[0] || (point === valid.at(-1))) {
         const leading = x < 65;
