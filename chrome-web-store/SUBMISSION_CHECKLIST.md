@@ -1,8 +1,8 @@
-# 1.2.16 商店提交说明
+# 1.2.17 商店提交说明
 
-上传 `npm run package` 生成的 `releases/diverge-extension-v1.2.16.zip`。本版将默认与回退语言切换为英语，在扩展弹窗、悬浮面板、棋图扫描、复盘工作台及 `_locales` 全面上线 9 种语言（`en`、`es`、`ru`、`de`、`fr`、`pt-BR`、`pl`、`it`、`zh`），并修复跨端偏好同步兼容、语言资源失败冷却重试、语言切换竞态、320 px 窄屏重排及本地化日期/错误提示。标题和摘要见 `STORE_LISTING.md` 与 `listing-copy.json`，截图顺序见[英文商店素材](english/README.md)。
+上传 `npm run package` 生成的 `releases/diverge-extension-v1.2.17.zip`。本版在 `1.2.16` 九语全量上线的基础上，新增 Chess.com 右侧整列停靠与外层广告联合覆盖（完整覆盖广告外框与 Remove Ads 按钮、支持动态撑高跟随、临界/窄屏不压记谱栏、不遮挡原生控件、拖离恢复标准浮窗尺寸），并修复跨端语言联动（URL `?lang=` 仅作当页展示不覆写全局偏好、直播页手动切语言后仍跟随全局更新、分享复盘页无参继承全局默认且本页切换不改写全局）。标题和摘要见 `STORE_LISTING.md` 与 `listing-copy.json`，截图顺序见[英文商店素材](english/README.md)。
 
-- 根目录只有一个 manifest.json，MV3 / 1.2.16，使用原生 popup 与本地 Worker / WASM。
+- 根目录只有一个 manifest.json，MV3 / 1.2.17，使用原生 popup 与本地 Worker / WASM。
 - Maia 5M / 23M / 79M 权重仅从 CDN 加载，作为固定本地推理实现的数值数据；不包含下载执行的 JS / WASM。SF19 标准版仅在独立网页运行，扩展强制使用 Lite。
 - 轻量识别资产随包：chess-cnn.wasm、chessimg2pos_weights.bin、chessimg2pos_manifest.json；大权重不入包。
 - 公开隐私政策填写 https://4chess.cc/privacy/ 。数据声明必须说明局面、记谱、公开玩家标签、本地复盘缓存和 UI 设置同步；不能声称一切关闭页面即删除，也不能声称所有网络请求都不涉及公开棋局数据。

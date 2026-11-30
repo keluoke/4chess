@@ -705,10 +705,18 @@ export class IntuitionPanel {
     const sidebarRect = sidebarCandidate && sidebarCandidate.width >= 200 && sidebarCandidate.height >= 250 &&
       sidebarCandidate.top < innerHeight && sidebarCandidate.bottom > 0 ? sidebarCandidate : null;
 
+    const minSafeLeft = Math.max(
+      12,
+      boardRect ? Math.ceil(boardRect.right) + 8 : 12,
+      sidebarRect ? Math.ceil(sidebarRect.right) + 8 : 12
+    );
+    const availableRight = innerWidth - minSafeLeft - 12;
+
     const adSelector = '[id^="google_ads_iframe"], [id^="div-gpt-ad"], [data-ad-slot], [data-ad-unit], .ad-slot, .ad-container, .board-layout-ad, .sidebar-ad, #sidebar-ad, [class*="board-layout-ad"], [class*="ad-wrapper"], [class*="skyscraper-ad"], [class*="remove-ads"]';
-    const removeAdsSelector = 'a[href*="membership"], a[href*="upgrade"], button[class*="remove-ads"], [class*="remove-ads"], [data-cy*="remove-ads"]';
+    const removeAdsSelector = '[class*="remove-ads"], [data-cy*="remove-ads"], a[href*="membership"], a[href*="upgrade"]';
     const adMetaRe = /ad|gpt|sponsor|promo|banner|skyscraper|rail|remove-ads/i;
-    const rightOfAnchors = r => (!boardRect || r.left >= boardRect.right - 16) && (!sidebarRect || r.left >= sidebarRect.right - 16);
+    const removeTextRe = /remove[-_\s]?ads|hide[-_\s]?ads|no[-_\s]?ads|去广告|移除广告|去除广告/i;
+    const rightOfAnchors = r => r.left >= minSafeLeft - 24;
 
     const outerSet = new Set();
     for (const node of document.querySelectorAll(adSelector)) {
@@ -721,72 +729,138 @@ export class IntuitionPanel {
         const pr = validRect(parent);
         if (!pr || !rightOfAnchors(pr) || pr.width < 140 || pr.width > 480 || pr.height < 160) break;
         const meta = `${parent.id || ''} ${typeof parent.className === 'string' ? parent.className : ''}`;
-        if (!adMetaRe.test(meta) && !parent.querySelector(removeAdsSelector)) break;
+        if (!adMetaRe.test(meta) && !parent.querySelector('[class*="remove-ads"], [data-cy*="remove-ads"]')) break;
         current = parent;
       }
       outerSet.add(current);
     }
 
-    const matchedContainers = [];
-    let adUnion = null;
+    const candidates = [];
     for (const el of outerSet) {
       const r = validRect(el);
       if (!r || !rightOfAnchors(r)) continue;
       if (r.width < 140 || r.width > 480 || r.height < 160) continue;
       if (r.left >= innerWidth - 40 || r.right > innerWidth + 8 || r.bottom <= 12 || r.top >= innerHeight - 12) continue;
-      matchedContainers.push(el);
-      adUnion = adUnion
-        ? { left: Math.min(adUnion.left, r.left), top: Math.min(adUnion.top, r.top), right: Math.max(adUnion.right, r.right), bottom: Math.max(adUnion.bottom, r.bottom) }
-        : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      candidates.push({ el, rect: r });
+    }
+    candidates.sort((a, b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left);
+
+    const isConfirmedRemoveAds = (btn, cluster) => {
+      const meta = `${btn.id || ''} ${typeof btn.className === 'string' ? btn.className : ''} ${btn.dataset?.cy || ''} ${btn.textContent || ''}`;
+      if (removeTextRe.test(meta)) return true;
+      if (!cluster) return false;
+      if (cluster.els.some(el => el.contains(btn))) return true;
+      const r = validRect(btn);
+      return !!r && r.top >= cluster.bottom - 6 && r.top <= cluster.bottom + 56 &&
+        r.left >= cluster.left - 12 && r.right <= cluster.right + 12;
+    };
+
+    const adElements = new Set(candidates.map(c => c.el));
+    const nativeControls = [];
+    for (const ctrl of document.querySelectorAll('button, a[href], input, select, textarea, [role="button"], [role="tab"]')) {
+      if (this.container?.contains(ctrl) || this.fab?.contains(ctrl)) continue;
+      let insideAd = false;
+      for (const adEl of adElements) {
+        if (adEl.contains(ctrl)) { insideAd = true; break; }
+      }
+      if (insideAd) continue;
+      const meta = `${ctrl.id || ''} ${typeof ctrl.className === 'string' ? ctrl.className : ''} ${ctrl.dataset?.cy || ''} ${ctrl.textContent || ''}`;
+      if (removeTextRe.test(meta)) continue;
+      const r = validRect(ctrl);
+      if (!r || r.right <= minSafeLeft - 8 || r.left >= innerWidth) continue;
+      nativeControls.push(r);
     }
 
-    if (adUnion) {
+    const overlapsAny = (box, rects) => rects.some(r =>
+      box.left < r.right - 2 && box.right > r.left + 2 && box.top < r.bottom - 2 && box.bottom > r.top + 2
+    );
+
+    const clusters = [];
+    for (const { el, rect } of candidates) {
+      const last = clusters[clusters.length - 1];
+      if (last && rect.top - last.bottom <= 64) {
+        const merged = {
+          left: Math.min(last.left, rect.left),
+          top: Math.min(last.top, rect.top),
+          right: Math.max(last.right, rect.right),
+          bottom: Math.max(last.bottom, rect.bottom)
+        };
+        if (!overlapsAny(merged, nativeControls)) {
+          last.left = merged.left;
+          last.top = merged.top;
+          last.right = merged.right;
+          last.bottom = merged.bottom;
+          last.els.push(el);
+          continue;
+        }
+      }
+      clusters.push({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, els: [el] });
+    }
+
+    let adCluster = clusters.sort((a, b) =>
+      ((b.right - b.left) * (b.bottom - b.top)) - ((a.right - a.left) * (a.bottom - a.top))
+    )[0] || null;
+
+    if (adCluster) {
       for (const btn of document.querySelectorAll(removeAdsSelector)) {
         const r = validRect(btn);
-        if (!r || !rightOfAnchors(r) || r.height > 90) continue;
-        if (r.right > adUnion.left - 16 && r.left < adUnion.right + 16 && r.top >= adUnion.top - 16 && r.top <= adUnion.bottom + 90) {
-          adUnion = {
-            left: Math.min(adUnion.left, r.left),
-            top: Math.min(adUnion.top, r.top),
-            right: Math.max(adUnion.right, r.right),
-            bottom: Math.max(adUnion.bottom, r.bottom)
+        if (!r || r.height > 90 || !rightOfAnchors(r)) continue;
+        if (!isConfirmedRemoveAds(btn, adCluster)) continue;
+        if (r.right > adCluster.left - 16 && r.left < adCluster.right + 16 && r.top >= adCluster.top - 16 && r.top <= adCluster.bottom + 90) {
+          adCluster = {
+            ...adCluster,
+            left: Math.min(adCluster.left, r.left),
+            top: Math.min(adCluster.top, r.top),
+            right: Math.max(adCluster.right, r.right),
+            bottom: Math.max(adCluster.bottom, r.bottom),
+            els: [...adCluster.els, btn]
           };
-          matchedContainers.push(btn);
         }
       }
     }
 
     // Primary mode — Right-Rail Dock (Option B)
-    if (sidebarRect && innerWidth - sidebarRect.right >= 260) {
-      const minLeft = sidebarRect.right + 8;
-      let left = adUnion ? Math.max(minLeft, Math.min(adUnion.left, innerWidth - 340 - 12)) : sidebarRect.right + 12;
-      let rightEdge = adUnion ? Math.min(innerWidth - 12, Math.max(adUnion.right, left + 320)) : Math.min(innerWidth - 12, left + 340);
-      let width = Math.max(260, Math.min(440, rightEdge - left));
-      if (adUnion && left + width < adUnion.right) {
-        left = Math.max(minLeft, Math.min(left, adUnion.right - width));
-        width = Math.max(width, Math.min(460, innerWidth - left - 12, adUnion.right - left));
+    if (sidebarRect && availableRight >= 250) {
+      if (adCluster) {
+        let left = Math.max(minSafeLeft, adCluster.left);
+        const maxWidth = Math.min(440, innerWidth - left - 12);
+        const targetWidth = Math.min(maxWidth, Math.max(adCluster.right - left, 250));
+        const expandedBox = { left, top: Math.max(12, adCluster.top), right: left + targetWidth, bottom: Math.min(innerHeight - 12, adCluster.bottom) };
+        const width = overlapsAny(expandedBox, nativeControls)
+          ? Math.max(160, Math.min(maxWidth, adCluster.right - left))
+          : targetWidth;
+        const top = Math.max(12, adCluster.top);
+        const bottom = Math.min(innerHeight - 12, adCluster.bottom);
+        const height = Math.max(160, bottom - top);
+        return { left, top, width, height, adCover: true, observe: [sidebarEl, ...adCluster.els] };
       }
-      const top = Math.max(12, adUnion ? Math.min(sidebarRect.top, adUnion.top) : sidebarRect.top);
-      const height = Math.max(200, (innerHeight - 12) - top);
-      return { left, top, width, height, observe: [sidebarEl, ...matchedContainers] };
+      const top = Math.max(12, sidebarRect.top);
+      const width = Math.min(320, availableRight);
+      const height = Math.min(460, Math.max(200, innerHeight - top - 12));
+      const left = minSafeLeft + Math.min(4, Math.max(0, availableRight - width));
+      const dockBox = { left, top, right: left + width, bottom: top + height };
+      if (!overlapsAny(dockBox, nativeControls)) {
+        return { left, top, width, height, adCover: false, observe: [sidebarEl] };
+      }
+      return null;
     }
 
     // Fallback mode — Outer Ad Union Cover (Option A)
-    if (adUnion) {
-      const rawWidth = adUnion.right - adUnion.left;
-      const anchorMinLeft = Math.max(12, boardRect ? boardRect.right + 4 : 12, sidebarRect ? sidebarRect.right + 4 : 12);
-      let left = adUnion.left;
+    if (adCluster) {
+      if (availableRight < 160) return null;
+      const rawWidth = adCluster.right - adCluster.left;
+      let left = Math.max(minSafeLeft, adCluster.left);
       let width = rawWidth;
       if (width < 250) {
-        width = Math.min(300, innerWidth - 24);
-        left = Math.max(anchorMinLeft, Math.min(adUnion.left, innerWidth - width - 12));
+        width = Math.min(300, availableRight);
+        left = Math.max(minSafeLeft, Math.min(adCluster.left, innerWidth - width - 12));
       }
-      width = Math.min(width, innerWidth - 24);
-      left = Math.max(12, Math.min(left, innerWidth - width - 12));
-      const top = Math.max(12, adUnion.top);
-      const bottom = Math.min(innerHeight - 12, adUnion.bottom);
+      width = Math.min(width, innerWidth - left - 12);
+      if (width < 140) return null;
+      const top = Math.max(12, adCluster.top);
+      const bottom = Math.min(innerHeight - 12, adCluster.bottom);
       const height = Math.max(160, bottom - top);
-      return { left, top, width, height, observe: matchedContainers };
+      return { left, top, width, height, adCover: true, observe: adCluster.els };
     }
 
     return null;
@@ -800,7 +874,7 @@ export class IntuitionPanel {
     if (!this.userPositioned && !this.expandedForSpace && location.hostname.includes('chess.com')) {
       const cover = this.resolveChessComCover();
       if (cover) {
-        this.container.dataset.adCover = 'true';
+        if (cover.adCover) this.container.dataset.adCover = 'true';
         width = cover.width;
         height = cover.height;
         observed = cover.observe || [];
@@ -1407,20 +1481,41 @@ export class IntuitionPanel {
       if (e.button !== 0) return;
       if (e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
       isDragging = true;
+      let moved = false;
       startX = e.clientX;
       startY = e.clientY;
 
       const rect = this.container.getBoundingClientRect();
       origLeft = rect.left;
       origTop = rect.top;
+      let detachedW = rect.width;
+      let detachedH = rect.height;
+      const wasAdCover = this.container.dataset.adCover === 'true';
 
       const onMouseMove = (moveEvent) => {
         if (!isDragging) return;
         const dx = moveEvent.clientX - startX;
         const dy = moveEvent.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) < 4) return;
+        if (!moved) {
+          moved = true;
+          this.userPositioned = true;
+          if (wasAdCover || rect.height > 460 || rect.width > 340) {
+            delete this.container.dataset.adCover;
+            this.adObserver?.disconnect();
+            this._adObserved?.clear();
+            detachedW = Math.min(320, window.innerWidth - 24);
+            detachedH = Math.min(460, window.innerHeight - 24);
+            this.container.style.setProperty('--diverge-panel-width', detachedW + 'px');
+            this.container.style.setProperty('--diverge-panel-height', detachedH + 'px');
+            if (startX > origLeft + detachedW) {
+              origLeft = Math.max(10, Math.min(window.innerWidth - detachedW - 10, startX - detachedW / 2));
+            }
+          }
+        }
 
-        const newLeft = Math.max(10, Math.min(window.innerWidth - rect.width - 10, origLeft + dx));
-        const newTop = Math.max(10, Math.min(window.innerHeight - rect.height - 10, origTop + dy));
+        const newLeft = Math.max(10, Math.min(window.innerWidth - detachedW - 10, origLeft + dx));
+        const newTop = Math.max(10, Math.min(window.innerHeight - detachedH - 10, origTop + dy));
 
         this.container.style.left = `${newLeft}px`;
         this.container.style.top = `${newTop}px`;
@@ -1433,10 +1528,11 @@ export class IntuitionPanel {
         window.removeEventListener('pointermove', onMouseMove);
         window.removeEventListener('pointerup', onMouseUp);
         window.removeEventListener('pointercancel', onMouseUp);
+        if (!moved) return;
 
-        const rect = this.container.getBoundingClientRect();
-        this.userPositioned = true;
-        this._setStorage({ maia3_panel_pos: { left: rect.left, top: rect.top } });
+        this.fitPanel();
+        const finalRect = this.container.getBoundingClientRect();
+        this._setStorage({ maia3_panel_pos: { left: finalRect.left, top: finalRect.top } });
       };
 
       window.addEventListener('pointermove', onMouseMove);

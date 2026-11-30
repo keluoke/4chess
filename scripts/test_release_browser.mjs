@@ -444,10 +444,10 @@ try {
   await lichess.waitForFunction(()=>document.querySelector('#maia3-intuition-panel').dataset.fairPlayLocked==='false');
   assert.doesNotMatch(await lichess.locator('#maia-turn-pill').innerText(),/对局中|Live|Locked/i);
 
-  // Test Chess.com Option C right-rail docking + outer ad & Remove Ads coverage + dynamic resize.
+  // Test Chess.com Option C right-rail docking + outer ad & Remove Ads coverage + genuine dynamic growth + drag-detach + critical width + native control avoidance.
   await extensionContext.route('https://www.chess.com/play/online-dock', route => route.fulfill({
     contentType: 'text/html',
-    body: `<!doctype html><html><body style="margin:0"><wc-chess-board style="display:block;position:absolute;left:40px;top:40px;width:520px;height:520px"></wc-chess-board><div class="board-layout-sidebar" style="position:absolute;left:580px;top:40px;width:320px;height:520px"></div><div id="ad-outer" class="board-layout-ad" style="position:absolute;left:920px;top:40px;width:300px;height:560px"><div id="google_ads_iframe_1" style="width:300px;height:500px"></div><a class="remove-ads" href="/membership" style="display:block;height:40px">Remove Ads</a></div><div class="move-list-result">1-0</div></body></html>`
+    body: `<!doctype html><html><body style="margin:0"><wc-chess-board style="display:block;position:absolute;left:40px;top:40px;width:520px;height:520px"></wc-chess-board><div class="board-layout-sidebar" style="position:absolute;left:580px;top:40px;width:320px;height:520px"></div><div id="ad-outer" class="board-layout-ad" style="position:absolute;left:920px;top:40px;width:300px;height:560px"><div id="google_ads_iframe_1" style="width:300px;height:500px"></div><a class="remove-ads" href="/membership" style="display:block;height:40px">Remove Ads</a></div><button id="native-below" style="position:absolute;left:920px;top:660px;width:160px;height:36px">Settings</button><div class="move-list-result">1-0</div></body></html>`
   }));
   const dockPage = await extensionContext.newPage();
   await dockPage.setViewportSize({ width: 1360, height: 960 });
@@ -459,12 +459,81 @@ try {
     const s = document.querySelector('.board-layout-sidebar').getBoundingClientRect();
     const a = document.querySelector('#ad-outer').getBoundingClientRect();
     const r = document.querySelector('.remove-ads').getBoundingClientRect();
-    return { noOverlap: p.left >= s.right, coversLeft: p.left <= a.left + 1, coversRight: p.right >= a.right - 1, coversTop: p.top <= a.top + 1, coversBottom: p.bottom >= r.bottom - 1 };
+    const n = document.querySelector('#native-below').getBoundingClientRect();
+    return {
+      noOverlapSidebar: p.left >= s.right,
+      noOverlapNativeBelow: p.bottom < n.top,
+      coversLeft: p.left <= a.left + 1,
+      coversRight: p.right >= a.right - 1,
+      coversTop: p.top <= a.top + 1,
+      coversBottom: p.bottom >= r.bottom - 1,
+      height: p.height
+    };
   });
-  assert.deepEqual(dockCheck, { noOverlap: true, coversLeft: true, coversRight: true, coversTop: true, coversBottom: true }, 'Option C covers outer ad + Remove Ads without overlapping sidebar');
-  await dockPage.evaluate(() => { document.querySelector('#ad-outer').style.height = '860px'; });
-  await dockPage.waitForFunction(() => document.querySelector('#maia3-intuition-panel').getBoundingClientRect().bottom >= 890);
+  assert.deepEqual(
+    { ...dockCheck, heightOk: dockCheck.height >= 558 && dockCheck.height < 620 },
+    { noOverlapSidebar: true, noOverlapNativeBelow: true, coversLeft: true, coversRight: true, coversTop: true, coversBottom: true, height: dockCheck.height, heightOk: true },
+    'Option C covers outer ad + Remove Ads without overlapping sidebar or native controls below'
+  );
+  await dockPage.evaluate(() => {
+    document.querySelector('#native-below').style.top = '900px';
+    document.querySelector('#ad-outer').style.height = '840px';
+  });
+  await dockPage.waitForFunction((prevH) => {
+    const r = document.querySelector('#maia3-intuition-panel').getBoundingClientRect();
+    return r.height > prevH + 200 && r.bottom >= 870;
+  }, dockCheck.height);
+
+  // Drag-detach restores standard 320x460 floating dimensions and clears adCover; Reset snaps back.
+  const handleBox = await dockPage.locator('#maia-drag-handle').boundingBox();
+  await dockPage.mouse.move(handleBox.x + 24, handleBox.y + 18);
+  await dockPage.mouse.down();
+  await dockPage.mouse.move(handleBox.x - 100, handleBox.y + 80, { steps: 6 });
+  await dockPage.mouse.up();
+  await dockPage.waitForFunction(() => {
+    const el = document.querySelector('#maia3-intuition-panel');
+    const r = el.getBoundingClientRect();
+    return el.dataset.adCover === undefined && Math.round(r.width) === 320 && Math.round(r.height) === 460;
+  });
+  await dockPage.locator('#weui-btn-more').click();
+  assert.equal(await dockPage.locator('#panel-collapse').isVisible(), false, 'Detached panel hides ad-cover collapse button');
+  await dockPage.locator('#panel-reset').click();
+  await dockPage.waitForFunction(() => document.querySelector('#maia3-intuition-panel')?.dataset.adCover === 'true');
   await dockPage.close();
+
+  // Critical width (1180x900) with narrow 160px ad must not encroach into notation sidebar.
+  await extensionContext.route('https://www.chess.com/play/online-critical', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html><body style="margin:0"><wc-chess-board style="display:block;position:absolute;left:20px;top:40px;width:540px;height:540px"></wc-chess-board><div class="board-layout-sidebar" style="position:absolute;left:580px;top:40px;width:330px;height:540px"></div><div id="ad-narrow" class="ad-slot" style="position:absolute;left:930px;top:40px;width:160px;height:600px"></div><div class="move-list-result">1-0</div></body></html>`
+  }));
+  const criticalPage = await extensionContext.newPage();
+  await criticalPage.setViewportSize({ width: 1180, height: 900 });
+  await criticalPage.goto('https://www.chess.com/play/online-critical');
+  await criticalPage.locator('#maia3-intuition-panel').waitFor();
+  const criticalCheck = await criticalPage.evaluate(() => {
+    const p = document.querySelector('#maia3-intuition-panel').getBoundingClientRect();
+    const s = document.querySelector('.board-layout-sidebar').getBoundingClientRect();
+    return { left: p.left, sidebarRight: s.right, noOverlap: p.left >= s.right };
+  });
+  assert.equal(criticalCheck.noOverlap, true, `Panel at critical width (${criticalCheck.left}) must not encroach into sidebar (${criticalCheck.sidebarRight})`);
+  await criticalPage.close();
+
+  // Two vertically separated ads with a native control between them: never span across the native control.
+  await extensionContext.route('https://www.chess.com/play/online-split-ads', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html><body style="margin:0"><wc-chess-board style="display:block;position:absolute;left:40px;top:40px;width:520px;height:520px"></wc-chess-board><div class="board-layout-sidebar" style="position:absolute;left:580px;top:40px;width:320px;height:520px"></div><div id="ad-top" class="ad-slot" style="position:absolute;left:920px;top:40px;width:300px;height:250px"></div><button id="native-between" style="position:absolute;left:920px;top:305px;width:160px;height:36px">Share</button><div id="ad-bottom" class="ad-slot" style="position:absolute;left:920px;top:360px;width:300px;height:320px"></div><div class="move-list-result">1-0</div></body></html>`
+  }));
+  const splitAdsPage = await extensionContext.newPage();
+  await splitAdsPage.setViewportSize({ width: 1360, height: 900 });
+  await splitAdsPage.goto('https://www.chess.com/play/online-split-ads');
+  await splitAdsPage.locator('#maia3-intuition-panel').waitFor();
+  const splitCheck = await splitAdsPage.evaluate(() => {
+    const p = document.querySelector('#maia3-intuition-panel').getBoundingClientRect();
+    const n = document.querySelector('#native-between').getBoundingClientRect();
+    return p.bottom <= n.top + 1 || p.top >= n.bottom - 1;
+  });
+  assert.equal(splitCheck, true, 'Ad clustering must not span across native controls between two ads');
+  await splitAdsPage.close();
 
   // Exercise saved preferences and arrows in the packaged studio, with representative legal results.
   await worker.evaluate(() => chrome.storage.local.set({ showArrows: false, showStockfishArrows: true, maia3_lang: 'it' }));
