@@ -1,5 +1,5 @@
 import { BoardUI } from '../analysis/board-ui.js?v=20261124-perspective';
-import { boardShortcut, bindBoardWheel, playNavigationSound } from '../analysis/board-controls.js?v=20261130-ux-brilliant';
+import { boardShortcut, bindBoardWheel, playNavigationSound } from '../analysis/board-controls.js?v=20261130-ux-r2';
 import { soundEffects } from '../analysis/sound-effects.js?v=20261025-v115';
 import { ChessBoard } from '../engine/chess-core.js';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
@@ -11,9 +11,9 @@ import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { ModelCache } from '../engine/model-cache.js';
 import { modelCacheKeys } from '../engine/model-loader.js?v=20261124-mobile';
 import { canvasPng, copyPng, copyShareLink, downloadPng } from '../analysis/share-export.js?v=20261124-divergence-cards';
-import { sharedAnalysis } from './shared-analysis.js?v=20261130-ux-brilliant';
+import { sharedAnalysis } from './shared-analysis.js?v=20261130-ux-r2';
 import { DEFAULT_LOCALE, htmlLangFor, intlLocaleFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
-import { loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
+import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -30,6 +30,9 @@ await Promise.all([
   loadNamespace('live', lang),
   loadNamespace('common', lang)
 ]);
+if (lang !== DEFAULT_LOCALE && (!getCachedDict('live', lang) || !getCachedDict('common', lang))) {
+  lang = DEFAULT_LOCALE;
+}
 const t = (key, locale = lang) => translateFromCache('live', normalizeLocale(locale) || DEFAULT_LOCALE, key);
 const foreground = () => !document.hidden;
 const analysisAllowed = () => window.top === window && !FairPlayGuard.isLiveGameInProgress();
@@ -1044,7 +1047,7 @@ window.addEventListener('keydown', event => {
 });
 bindBoardWheel($('event-board'), delta => {
   $(delta > 0 ? 'next' : 'previous')?.click();
-}, () => !document.querySelector('dialog[open]') && !board.promotionPicker);
+}, direction => !document.querySelector('dialog[open]') && !board.promotionPicker && !(direction > 0 ? $('next')?.disabled : $('previous')?.disabled));
 for (const type of ['pointerup', 'keydown']) {
   window.addEventListener(type, function unlock(event) {
     if (!event.isTrusted) return;
@@ -1075,6 +1078,11 @@ const switchLiveLanguage = async (next, { persist = true, updateUrl = true } = {
     loadNamespace('common', code)
   ]);
   if (epoch !== liveLangEpoch) return;
+  const loaded = code === DEFAULT_LOCALE || (!!getCachedDict('live', code) && !!getCachedDict('common', code));
+  if (!loaded) {
+    if ($('language')?.tagName === 'SELECT') $('language').value = lang;
+    return;
+  }
   lang = code;
   if (persist) void savePreferences({ maia3_lang: code });
   if (updateUrl) {

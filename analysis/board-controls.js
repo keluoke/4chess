@@ -24,15 +24,20 @@ export function boardShortcut(event, active = document.activeElement) {
 
 const wheelBindings = new WeakMap();
 
-export function bindBoardWheel(element, onStep, isEnabled = () => true) {
+export function bindBoardWheel(element, onStep, canStep = () => true) {
   if (!element) return () => {};
   wheelBindings.get(element)?.();
   let accumulated = 0;
   let lastStepAt = 0;
   let lastWheelAt = 0;
   const handler = event => {
-    if (!isEnabled() || event.ctrlKey || event.metaKey) return;
+    if (event.ctrlKey || event.metaKey) return;
     if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || Math.abs(event.deltaY) < 4) return;
+    const direction = event.deltaY > 0 ? 1 : -1;
+    if (!canStep(direction)) {
+      accumulated = 0;
+      return;
+    }
     event.preventDefault();
     const now = performance.now();
     if (now - lastWheelAt > 260) accumulated = 0;
@@ -40,10 +45,9 @@ export function bindBoardWheel(element, onStep, isEnabled = () => true) {
     accumulated += event.deltaY;
     const threshold = event.deltaMode === 0 ? 28 : 1;
     if (Math.abs(accumulated) < threshold || now - lastStepAt < 140) return;
-    const step = accumulated > 0 ? 1 : -1;
     accumulated = 0;
     lastStepAt = now;
-    onStep(step);
+    onStep(direction);
   };
   element.addEventListener('wheel', handler, { passive: false });
   const unbind = () => {

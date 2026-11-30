@@ -33,5 +33,34 @@ for (const asset of assets) {
   if (!statSync(file).isFile()) throw new Error(`Precache URL is not a file: ${asset}`);
   urls.add(url.href);
 }
+const visitedAssets = new Set();
+const missingAssets = [];
+const assetRefPattern = /(?:from\s+|import\s*\(|src=|href=)["']([^"'#]+)["']/g;
+function auditImports(entryPath, baseUrl) {
+  if (visitedAssets.has(baseUrl)) return;
+  visitedAssets.add(baseUrl);
+  const full = join(output, entryPath);
+  if (!statSync(full, { throwIfNoEntry: false })?.isFile()) return;
+  const text = readFileSync(full, 'utf8');
+  for (const match of text.matchAll(assetRefPattern)) {
+    const raw = match[1];
+    if (/^(https?:|mailto:|data:|javascript:|blob:)/.test(raw)) continue;
+    const clean = raw.split('?')[0];
+    if (!/\.(js|css|wasm)$/.test(clean)) continue;
+    const resolved = new URL(raw, baseUrl);
+    const resolvedFile = fileURLToPath(resolved);
+    if (!resolvedFile.startsWith(`${output}/`) || !statSync(resolvedFile, { throwIfNoEntry: false })?.isFile()) {
+      throw new Error(`Missing local asset referenced by ${entryPath}: ${raw}`);
+    }
+    if (!urls.has(resolved.href)) missingAssets.push(`${entryPath} -> ${raw}`);
+    if (clean.endsWith('.js')) auditImports(relative(output, resolvedFile).replaceAll('\\', '/'), resolved.href);
+  }
+}
+for (const entry of ['analysis/index.html', 'analysis/shared.html', 'analysis/challenge.html']) {
+  auditImports(entry, pathToFileURL(join(output, entry)).href);
+}
+if (missingAssets.length) {
+  throw new Error(`Assets missing from analysis/sw.js STATIC_ASSETS:\n${missingAssets.join('\n')}`);
+}
 // Pages Functions are bundled by Pages from the repository functions/ directory.
 console.log(`Website ready: ${output}; ${urls.size} precache URLs verified.`);

@@ -498,7 +498,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(async () => {
     const app = __maiaStudioApp;
-    const { setLanguage } = await import('/analysis/i18n.js?v=20261130-i18n-r2');
+    const { setLanguage } = await import('/analysis/i18n.js?v=20261130-ux-r2');
     await setLanguage('en');
     window.aiCalls = { probes: 0, creates: 0, prompts: 0, gamePrompts: 0, aborts: 0, childDestroys: 0, rootDestroys: 0, availability: 'downloadable' };
     Object.defineProperty(globalThis, 'LanguageModel', { configurable: true, value: {
@@ -1058,6 +1058,25 @@ try {
   await page.locator('#review-brilliant-spotlight .review-brilliant-filter').click();
   await page.keyboard.press(']');
   assert.equal(await page.evaluate(() => __maiaStudioApp.currentPly > 5), true, '] jumps to next key moment');
+
+  // Verify i18n load failure does not leave currentLang / select / localStorage inconsistent with English UI
+  const i18nFailCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
+  const i18nFailPage = await i18nFailCtx.newPage();
+  await i18nFailCtx.route('**/locales/fr/studio.json*', route => route.fulfill({ status: 503, body: 'unavailable' }));
+  await i18nFailPage.goto(`http://127.0.0.1:${server.address().port}/analysis/?lang=en`);
+  await i18nFailPage.waitForFunction(() => !!window.__maiaStudioApp?.positions?.length);
+  await i18nFailPage.locator('#btn-settings').click();
+  await i18nFailPage.locator('#btn-lang-toggle').selectOption('fr');
+  await i18nFailPage.waitForTimeout(150);
+  const i18nAfterFail = await i18nFailPage.evaluate(() => ({
+    docLang: document.documentElement.lang,
+    selectVal: document.getElementById('btn-lang-toggle').value,
+    stored: localStorage.getItem('maia3_lang')
+  }));
+  assert.equal(i18nAfterFail.docLang, 'en', 'Failed locale load keeps document language in sync');
+  assert.equal(i18nAfterFail.selectVal, 'en', 'Failed locale load rolls back language selector');
+  assert.notEqual(i18nAfterFail.stored, 'fr', 'Failed locale load does not persist unrendered locale');
+  await i18nFailCtx.close();
 
   console.log('PASS review UI and local commentary: default off, explicit download, progress, verified facts, grounded English loss wording, recap cancellation on all review resets, cache, practice isolation and Chinese fallback.');
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }

@@ -61,4 +61,31 @@ const illegal = JSON.parse(JSON.stringify(snapshot));
 illegal.m[0][0] = 'a1a8';
 await assert.rejects(decodeReviewSnapshot(await encodeReviewSnapshot(illegal)), /Illegal move/);
 await assert.rejects(decodeReviewSnapshot(deflateSync(' '.repeat(130 * 1024)).toString('base64url')), /too large/);
-console.log('PASS share snapshot: legal replay, explicit compact fields, exact scores, distinct losses, anonymity, malformed and oversized inputs.');
+
+// Brilliant sacrifice (engine-only, kind === null) round-trips with piece type and multi-ply variations
+const brPgn = '[Result "1-0"]\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. Bxf7+ Kxf7 5. Nxe5+ Nxe5 1-0';
+const brPositions = GameAnalyzer.buildPositionChain(GameAnalyzer.parsePgn(brPgn));
+const brReport = {
+  totalMoves: brPositions.length - 1, engineKey: 'sf19lite', modelKey: 'maia3-5m',
+  accuracyWhite: 96, accuracyBlack: 84, depthMin: 12, depthMax: 12, reviewPolicyVersion: 2,
+  allMoves: brPositions.slice(1).map((pos, idx) => ({
+    ply: pos.ply, uci: pos.uci, bestUci: pos.uci, turn: pos.turn,
+    fenBefore: brPositions[idx].fen, fenAfter: pos.fen,
+    severity: 'good', accuracy: 95, lossCp: 0,
+    evalBeforeCp: 30, evalAfterCp: -30,
+    ...(pos.ply === 7 ? {
+      isBrilliantSacrifice: true, sacrificePiece: 'b', sacrificeMaterial: 2,
+      bestPv: ['c4f7', 'e8f7', 'f3e5'], playedPv: ['c4f7', 'e8f7', 'f3e5']
+    } : {})
+  }))
+};
+const brRestored = await decodeReviewSnapshot(await encodeReviewSnapshot(makeReviewSnapshot({
+  report: brReport, game: { result: '1-0', white: 'W', black: 'B' }
+})));
+assert.equal(brRestored.plies[6].isBrilliantSacrifice, true);
+assert.equal(brRestored.plies[6].sacrificePiece, 'b');
+assert.deepEqual(brRestored.plies[6].best.map(s => s.san), ['Bxf7+', 'Kxf7', 'Nxe5+']);
+assert.deepEqual(brRestored.plies[6].played.map(s => s.san), ['Bxf7+', 'Kxf7', 'Nxe5+']);
+assert.equal(restored.plies[0].isBrilliantSacrifice, false);
+assert.equal(restored.plies[0].sacrificePiece, null);
+console.log('PASS share snapshot: legal replay, explicit compact fields, exact scores, distinct losses, anonymity, brilliant sacrifices, malformed and oversized inputs.');

@@ -1,9 +1,9 @@
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
-import { boardShortcut, bindBoardWheel } from './board-controls.js?v=20261130-ux-brilliant';
+import { boardShortcut, bindBoardWheel } from './board-controls.js?v=20261130-ux-r2';
 import { EvalChart } from './eval-chart.js?v=20261130-ux-brilliant';
-import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261130-i18n-r2';
+import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261130-ux-r2';
 import { normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n-r2';
-import { decodeReviewSnapshot, reviewStoryRows } from './review-snapshot.js?v=20261130-i18n-r2';
+import { decodeReviewSnapshot, reviewStoryRows } from './review-snapshot.js?v=20261130-ux-r2';
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 
@@ -50,7 +50,8 @@ function renderSnapshot(report, preserved = null) {
       fenBefore: move.fenBefore, fenAfter: move.fenAfter,
       evalAfterCp: after.cp, evalAfter: after.text,
       ...(move.ply === 1 && report.initial ? { evalBeforeCp: initial.cp, evalBefore: initial.text } : {}),
-      severity: move.quality, isHumanTrap: move.kind === 'trap', isBeyondIntuition: move.kind === 'beyond'
+      severity: move.quality, isHumanTrap: move.kind === 'trap', isBeyondIntuition: move.kind === 'beyond',
+      isBrilliantSacrifice: !!move.isBrilliantSacrifice, sacrificePiece: move.sacrificePiece || null
     };
   }));
   const range = byId('snapshot-range');
@@ -73,7 +74,10 @@ function renderSnapshot(report, preserved = null) {
   });
   notation.replaceChildren(...moveButtons.map(entry => entry.item));
   const turns = byId('snapshot-turns');
-  turns.replaceChildren(...report.keyPlies.map(ply => button(moveLabel(report.plies[ply - 1]), () => show(ply - 1))));
+  turns.replaceChildren(...report.keyPlies.map(ply => {
+    const move = report.plies[ply - 1];
+    return button(moveLabel(move) + (move.isBrilliantSacrifice ? '!!' : ''), () => show(ply - 1));
+  }));
   byId('snapshot-turning').hidden = !turns.children.length;
   const story = byId('snapshot-story');
   story.replaceChildren(...reviewStoryRows(report, getLang()).map(row => {
@@ -158,7 +162,16 @@ function renderSnapshot(report, preserved = null) {
     evidence.replaceChildren(...lines);
     byId('snapshot-evidence').hidden = !lines.length;
     if (upcoming) {
-      byId('snapshot-evidence-title').textContent = moveLabel(upcoming) + (upcoming.kind ? ' · ' + t('snapshotKind_' + upcoming.kind) : '');
+      byId('snapshot-evidence-title').textContent = [
+        moveLabel(upcoming),
+        upcoming.isBrilliantSacrifice ? t('brilliantSacrificeText') : '',
+        upcoming.kind ? t('snapshotKind_' + upcoming.kind) : ''
+      ].filter(Boolean).join(' · ');
+      if (upcoming.isBrilliantSacrifice) {
+        const line = document.createElement('p');
+        line.textContent = t('reviewBrilliantReason', { piece: t('sacrificePiece_' + (upcoming.sacrificePiece || 'piece')) });
+        evidence.append(line);
+      }
       const losses = [upcoming.playedLoss > 0 && t('snapshotPlayedLoss', { loss: (upcoming.playedLoss / 100).toFixed(2) }),
         upcoming.maiaLoss > 0 && t('snapshotMaiaLoss', { loss: (upcoming.maiaLoss / 100).toFixed(2) })].filter(Boolean);
       if (losses.length) {
@@ -180,7 +193,7 @@ function renderSnapshot(report, preserved = null) {
     else if (action === 'latest') show(report.plies.length);
     else if (action === 'flip') board.flip();
     else if (action === 'prevKeyMoment' || action === 'nextKeyMoment') {
-      const targets = (report.keyPlies || []).map(ply => ply - 1);
+      const targets = [...new Set((report.keyPlies || []).map(ply => ply - 1))].sort((a, b) => a - b);
       if (!targets.length) return;
       const target = action === 'nextKeyMoment'
         ? targets.find(ply => ply > cursor)
@@ -204,7 +217,7 @@ function renderSnapshot(report, preserved = null) {
   window.__snapshotWheelUnbind?.();
   window.__snapshotWheelUnbind = bindBoardWheel(boardEl, delta => {
     window.__snapshotAction?.(delta > 0 ? 'next' : 'previous');
-  }, () => !FairPlayGuard.isLiveGameInProgress());
+  }, direction => !FairPlayGuard.isLiveGameInProgress() && !(direction > 0 ? next.disabled : previous.disabled));
   getViewState = () => ({ cursor, orientation: board.orientation, variation: activeVariation });
   byId('snapshot-report').hidden = false;
   show(preserved?.cursor ?? (report.keyPlies.length ? report.keyPlies[0] - 1 : 0));
@@ -247,8 +260,11 @@ if (langBtn) {
     if (!normalized) return;
     const epoch = ++snapshotLangEpoch;
     const prev = getViewState?.();
-    await setLanguage(normalized, { persist: true });
-    if (epoch !== snapshotLangEpoch) return;
+    const ok = await setLanguage(normalized, { persist: true });
+    if (!ok || epoch !== snapshotLangEpoch) {
+      syncSnapshotHeader();
+      return;
+    }
     try {
       const url = new URL(location.href);
       if (url.hash && url.hash.includes('lang=')) {

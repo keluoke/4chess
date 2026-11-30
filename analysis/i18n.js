@@ -127,10 +127,24 @@ export function applyTranslations() {
   });
 }
 
+function localeReady(code) {
+  return code === DEFAULT_LOCALE || (!!getCachedDict('studio', code) && !!getCachedDict('common', code));
+}
+
 export async function setLanguage(lang, { persist = true } = {}) {
   const normalized = normalizeLocale(lang);
-  if (!normalized) return;
+  if (!normalized) return false;
   const epoch = ++langEpoch;
+  await Promise.all([
+    loadNamespace('studio', normalized),
+    loadNamespace('common', normalized)
+  ]);
+  if (epoch !== langEpoch) return false;
+  if (!localeReady(normalized)) {
+    const langControl = document.getElementById('btn-lang-toggle');
+    if (langControl?.tagName === 'SELECT') langControl.value = currentLang;
+    return false;
+  }
   currentLang = normalized;
   if (persist) {
     try {
@@ -142,18 +156,14 @@ export async function setLanguage(lang, { persist = true } = {}) {
       } catch (e) {}
     }
   }
-  await Promise.all([
-    loadNamespace('studio', normalized),
-    loadNamespace('common', normalized)
-  ]);
-  if (epoch !== langEpoch) return;
   applyTranslations();
+  return true;
 }
 
 export async function toggleLanguage() {
   const next = currentLang === 'zh' ? 'en' : 'zh';
   await setLanguage(next);
-  return next;
+  return currentLang;
 }
 
 export async function initI18n() {
@@ -168,7 +178,7 @@ export async function initI18n() {
     saved = localStorage.getItem(STORAGE_KEY);
   } catch (e) {}
 
-  currentLang = resolveLocale({
+  const targetLang = resolveLocale({
     urlLang: explicitUrlLang,
     savedLang: saved
   });
@@ -189,9 +199,10 @@ export async function initI18n() {
   }
 
   await Promise.all([
-    loadNamespace('studio', currentLang),
-    loadNamespace('common', currentLang)
+    loadNamespace('studio', targetLang),
+    loadNamespace('common', targetLang)
   ]);
+  currentLang = localeReady(targetLang) ? targetLang : DEFAULT_LOCALE;
 
   if (typeof chrome !== 'undefined' && chrome.storage?.local) {
     chrome.storage.local.get([STORAGE_KEY], (res) => {

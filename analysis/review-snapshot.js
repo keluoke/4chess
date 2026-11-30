@@ -1,12 +1,13 @@
 import { ChessBoard } from '../engine/chess-core.js';
 import { whiteEvaluation, legalVariation } from '../engine/position-lines.js';
-import { coreTurningPoints, intuitionKind, moveQuality } from '../engine/review-policy.js?v=20261130-ux-brilliant';
+import { coreTurningPoints, intuitionKind, isBrilliantSacrifice, moveQuality } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
 const RESULTS = ['1-0', '0-1', '1/2-1/2'];
 const QUALITIES = ['unknown', 'forced', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'];
 const KINDS = [null, 'beyond', 'precise', 'trap'];
+const SACRIFICE_PIECES = [null, 'q', 'r', 'b', 'n', 'piece'];
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 const MAX_PLIES = 600;
 const MAX_FRAGMENT = 24000;
@@ -58,15 +59,18 @@ function packMove(move) {
   const chart = after ? packScore(move.evalAfterCp, move.evalAfterIsMate, move.fenAfter, move.evalAfter)
     : before ? packScore(move.evalBeforeCp, move.evalBeforeIsMate, move.fenBefore, move.evalBefore) : null;
   const kind = intuitionKind(move);
+  const brilliant = isBrilliantSacrifice(move);
+  const brilliantIdx = brilliant ? Math.max(1, SACRIFICE_PIECES.indexOf(move.sacrificePiece || 'piece')) : 0;
   const best = uci(move.verifiedBestUci || move.reviewStoryBestUci || move.bestUci);
   const maia = uci(move.maiaTopUci);
   const common = [move.uci, chart, Math.max(0, QUALITIES.indexOf(moveQuality(move))), best, maia,
     probability(move.maiaTopProb), probability(move.humanProbability), KINDS.indexOf(kind)];
   // The two losses refer to different candidate moves.
   common.push(loss(move.verifiedLossCp ?? move.lossCp), loss(move.maiaLossCp), depth(move.scoreVerificationDepth ?? move.verificationDepth));
-  if (kind) {
-    common.push((move.verifiedBestPv || []).slice(0, MAX_PV).filter(uci),
-      (move.verifiedPlayedPv || []).slice(0, MAX_PV).filter(uci));
+  if (kind || brilliant) {
+    common.push((move.verifiedBestPv || move.bestPv || []).slice(0, MAX_PV).filter(uci),
+      (move.verifiedPlayedPv || move.playedPv || []).slice(0, MAX_PV).filter(uci));
+    if (brilliant) common.push(brilliantIdx);
   }
   return common;
 }
@@ -179,16 +183,18 @@ export function restoreReviewSnapshot(payload) {
   const startFen = chess.getFen();
   const plies = payload.m.map((row, index) => {
     if (!Array.isArray(row) || !uci(row[0])) throw new Error('Invalid move record');
-    const [played, score, quality, best, maia, maiaProb, playedProb, kind, playedLoss, maiaLoss, checkedDepth, bestPv, playedPv] = row;
+    const [played, score, quality, best, maia, maiaProb, playedProb, kind, playedLoss, maiaLoss, checkedDepth, bestPv, playedPv, brilliantIdx] = row;
     const fenBefore = chess.getFen();
     const turn = chess.turn, number = chess.fullMoves;
     const legal = chess.getLegalMoves().find(move => move.uci === played);
     if (!legal) throw new Error('Illegal move in review snapshot');
     chess.makeMove(legal);
+    const sacrificePiece = Number.isInteger(brilliantIdx) && brilliantIdx > 0 && SACRIFICE_PIECES[brilliantIdx] ? SACRIFICE_PIECES[brilliantIdx] : null;
     return {
       ply: index + 1, uci: played, san: legal.san, fenBefore, fenAfter: chess.getFen(), turn, number,
       score: readScore(score), quality: Number.isInteger(quality) && QUALITIES[quality] || 'unknown',
       kind: Number.isInteger(kind) && KINDS[kind] || null,
+      isBrilliantSacrifice: !!sacrificePiece, sacrificePiece,
       best: readCandidate(fenBefore, best, bestPv), maia: readCandidate(fenBefore, maia),
       played: readCandidate(fenBefore, played, playedPv), maiaProb: probability(maiaProb / 100) === maiaProb ? maiaProb / 100 : null,
       playedProb: probability(playedProb / 100) === playedProb ? playedProb / 100 : null,

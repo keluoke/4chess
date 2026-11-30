@@ -8,7 +8,7 @@ import { ConsequencePlayer } from './consequence-player.js?v=20261124-intuition-
 import { MistakeBank } from './mistake-bank.js?v=20261124-intuition-labels';
 import { resolvePerspective } from './study-store.js?v=20261124-checkup-cards-r2';
 import { IntuitionCheckup } from './checkup-runner.js?v=20261130-i18n-r2';
-import { checkupGameContext } from './checkup-archives.js?v=20261128-review-fixes';
+import { checkupGameContext } from './checkup-archives.js?v=20261130-ux-r2';
 import { StudyProfileControls, inferProfileSide } from './study-profile-controls.js?v=20261125-review-sidebar';
 import { CheckupReminders } from './checkup-reminders.js?v=20261125-checkup-polish';
 import { ReviewShare } from './review-share.js?v=20261130-i18n-r2';
@@ -27,15 +27,15 @@ import { authorizeScan, setScanAvailability, showScanLock } from './scan-authori
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
 import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261124-checkup-cards-r2';
 import { MaiaEngine } from '../engine/maia-engine.js?v=20261128-v1215';
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-ux-brilliant';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-ux-r2';
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
 import { EvalChart } from './eval-chart.js?v=20261130-ux-brilliant';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
-import { PositionAnalysis } from './position-analysis.js?v=20261130-ux-brilliant';
+import { PositionAnalysis } from './position-analysis.js?v=20261130-ux-r2';
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { soundEffects } from './sound-effects.js?v=20261025-v115';
-import { boardShortcut, bindBoardWheel, playNavigationSound } from './board-controls.js?v=20261130-ux-brilliant';
-import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-i18n-r2';
+import { boardShortcut, bindBoardWheel, playNavigationSound } from './board-controls.js?v=20261130-ux-r2';
+import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-ux-r2';
 import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
 
@@ -249,11 +249,17 @@ class AnalysisStudioApp {
       orientation: 'white',
       onMove: (move, newFen) => this.handleUserBoardMove(move, newFen)
     });
-    bindBoardWheel(this.el.boardContainer, delta => this.navigateStudy(delta), () =>
-      !this.scanSourceLocked && !this.tempAnalysisFen && !this.practice?.inProgress
-      && !this.boardUI.promotionPicker && !this.el.pgnModal.classList.contains('open')
-      && !document.querySelector('dialog[open]') && !FairPlayGuard.isLiveGameInProgress()
-      && (this.positions.length > 1 || this.isBranching));
+    bindBoardWheel(this.el.boardContainer, delta => this.navigateStudy(delta), direction => {
+      if (this.scanSourceLocked || this.tempAnalysisFen || this.practice?.inProgress
+          || this.boardUI.promotionPicker || this.el.pgnModal.classList.contains('open')
+          || document.querySelector('dialog[open]') || FairPlayGuard.isLiveGameInProgress()) return false;
+      if (this.isBranching && this.activeBranch) {
+        return direction > 0
+          ? this.activeBranch.cursor < this.activeBranch.moves.length
+          : (this.activeBranch.cursor > 0 || this.activeBranch.base.ply > 0);
+      }
+      return direction > 0 ? this.currentPly < this.positions.length - 1 : this.currentPly > 0;
+    });
 
     // 2. Initialize EvalChart
     this.evalChart = new EvalChart(this.el.evalChartContainer, (selectedPly) => {

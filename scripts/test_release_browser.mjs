@@ -12,39 +12,17 @@ const output = path.join(root, 'artifacts/delivery-2026-10-25');
 fs.mkdirSync(output, { recursive: true });
 const fetchOriginal = globalThis.fetch;
 let finished = false, upstreamCalls = 0;
-const releaseModules = new Map([
- ...[
-  '/analysis/i18n.js', '/analysis/share-card.js', '/analysis/analysis.js',
-  '/analysis/review-share.js', '/analysis/position-poster-dialog.js',
-  '/analysis/review-snapshot.js', '/analysis/shared-review.js',
-  '/analysis/challenge.js', '/analysis/checkup-fit-view.js',
-  '/ui/theme.js', '/engine/engine-preferences.js',
-  '/i18n/registry.js', '/i18n/loader.js',
-  '/analysis/recent-games.js', '/analysis/checkup-runner.js', '/engine/game-analyzer.js'
- ].map(path => [path, '20261130-i18n-r2']),
- ['/analysis/checkup-overview.js', '20261124-intuition-labels'],
- ['/analysis/board-controls.js', '20261124-controls'],
- ...['/analysis/intuition-review.js', '/analysis/review-overview.js',
-   '/analysis/checkup-archives.js']
-  .map(path => [path, '20261128-review-fixes']),
- ['/engine/maia-engine.js', '20261128-v1215'],
- ...['/engine/maia-inbrowser.js', '/engine/maia-worker.js']
-  .map(path => [path, '20261127-maia-simd']),
- ...['/analysis/checkup-share.js', '/analysis/checkup-reminders.js']
-  .map(path => [path, '20261125-checkup-polish']),
- ...['/analysis/review-explorer.js', '/analysis/study-profile-controls.js']
-  .map(path => [path, '20261125-review-sidebar']),
- ...['/analysis/position-analysis.js', '/analysis/maia-elo-trend.js', '/analysis/position-poster.js']
-  .map(path => [path, '20261125-position-poster']),
- ['/analysis/review-practice.js', '20261125-trend-lines'],
- ...['/engine/model-cache-client.js', '/engine/model-loader.js'].map(path => [path, '20261124-mobile']),
- ...['/analysis/board-ui.js', '/ui/board-visuals.js', '/analysis/share-export.js']
-  .map(path => [path, '20261124-divergence-cards']),
- ...[
-  '/analysis/checkup-analysis.js', '/analysis/checkup-insights.js', '/analysis/study-store.js',
-  '/analysis/checkup-fit.js', '/analysis/challenge-link.js', '/engine/stockfish-inbrowser.js'
- ].map(path => [path, '20261124-checkup-cards-r2'])
-]);
+const swText = fs.readFileSync(path.join(root, 'analysis/sw.js'), 'utf8');
+const swAssets = JSON.parse(swText.match(/const STATIC_ASSETS = (\[[^;]+\]);/)[1]);
+const swJsPaths = new Set();
+const swJsUrls = new Set();
+for (const entry of swAssets) {
+  const url = new URL(entry, 'https://4chess.cc/analysis/sw.js');
+  if (url.pathname.endsWith('.js')) {
+    swJsPaths.add(url.pathname);
+    swJsUrls.add(url.pathname + url.search);
+  }
+}
 const staleModuleRequests = [];
 globalThis.fetch = async (url, options) => {
  if (String(url).startsWith('https://www.chess.com/callback/')) {
@@ -55,7 +33,7 @@ globalThis.fetch = async (url, options) => {
 };
 const server = http.createServer(async (req, res) => {
  const url = new URL(req.url, 'http://localhost');
- if (releaseModules.has(url.pathname) && url.searchParams.get('v') !== releaseModules.get(url.pathname)) {
+ if (swJsPaths.has(url.pathname) && !swJsUrls.has(url.pathname + url.search)) {
   staleModuleRequests.push(url.pathname + url.search);
   res.writeHead(200, {'Content-Type':'application/javascript','Cache-Control':'public, max-age=31536000, immutable'});
   res.end('throw new Error("Cached workbench module from the previous release")');
@@ -388,15 +366,15 @@ try {
   }));
  });
  assert(offlineAssets.every(Boolean), 'Each local engine asset has one cached URL and is retrievable offline');
- const cachedReleaseModules = await offline.evaluate(async entries => {
+ const cachedReleaseModules = await offline.evaluate(async expectedUrls => {
   const cacheVersion = new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get('v');
   const cache = await caches.open('4chess-review-' + cacheVersion);
-  const urls = (await cache.keys()).map(request => new URL(request.url));
-  return entries.every(([path, version]) => {
-   const matches = urls.filter(url => url.pathname === path);
-   return matches.length === 1 && matches[0].searchParams.get('v') === version;
-  });
- }, [...releaseModules]);
+  const cached = new Set((await cache.keys()).map(request => {
+   const url = new URL(request.url);
+   return url.pathname + url.search;
+  }));
+  return expectedUrls.every(entry => cached.has(entry));
+ }, [...swJsUrls]);
  assert(cachedReleaseModules, 'Offline prefetch uses the same release URLs as the workbench module graph');
  assert.deepEqual(staleModuleRequests, [], 'A warm HTTP cache must not supply a module from the previous release');
  await offline.locator('#btn-mistake-bank').click();
@@ -525,5 +503,27 @@ try {
   assert.equal(protectedModelRequests,0,'Protected and no-readable-FEN fixtures must not download a model');
   results.extension={version,id,loaded:true,liveLock:true,conclusion:true,dismiss:true,refresh:true,lockMs,unknownAndLobbyCopy:true,lichessUnlock:true,independentArrowSettings:true,protectedModelRequests};
  }finally{await extensionContext.close();fs.rmSync(profile,{recursive:true,force:true});}
+
+ // Verify first-load Service Worker precache supports immediate offline reload without errors.
+ const offlineCtx = await browser.newContext({ locale: 'en-US', serviceWorkers: 'allow' });
+ const offlinePage = await offlineCtx.newPage();
+ const offlineErrors = [];
+ offlinePage.on('pageerror', e => offlineErrors.push(e.message));
+ try {
+  await offlinePage.goto(origin + '/analysis/?lang=en');
+  await offlinePage.waitForFunction(() => !!window.__maiaStudioApp?.positions.length);
+  await offlinePage.evaluate(async () => {
+   const reg = await navigator.serviceWorker.ready;
+   if (!navigator.serviceWorker.controller) {
+    await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+   }
+   return reg.active?.state;
+  });
+  await offlineCtx.setOffline(true);
+  await offlinePage.reload();
+  await offlinePage.waitForFunction(() => !!window.__maiaStudioApp?.positions.length);
+  assert.deepEqual(offlineErrors, [], 'First offline reload must boot studio cleanly without page errors');
+  results.offlineReload = true;
+ } finally { await offlineCtx.close(); }
  fs.writeFileSync(path.join(output,'browser-results.json'),JSON.stringify(results,null,2));console.log('PASS',JSON.stringify(results));
 }finally{await browser.close();await new Promise(r=>server.close(r));globalThis.fetch=fetchOriginal;}

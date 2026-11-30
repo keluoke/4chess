@@ -193,7 +193,7 @@ try {
   await page.locator('#review-share-copy').click();
   const anonymous = new URL(await page.evaluate(() => navigator.clipboard.readText()));
   const data = await view.evaluate(async hash => {
-    const { decodeReviewSnapshot } = await import('./review-snapshot.js?v=20261125-poster-focus');
+    const { decodeReviewSnapshot } = await import('./review-snapshot.js?v=20261130-ux-r2');
     return decodeReviewSnapshot(new URLSearchParams(hash.slice(1)).get('review'));
   }, anonymous.hash);
   assert.deepEqual([data.white, data.black, data.source], ['', '', null]);
@@ -201,6 +201,49 @@ try {
   await view.goto(origin + shared.pathname + '?lang=zh#review=invalid');
   await view.getByText('无法打开这份复盘，请让分享者重新复制链接。', { exact: true }).waitFor();
   assert(await view.locator('#snapshot-report').isHidden());
+
+  // Verify unsorted keyPlies navigation order + brilliant sacrifice display in shared.html
+  const brilliantUrl = await view.evaluate(async basePath => {
+    const { encodeReviewSnapshot } = await import('./review-snapshot.js?v=20261130-ux-r2');
+    const token = await encodeReviewSnapshot({
+      v: 1,
+      g: [null, '1-0', 'W', 'B', '', null],
+      r: [950, 820, 'sf19lite', 'maia3-5m', 1500, 12, 12, 0, 0, null, 2],
+      e: 20,
+      m: [
+        ['e2e4', 25, 2, 'e2e4', 'e2e4', 4000, 4000, 0, 0, 0, 12],
+        ['e7e5', 25, 2, 'e7e5', 'e7e5', 4000, 4000, 0, 0, 0, 12],
+        ['g1f3', 30, 2, 'g1f3', 'g1f3', 4000, 4000, 0, 0, 0, 12],
+        ['b8c6', 30, 2, 'b8c6', 'b8c6', 4000, 4000, 0, 0, 0, 12],
+        ['f1c4', 35, 2, 'f1c4', 'f1c4', 4000, 4000, 0, 0, 0, 12],
+        ['f8c5', 35, 2, 'f8c5', 'f8c5', 4000, 4000, 0, 0, 0, 12],
+        ['c4f7', 120, 2, 'c4f7', 'd2d3', 3500, 800, 0, 0, 40, 12, ['c4f7', 'e8f7', 'f3e5'], ['c4f7', 'e8f7', 'f3e5'], 3]
+      ],
+      k: [7, 3, 5]
+    });
+    return `${basePath}?lang=en#review=${token}`;
+  }, shared.pathname);
+  await view.goto(origin + brilliantUrl);
+  await view.locator('#snapshot-report').waitFor();
+  assert.equal(await view.locator('#snapshot-chart [data-marker="brilliant"]').count(), 1);
+  // Initial cursor is keyPlies[0] - 1 = 6; Home jumps to 0, then ] visits 2 -> 4 -> 6 in ascending ply order
+  await view.keyboard.press('Home');
+  const forwardOrder = [];
+  for (let i = 0; i < 3; i++) {
+    await view.keyboard.press(']');
+    forwardOrder.push(Number(await view.locator('#snapshot-range').inputValue()));
+  }
+  assert.deepEqual(forwardOrder, [2, 4, 6], 'Key-moment shortcut ] visits sorted key plies without skipping');
+  const backwardOrder = [];
+  for (let i = 0; i < 2; i++) {
+    await view.keyboard.press('[');
+    backwardOrder.push(Number(await view.locator('#snapshot-range').inputValue()));
+  }
+  assert.deepEqual(backwardOrder, [4, 2], 'Key-moment shortcut [ visits sorted key plies backward');
+  await view.keyboard.press(']');
+  await view.keyboard.press(']');
+  assert.match(await view.locator('#snapshot-evidence-title').innerText(), /Brilliant sacrifice/);
+  assert.match(await view.locator('#snapshot-evidence').innerText(), /Sacrifices a bishop/);
 
   const alternativeFocuses = await page.evaluate(async () => {
     const app = window.__maiaStudioApp;
