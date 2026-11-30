@@ -42,7 +42,7 @@ try {
   const count = (side, quality) => page.locator(`button[data-review-side="${side}"][data-review-category="${quality}"]`);
   const chip = kind => page.locator(`.review-intuition-kind[data-kind="${kind}"]`);
   const openStatistics = async () => {
-    if (!(await overview.isVisible())) await page.locator('#btn-review-overview').click();
+    if (!(await overview.isVisible())) await page.locator('#review-report-entry').click();
     const details = page.locator('#review-classifications');
     if (await details.getAttribute('open') === null) await details.locator('summary').click();
   };
@@ -78,7 +78,7 @@ try {
   assert.equal(await reportEntry.getAttribute('data-pending'), 'false');
   assert(await reportEntry.evaluate(el => el === document.activeElement), 'Closing restores focus to the precision-area entry');
   assert.deepEqual(await page.locator('#board-container').boundingBox(), boardBounds);
-  await page.locator('#btn-review-overview').click();
+  await page.locator('#review-report-entry').click();
   const headline = page.locator('#review-report-title');
   await page.evaluate(() => {
     const app = __maiaStudioApp;
@@ -115,8 +115,8 @@ try {
   });
   await page.getByRole('button', { name: 'Close game overview' }).click();
   assert.equal(await overview.isVisible(), false);
-  assert.equal(await page.locator('#btn-review-overview').evaluate(el => el === document.activeElement), true);
-  await page.locator('#btn-review-overview').click();
+  assert.equal(await page.locator('#review-report-entry').evaluate(el => el === document.activeElement), true);
+  await page.locator('#review-report-entry').click();
   await page.locator('#review-report-side [data-practice-side="all"]').click();
   assert(await page.locator('#review-report-workbench').evaluate(button => button.classList.contains('btn-primary')),
     'The footer action stays primary when review practice is available');
@@ -133,7 +133,7 @@ try {
   assert.equal(await overview.isVisible(), false);
   assert.equal(await page.locator('#position-score').isVisible(), true);
   await page.evaluate(() => __maiaStudioApp.applyReviewResult(syntheticReview, { refreshPosition: false }));
-  await page.locator('#btn-review-overview').click();
+  await page.locator('#review-report-entry').click();
   await page.locator('#review-report-side [data-practice-side="b"]').click();
   await page.locator('#review-report-workbench').click();
   const classifications = page.locator('#review-classifications');
@@ -374,7 +374,7 @@ try {
   await filterStatistic('b', 'quality:mistake');
   await page.locator('.blunder-card').screenshot({ path: path.join(output, 'quality-trap-card-zh.png') });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('#btn-review-overview').click();
+  await page.locator('#review-report-entry').click();
   assert.equal(await overview.isVisible(), true);
   assert(await overview.evaluate(centered), 'The modal is centered relative to the full mobile viewport');
   assert(await overview.evaluate(el => {
@@ -1033,6 +1033,31 @@ try {
   await cancelPage.waitForFunction(() => window.__maiaStudioApp?.moves?.length === 2);
   assert.deepEqual(cancelErrors, []);
   await cancelContext.close();
+
+  await page.evaluate(() => {
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    __maiaStudioApp.applyReviewResult({
+      ...syntheticReview,
+      allMoves: syntheticReview.allMoves.map(move => move.ply === 5
+        ? { ...move, isBrilliantSacrifice: true, sacrificePiece: 'q', sacrificeMaterial: 9 }
+        : move)
+    }, { refreshPosition: false });
+  });
+  assert.equal(await page.locator('#review-brilliant-spotlight').isVisible(), true, 'Brilliant sacrifice spotlight is shown');
+  await page.locator('#review-brilliant-spotlight .review-brilliant-filter').click();
+  assert.deepEqual(await page.locator('.blunder-card').evaluateAll(cards => cards.map(card => Number(card.dataset.ply))), [5], 'Spotlight filter isolates brilliant moves');
+  await page.locator('#review-report-entry').click();
+  assert.equal(await page.locator('#review-report-brilliant').isVisible(), true, 'Overview modal shows brilliant move entry');
+  await page.locator('#review-report-brilliant').click();
+  assert.equal(await overview.isVisible(), false);
+  assert.deepEqual(
+    await page.evaluate(() => ({ currentPly: __maiaStudioApp.currentPly, isReviewingMove: __maiaStudioApp.isReviewingMove })),
+    { currentPly: 5, isReviewingMove: true },
+    'Clicking brilliant entry jumps before the move'
+  );
+  await page.locator('#review-brilliant-spotlight .review-brilliant-filter').click();
+  await page.keyboard.press(']');
+  assert.equal(await page.evaluate(() => __maiaStudioApp.currentPly > 5), true, '] jumps to next key moment');
 
   console.log('PASS review UI and local commentary: default off, explicit download, progress, verified facts, grounded English loss wording, recap cancellation on all review resets, cache, practice isolation and Chinese fallback.');
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }

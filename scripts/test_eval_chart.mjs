@@ -52,5 +52,11 @@ assert.equal(chart.linePath.getAttribute('stroke-dasharray'), '');
 chart.setData([{ply:1,turn:'w',evalAfter:'?'}]);
 assert.equal(chart.data[0].cp,null,'Missing evaluation is unknown, not zero');
 assert.equal(chart.linePath.getAttribute('d').trim(),'');
+chart.setData([
+  { ply: 1, turn: 'w', san: 'e4', evalAfter: '+0.30', evalAfterCp: -30 },
+  { ply: 2, turn: 'b', san: 'Be6', evalAfter: '-1.50', evalAfterCp: 150, isBrilliantSacrifice: true, sacrificePiece: 'q' }
+]);
+assert.equal(chart.dotsGroup.querySelectorAll('[data-marker="brilliant"]').length, 1, 'Brilliant sacrifice marker renders on eval chart');
+assert.equal(chart.dotsGroup.querySelector('.eval-brilliant-badge')?.textContent, '!!', 'Brilliant !! badge renders on eval chart');
 console.log('Branch timeline gaps, extended axis, selection and original-score isolation passed');
 dom.window.close();

@@ -101,7 +101,7 @@ export class EvalChart {
     value.textContent = `${t('chartWhiteAdvantage')} ${point.displayText || '—'}${Number.isFinite(point.depth) ? ` · D${point.depth}` : ''}`;
     if (!this.known(point)) value.textContent = t('chartPending');
     this.tooltip.append(label, value);
-    const classification = point.isBeyondIntuition || point.divergenceType === 'beyond_intuition' ? 'beyondText' : point.isHumanTrap || point.divergenceType === 'intuition_trap' ? 'trapText' : point.severity === 'blunder' ? 'blunderText' : point.severity === 'mistake' ? 'mistakeText' : null;
+    const classification = point.isBrilliantSacrifice ? 'brilliantSacrificeText' : point.isBeyondIntuition || point.divergenceType === 'beyond_intuition' ? 'beyondText' : point.isHumanTrap || point.divergenceType === 'intuition_trap' ? 'trapText' : point.severity === 'blunder' ? 'blunderText' : point.severity === 'mistake' ? 'mistakeText' : null;
     if (classification) { const tag = document.createElement('div'); tag.textContent = t(classification); this.tooltip.append(tag); }
     this.tooltip.style.display = 'block';
     const width = this.svg.getBoundingClientRect().width;
@@ -157,6 +157,8 @@ export class EvalChart {
         lossPawns: m.lossPawns || '0.00',
         isHumanTrap: !!m.isHumanTrap,
         isBeyondIntuition: !!m.isBeyondIntuition,
+        isBrilliantSacrifice: !!m.isBrilliantSacrifice,
+        sacrificePiece: m.sacrificePiece || null,
         divergenceType: m.divergenceType || null,
         divergenceNote: m.divergenceNote || ''
       };
@@ -237,9 +239,27 @@ export class EvalChart {
       (branch ? this.branchDots : this.dotsGroup).append(el);
     };
     for (const point of this.data) {
+      const brilliant = !!point.isBrilliantSacrifice;
       const beyond = point.isBeyondIntuition || point.divergenceType === 'beyond_intuition';
       const trap = point.isHumanTrap || point.divergenceType === 'intuition_trap';
-      if (beyond || trap || ['blunder','mistake'].includes(point.severity)) dot(point, false, beyond ? 'var(--brand-blue)' : trap ? 'var(--brand-gold)' : 'var(--brand-red)', 4);
+      if (brilliant && this.known(point)) {
+        dot(point, false, 'var(--dg-brilliant)', 5.5);
+        const marker = this.dotsGroup.lastElementChild;
+        if (marker) marker.dataset.marker = 'brilliant';
+        const label = document.createElementNS(NS, 'text');
+        const cx = this.x(point.ply);
+        const cy = this.y(point.cp);
+        label.setAttribute('x', cx);
+        label.setAttribute('y', cy < 26 ? cy + 16 : cy - 10);
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('fill', 'var(--dg-brilliant)');
+        label.setAttribute('class', 'eval-brilliant-badge');
+        label.textContent = '!!';
+        label.addEventListener('click', event => { event.stopPropagation(); this.select({ point, branch: false }); });
+        this.dotsGroup.append(label);
+      } else if (beyond || trap || ['blunder','mistake'].includes(point.severity)) {
+        dot(point, false, beyond ? 'var(--brand-blue)' : trap ? 'var(--brand-gold)' : 'var(--brand-red)', 4);
+      }
     }
     for (const point of this.branch?.points || []) dot(point, true, 'var(--brand-blue)', 3.5);
     this.renderCursor();

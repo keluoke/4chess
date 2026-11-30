@@ -1,5 +1,6 @@
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
-import { EvalChart } from './eval-chart.js?v=20261124-intuition-labels';
+import { boardShortcut, bindBoardWheel } from './board-controls.js?v=20261130-ux-brilliant';
+import { EvalChart } from './eval-chart.js?v=20261130-ux-brilliant';
 import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261130-i18n-r2';
 import { normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { decodeReviewSnapshot, reviewStoryRows } from './review-snapshot.js?v=20261130-i18n-r2';
@@ -170,17 +171,40 @@ function renderSnapshot(report, preserved = null) {
   range.oninput = () => show(Number(range.value));
   previous.onclick = () => show(cursor - 1);
   next.onclick = () => show(cursor + 1);
+  window.__snapshotAction = action => {
+    if (action === 'escape') {
+      if (activeVariation) show(cursor);
+    } else if (action === 'previous') show(cursor - 1);
+    else if (action === 'next') show(cursor + 1);
+    else if (action === 'first') show(0);
+    else if (action === 'latest') show(report.plies.length);
+    else if (action === 'flip') board.flip();
+    else if (action === 'prevKeyMoment' || action === 'nextKeyMoment') {
+      const targets = (report.keyPlies || []).map(ply => ply - 1);
+      if (!targets.length) return;
+      const target = action === 'nextKeyMoment'
+        ? targets.find(ply => ply > cursor)
+        : targets.findLast(ply => ply < cursor);
+      if (Number.isInteger(target)) show(target);
+    }
+  };
   if (!window.__snapshotKeysBound) {
     window.__snapshotKeysBound = true;
     document.addEventListener('keydown', event => {
-      if (event.altKey || event.metaKey || event.ctrlKey || event.target.matches('input,textarea,select,button')) return;
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        event.preventDefault();
-        window.__snapshotStep?.(event.key === 'ArrowLeft' ? -1 : 1);
+      if (event.key === 'Escape' && !event.altKey && !event.metaKey && !event.ctrlKey) {
+        window.__snapshotAction?.('escape');
+        return;
       }
+      const shortcut = boardShortcut(event);
+      if (!shortcut || !['previous', 'next', 'first', 'latest', 'flip', 'prevKeyMoment', 'nextKeyMoment'].includes(shortcut)) return;
+      event.preventDefault();
+      window.__snapshotAction?.(shortcut);
     });
   }
-  window.__snapshotStep = delta => show(cursor + delta);
+  window.__snapshotWheelUnbind?.();
+  window.__snapshotWheelUnbind = bindBoardWheel(boardEl, delta => {
+    window.__snapshotAction?.(delta > 0 ? 'next' : 'previous');
+  }, () => !FairPlayGuard.isLiveGameInProgress());
   getViewState = () => ({ cursor, orientation: board.orientation, variation: activeVariation });
   byId('snapshot-report').hidden = false;
   show(preserved?.cursor ?? (report.keyPlies.length ? report.keyPlies[0] - 1 : 0));

@@ -571,6 +571,45 @@ button,input,select,textarea { font-family:inherit; }
 .review-tag-best,.review-tag-precise { background:var(--dg-green-soft);color:var(--brand-green); }
 .review-tag-book { background:var(--dg-blue-soft);color:var(--dg-blue); }
 .review-tag-beyond { background:var(--dg-blue-soft);color:var(--dg-blue);box-shadow:inset 0 2px var(--dg-gold); }
+.review-tag-brilliant { background:var(--dg-brilliant-soft);color:var(--dg-brilliant);font-weight:750; }
+.blunder-card.is-brilliant-sacrifice { border-inline-start:3px solid var(--dg-brilliant);background:color-mix(in srgb,var(--dg-brilliant-soft) 35%,var(--dg-surface)); }
+.review-card-brilliant-reason { color:var(--dg-brilliant); }
+.annotation-brilliant { color:var(--dg-brilliant);font-weight:800; }
+.eval-brilliant-badge { font-size:11px;font-weight:850;pointer-events:auto;cursor:pointer; }
+.review-brilliant-spotlight {
+  background:color-mix(in srgb,var(--dg-brilliant-soft) 65%,var(--dg-surface));
+  border:1px solid color-mix(in srgb,var(--dg-brilliant) 35%,var(--dg-line));
+  border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:var(--dg-shadow);
+}
+.review-brilliant-spotlight[hidden] { display:none; }
+.review-brilliant-header { display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap; }
+.review-brilliant-title-group { display:flex;align-items:center;gap:7px;min-width:0; }
+.review-brilliant-badge {
+  display:inline-flex;align-items:center;justify-content:center;padding:2px 6px;border-radius:6px;
+  background:var(--dg-brilliant);color:var(--dg-on-green);font-size:12px;font-weight:800;letter-spacing:-.02em;
+}
+.review-brilliant-title { font-size:13.5px;color:var(--dg-ink); }
+.review-brilliant-count { font-size:11.5px;color:var(--dg-brilliant);font-weight:650; }
+.review-brilliant-filter { min-height:28px;height:auto;padding:3px 10px;font-size:12px;border-radius:999px; }
+.review-brilliant-filter[aria-pressed="true"] { background:var(--dg-brilliant);border-color:var(--dg-brilliant);color:var(--dg-on-green); }
+.review-brilliant-list { display:flex;flex-direction:column;gap:6px;margin-top:10px; }
+.review-brilliant-item {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:6px 10px;border-radius:11px;background:var(--dg-surface);border:1px solid var(--dg-line);
+}
+.review-brilliant-item.active { border-color:var(--dg-brilliant); }
+.review-brilliant-jump {
+  display:inline-flex;align-items:baseline;gap:6px;padding:2px 0;border:0;background:none;
+  color:var(--dg-ink);font:inherit;font-size:14px;cursor:pointer;text-align:left;
+}
+.review-brilliant-jump strong { color:var(--dg-brilliant);font-weight:750; }
+.review-brilliant-jump small { font-size:11.5px;color:var(--dg-muted); }
+.review-brilliant-jump:hover strong { text-decoration:underline; }
+.review-brilliant-actions { display:flex;align-items:center;gap:6px;flex-wrap:wrap; }
+.review-brilliant-actions .btn-header { min-height:28px;height:auto;padding:3px 9px;font-size:11.5px; }
+.review-report-story-actions { display:flex;flex-wrap:wrap;gap:8px;margin-top:8px; }
+.review-report-story-actions [hidden] { display:none; }
+.review-report-brilliant { border-color:var(--dg-brilliant);background:var(--dg-brilliant-soft);color:var(--dg-brilliant);font-weight:650; }
 .review-turning-point { padding:3px 6px;border-radius:5px;background:var(--dg-green-soft);color:var(--dg-green);font-size:11px;font-weight:650; }
 .review-tag-inaccuracy { background:var(--dg-gold-soft);color:var(--brand-gold); }
 .review-tag-mistake,.review-tag-blunder { background:var(--dg-red-soft);color:var(--brand-red); }
@@ -599,7 +638,7 @@ button,input,select,textarea { font-family:inherit; }
 }
 .review-total-row th,.review-total-row td { border-top:1px solid var(--border-color);padding-top:4px;font-weight:650; }
 
-#btn-review-overview[hidden],.review-card-footer [hidden],
+.review-card-footer [hidden],
 .review-report-actions [hidden],.review-report-story [hidden],
 .review-report-practice [hidden],.practice-controls [hidden] { display:none; }
 #review-report-context[hidden] { display:none; }

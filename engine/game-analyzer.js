@@ -5,7 +5,7 @@
  * and Maia human intuition trap detection.
  */
 
-import { expectedScore, isKeyMoment, errorSeverity, moveQuality, isLessLikelyChoice, positiveIntuition, isHighTendency, qualifiesTrap } from './review-policy.js?v=20261120-review';
+import { expectedScore, isKeyMoment, errorSeverity, moveQuality, isLessLikelyChoice, positiveIntuition, isHighTendency, qualifiesTrap, annotateBrilliantSacrifices } from './review-policy.js?v=20261130-ux-brilliant';
 import { ChessBoard } from './chess-core.js';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { decodeTcn, tcnToSanMoves, movesToPgn, withPgnTermination } from './chess-notation.js';
@@ -583,8 +583,13 @@ export class GameAnalyzer {
     const storageKey = `maia3_review_${cacheKey}`;
     const remember = result => {
       // The engine-only search and accuracy inputs predate this policy and are still reusable.
-      const current = result.reviewPolicyVersion === GameAnalyzer.REVIEW_POLICY_VERSION ? result : {
-        ...result, reviewPolicyVersion: GameAnalyzer.REVIEW_POLICY_VERSION, keyMoments: result.allMoves.filter(isKeyMoment)
+      const needsBrilliantBackfill = Array.isArray(result.allMoves) && result.allMoves.some(m => m.isBrilliantSacrifice === undefined);
+      if (needsBrilliantBackfill) annotateBrilliantSacrifices(result.allMoves, result.positionEvaluations || []);
+      const current = result.reviewPolicyVersion === GameAnalyzer.REVIEW_POLICY_VERSION && !needsBrilliantBackfill ? result : {
+        ...result,
+        reviewPolicyVersion: GameAnalyzer.REVIEW_POLICY_VERSION,
+        brilliantSacrificesCount: (result.allMoves || []).filter(m => m.isBrilliantSacrifice).length,
+        keyMoments: (result.allMoves || []).filter(isKeyMoment)
       };
       GameAnalyzer.memoryCache.set(storageKey, current);
       return current;
@@ -656,6 +661,7 @@ export class GameAnalyzer {
         inaccuraciesCount: result.inaccuraciesCount,
         beyondIntuitionCount: result.beyondIntuitionCount || 0,
         intuitionTrapsCount: result.intuitionTrapsCount || 0,
+        brilliantSacrificesCount: result.brilliantSacrificesCount || 0,
         beyondWhiteCount: result.beyondWhiteCount || 0,
         beyondBlackCount: result.beyondBlackCount || 0,
         trapWhiteCount: result.trapWhiteCount || 0,
@@ -1037,6 +1043,8 @@ export class GameAnalyzer {
           bestSan,
           bestMove: evalBefore?.bestMove || null,
           bestUci: evalBefore?.bestMove?.uci || null,
+          bestPv: evalBefore?.pv?.slice(0, 4) || null,
+          playedPv: posAfter.uci && evalAfter?.pv?.length ? [posAfter.uci, ...evalAfter.pv.slice(0, 3)] : null,
           lossCp,
           lossPawns: `-${lossPawns}`,
           severity,
@@ -1356,7 +1364,9 @@ export class GameAnalyzer {
       const postBookAccuracyWhite = GameAnalyzer.aggregateAccuracy(validPostWhite);
       const postBookAccuracyBlack = GameAnalyzer.aggregateAccuracy(validPostBlack);
 
-      // 2. Key moments include serious mistakes independent of Maia availability.
+      // 2. Key moments include serious mistakes & brilliant sacrifices independent of Maia availability.
+      annotateBrilliantSacrifices(analyzedMoves, evals);
+      const brilliantSacrificesCount = analyzedMoves.filter(m => m.isBrilliantSacrifice).length;
       const keyMoments = analyzedMoves
         .filter(isKeyMoment)
         .sort((a, b) => a.ply - b.ply);
@@ -1404,6 +1414,7 @@ export class GameAnalyzer {
         inaccuraciesCount: countSeverity('inaccuracy'),
         beyondIntuitionCount,
         intuitionTrapsCount,
+        brilliantSacrificesCount,
         beyondWhiteCount,
         beyondBlackCount,
         trapWhiteCount,

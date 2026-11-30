@@ -3,7 +3,7 @@ import { intuitionTrapFacts } from '../engine/chess-facts.js?v=20261118-summary-
 import { BuiltInAi } from './built-in-ai.js?v=20261118-summary-ai';
 import { bindCommentary, COMMENTARY_SCHEMA } from './commentary-text.js?v=20261118-recap-reset';
 import { getLang, t } from './i18n.js?v=20261130-i18n-r2';
-import { intuitionKind, isKeyMoment } from '../engine/review-policy.js?v=20261120-review';
+import { intuitionKind, isKeyMoment } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 
 const PREFERENCE = 'diverge_review_commentary';
 const FINISHED = new Set(['1-0', '0-1', '1/2-1/2']);

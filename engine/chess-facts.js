@@ -1,5 +1,5 @@
 import { ChessBoard } from './chess-core.js';
-import { intuitionKind } from './review-policy.js?v=20261120-review';
+import { intuitionKind } from './review-policy.js?v=20261130-ux-brilliant';
 
 function replay(fen, variation) {
   const board = new ChessBoard(fen);

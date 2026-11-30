@@ -1,5 +1,5 @@
 import { BoardUI } from '../analysis/board-ui.js?v=20261124-perspective';
-import { boardShortcut, playNavigationSound } from '../analysis/board-controls.js?v=20261124-controls';
+import { boardShortcut, bindBoardWheel, playNavigationSound } from '../analysis/board-controls.js?v=20261130-ux-brilliant';
 import { soundEffects } from '../analysis/sound-effects.js?v=20261025-v115';
 import { ChessBoard } from '../engine/chess-core.js';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
@@ -11,7 +11,7 @@ import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { ModelCache } from '../engine/model-cache.js';
 import { modelCacheKeys } from '../engine/model-loader.js?v=20261124-mobile';
 import { canvasPng, copyPng, copyShareLink, downloadPng } from '../analysis/share-export.js?v=20261124-divergence-cards';
-import { sharedAnalysis } from './shared-analysis.js?v=20261125-live-rounds';
+import { sharedAnalysis } from './shared-analysis.js?v=20261130-ux-brilliant';
 import { DEFAULT_LOCALE, htmlLangFor, intlLocaleFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
@@ -113,8 +113,8 @@ function paintLanguage() {
   document.documentElement.lang = htmlLangFor(lang);
   for (const element of document.querySelectorAll('[data-copy]')) element.textContent = t(element.dataset.copy);
   for (const element of document.querySelectorAll('[data-label]')) element.setAttribute('aria-label', t(element.dataset.label));
-  for (const [id, keys] of Object.entries({ first: 'Home', previous: 'ArrowLeft J', next: 'ArrowRight K', latest: 'End', 'flip-board': 'F' })) {
-    $(id).title = `${$(id).getAttribute('aria-label')} (${keys.replace('ArrowLeft J', '← / J').replace('ArrowRight K', '→ / K')})`;
+  for (const [id, keys] of Object.entries({ first: 'ArrowUp Home', previous: 'ArrowLeft J', next: 'ArrowRight K', latest: 'ArrowDown End', 'flip-board': 'F' })) {
+    $(id).title = `${$(id).getAttribute('aria-label')} (${keys.replace('ArrowUp Home', '↑ / Home').replace('ArrowDown End', '↓ / End').replace('ArrowLeft J', '← / J').replace('ArrowRight K', '→ / K')})`;
     $(id).setAttribute('aria-keyshortcuts', keys);
   }
   $('btn-settings').title = t('settings');
@@ -1038,9 +1038,13 @@ window.addEventListener('keydown', event => {
   const shortcut = boardShortcut(event);
   if (!shortcut) return;
   const button = $({ play: 'play', flip: 'flip-board' }[shortcut] || shortcut);
+  if (!button) return;
   event.preventDefault();
-  if (!event.repeat || shortcut === 'previous' || shortcut === 'next') button?.click();
+  if (!event.repeat || shortcut === 'previous' || shortcut === 'next') button.click();
 });
+bindBoardWheel($('event-board'), delta => {
+  $(delta > 0 ? 'next' : 'previous')?.click();
+}, () => !document.querySelector('dialog[open]') && !board.promotionPicker);
 for (const type of ['pointerup', 'keydown']) {
   window.addEventListener(type, function unlock(event) {
     if (!event.isTrusted) return;

@@ -1,5 +1,5 @@
 import { t } from './i18n.js?v=20261130-i18n-r2';
-import { REVIEW_QUALITIES, reviewCounts, selectReviewMoves, canPractice } from '../engine/review-policy.js?v=20261120-review';
+import { REVIEW_QUALITIES, reviewCounts, selectReviewMoves, canPractice } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 
 const byId = id => document.getElementById(id);
 const sideKeys = { all: 'reviewBoth', w: 'reviewWhite', b: 'reviewBlack' };
@@ -15,7 +15,7 @@ function element(tag, text, className) {
 
 function filterLabel(category) {
   if (category.startsWith('quality:')) return t(`reviewQuality_${category.slice(8)}`);
-  return t({ all: 'reviewKeyMoves', moves: 'reviewAllMoves', mistakes: 'reviewEngineErrors' }[category] || `reviewQuality_${category}`);
+  return t({ all: 'reviewKeyMoves', moves: 'reviewAllMoves', mistakes: 'reviewEngineErrors', brilliant: 'reviewQuality_brilliant' }[category] || `reviewQuality_${category}`);
 }
 
 export class ReviewExplorer {
@@ -23,6 +23,7 @@ export class ReviewExplorer {
     this.app = app;
     this.side = 'all';
     this.root = byId('review-overview');
+    this.spotlight = byId('review-brilliant-spotlight');
     this.details = byId('review-classifications');
     this.toolbar = document.querySelector('.review-filter-toolbar');
     this.modes = this.toolbar.querySelectorAll('[data-filter]');
@@ -87,6 +88,10 @@ export class ReviewExplorer {
 
   clear() {
     this.root.hidden = this.toolbar.hidden = true;
+    if (this.spotlight) {
+      this.spotlight.hidden = true;
+      this.spotlight.replaceChildren();
+    }
     const batch = byId('review-practice-batch');
     batch.disabled = true;
     batch.textContent = t('reviewPracticeBatch', { count: 0 });
@@ -169,6 +174,63 @@ export class ReviewExplorer {
     grid.replaceChildren(...chips);
   }
 
+  renderBrilliantSpotlight(moves) {
+    const spotlight = this.spotlight;
+    if (!spotlight) return;
+    const brilliant = selectReviewMoves(moves, 'all', 'brilliant');
+    if (!brilliant.length) {
+      spotlight.hidden = true;
+      spotlight.replaceChildren();
+      return;
+    }
+    const activeFilter = this.app.currentDivergenceFilter === 'brilliant';
+    const header = element('div', null, 'review-brilliant-header');
+    const titleWrap = element('div', null, 'review-brilliant-title-group');
+    titleWrap.append(
+      element('span', '!!', 'review-brilliant-badge'),
+      element('strong', t('reviewQuality_brilliant'), 'review-brilliant-title'),
+      element('span', t('brilliantSpotlightCount', { count: brilliant.length }), 'review-brilliant-count')
+    );
+    const filterBtn = element('button', t(activeFilter ? 'brilliantFilterAll' : 'brilliantFilterOnly'), 'btn-header review-brilliant-filter');
+    filterBtn.type = 'button';
+    filterBtn.setAttribute('aria-pressed', String(activeFilter));
+    filterBtn.onclick = () => this.select(this.side, activeFilter ? 'all' : 'brilliant');
+    header.append(titleWrap, filterBtn);
+
+    const list = element('div', null, 'review-brilliant-list');
+    for (const move of brilliant) {
+      const item = element('div', null, 'review-brilliant-item');
+      if (move.ply === this.app.currentPly) item.classList.add('active');
+      const jump = element('button', null, 'review-brilliant-jump');
+      jump.type = 'button';
+      const moveText = `${move.moveNumber}${move.turn === 'w' ? '. ' : '… '}${move.san}!!`;
+      const pieceText = t(`sacrificePiece_${move.sacrificePiece || 'piece'}`);
+      jump.append(element('strong', moveText), element('small', pieceText));
+      jump.setAttribute('aria-label', `${t(move.turn === 'w' ? 'whitePlayer' : 'blackPlayer')} ${moveText}`);
+      jump.onclick = () => this.app.goToPly(move.ply, { before: true, revealCandidates: true, fromCard: true });
+      item.append(jump);
+
+      const actions = element('div', null, 'review-brilliant-actions');
+      const cp = this.app.consequencePlayer;
+      if (cp?.canPlay(move) || cp?.canPlayBest(move)) {
+        const watchBtn = element('button', t('brilliantWatchLine'), 'btn-header');
+        watchBtn.type = 'button';
+        watchBtn.onclick = () => cp.play(move, { mode: cp.canPlay(move) ? 'played' : 'best' });
+        actions.append(watchBtn);
+      }
+      if (move.bestUci || move.maiaTopUci) {
+        const shareBtn = element('button', t('shareCardBtn'), 'btn-header');
+        shareBtn.type = 'button';
+        shareBtn.onclick = () => this.app.shareCard?.open(move, { elo: this.app.reviewResult?.elo || this.app.currentElo });
+        actions.append(shareBtn);
+      }
+      if (actions.children.length) item.append(actions);
+      list.append(item);
+    }
+    spotlight.hidden = false;
+    spotlight.replaceChildren(header, list);
+  }
+
   renderEngineSummary(result) {
     const scores = sides.map(side => {
       const score = side === 'b' ? result.accuracyBlack : result.accuracyWhite;
@@ -217,6 +279,7 @@ export class ReviewExplorer {
       const focus = focusRoot.contains(active) ? { ...active.dataset } : {};
       const counts = reviewCounts(available);
       this.renderIntuition(counts, available, result);
+      this.renderBrilliantSpotlight(available);
       this.renderEngineSummary(result);
       this.renderClassifications(counts);
       byId('review-partial-note').hidden = !result.isPartial;

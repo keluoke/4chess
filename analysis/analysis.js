@@ -1,8 +1,8 @@
 import { initWorkbenchLayout } from './workbench-layout.js?v=20261124-intuition-labels';
 import { animateStudy, cancelMotion, transitionLayout } from './workbench-motion.js?v=20261103-jade';
 import { IntuitionReview } from './intuition-review.js?v=20261128-review-fixes';
-import { ReviewExplorer } from './review-explorer.js?v=20261125-review-sidebar';
-import { ReviewOverview } from './review-overview.js?v=20261128-review-fixes';
+import { ReviewExplorer } from './review-explorer.js?v=20261130-ux-brilliant';
+import { ReviewOverview } from './review-overview.js?v=20261130-ux-brilliant';
 import { ReviewCommentary } from './review-commentary.js?v=20261124-intuition-labels';
 import { ConsequencePlayer } from './consequence-player.js?v=20261124-intuition-labels';
 import { MistakeBank } from './mistake-bank.js?v=20261124-intuition-labels';
@@ -16,7 +16,7 @@ import { RecentGamesPicker } from './recent-games.js?v=20261130-i18n-r2';
 import { CHESS_PIECES_SVG } from './chess-pieces.js';
 import { parseFenBoard } from './share-card.js?v=20261130-i18n-r2';
 import { PositionPosterDialog } from './position-poster-dialog.js?v=20261130-i18n-r2';
-import { coreTurningPoints, moveQuality, intuitionKind, canPractice, INTUITION_KINDS, selectReviewObservations } from '../engine/review-policy.js?v=20261120-review';
+import { coreTurningPoints, moveQuality, intuitionKind, canPractice, INTUITION_KINDS, selectReviewObservations, selectReviewMoves } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { ReviewPractice } from './review-practice.js?v=20261125-trend-lines';
 import { authorizeScan, setScanAvailability, showScanLock } from './scan-authorization.js?v=20261121-study-reminders';
 /**
@@ -27,14 +27,14 @@ import { authorizeScan, setScanAvailability, showScanLock } from './scan-authori
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
 import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261124-checkup-cards-r2';
 import { MaiaEngine } from '../engine/maia-engine.js?v=20261128-v1215';
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-i18n-r2';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-ux-brilliant';
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
-import { EvalChart } from './eval-chart.js?v=20261124-intuition-labels';
+import { EvalChart } from './eval-chart.js?v=20261130-ux-brilliant';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
-import { PositionAnalysis } from './position-analysis.js?v=20261125-position-poster';
+import { PositionAnalysis } from './position-analysis.js?v=20261130-ux-brilliant';
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { soundEffects } from './sound-effects.js?v=20261025-v115';
-import { boardShortcut, playNavigationSound } from './board-controls.js?v=20261124-controls';
+import { boardShortcut, bindBoardWheel, playNavigationSound } from './board-controls.js?v=20261130-ux-brilliant';
 import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-i18n-r2';
 import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
@@ -249,6 +249,11 @@ class AnalysisStudioApp {
       orientation: 'white',
       onMove: (move, newFen) => this.handleUserBoardMove(move, newFen)
     });
+    bindBoardWheel(this.el.boardContainer, delta => this.navigateStudy(delta), () =>
+      !this.scanSourceLocked && !this.tempAnalysisFen && !this.practice?.inProgress
+      && !this.boardUI.promotionPicker && !this.el.pgnModal.classList.contains('open')
+      && !document.querySelector('dialog[open]') && !FairPlayGuard.isLiveGameInProgress()
+      && (this.positions.length > 1 || this.isBranching));
 
     // 2. Initialize EvalChart
     this.evalChart = new EvalChart(this.el.evalChartContainer, (selectedPly) => {
@@ -604,6 +609,12 @@ class AnalysisStudioApp {
         return;
       }
 
+      if (e.key === 'Escape') {
+        if (this.consequencePlayer?.active) { e.preventDefault(); this.consequencePlayer.stop({ restore: true }); return; }
+        if (this.isBranching) { e.preventDefault(); this.goToPly(this.currentPly); return; }
+        if (this.boardUI.annotations?.get(this.boardUI.chess.getFen())?.length) { e.preventDefault(); this.boardUI.clearAnnotations(); return; }
+      }
+
       const shortcut = boardShortcut(e);
       if (shortcut === 'previous') {
         e.preventDefault();
@@ -617,6 +628,12 @@ class AnalysisStudioApp {
       } else if (shortcut === 'latest') {
         e.preventDefault();
         if (this.isBranching) this.showBranchPosition(this.activeBranch.moves.length); else this.goToPly(this.positions.length - 1);
+      } else if (shortcut === 'prevKeyMoment' || shortcut === 'nextKeyMoment') {
+        e.preventDefault();
+        this.navigateKeyMoment(shortcut === 'nextKeyMoment' ? 1 : -1);
+      } else if (shortcut?.startsWith('candidate')) {
+        const idx = Number(shortcut.slice(-1)) - 1;
+        if (this.positionAnalysis?.playCandidate(idx)) e.preventDefault();
       } else if (shortcut === 'play') {
         e.preventDefault();
         this.toggleAutoPlay();
@@ -2072,17 +2089,18 @@ class AnalysisStudioApp {
     const turningPoints = coreTurningPoints(this.reviewExplorer.available(moves));
     for (const item of filtered) {
       const quality = moveQuality(item), kind = intuitionKind(item);
-      const card = document.createElement('article'); card.className = `blunder-card quality-${quality}`; card.dataset.ply = item.ply;
+      const brilliant = !!item.isBrilliantSacrifice;
+      const card = document.createElement('article'); card.className = `blunder-card quality-${quality}${brilliant ? ' is-brilliant-sacrifice' : ''}`; card.dataset.ply = item.ply;
       const heading = document.createElement('div'); heading.className = 'blunder-card-top';
       const jump = document.createElement('button'); jump.type = 'button'; jump.className = 'review-move-jump';
-      jump.textContent = `${item.moveNumber}${item.turn === 'w' ? '. ' : '… '}${item.san}`;
+      jump.textContent = `${item.moveNumber}${item.turn === 'w' ? '. ' : '… '}${item.san}${brilliant ? '!!' : ''}`;
       jump.setAttribute('aria-label', `${t(item.turn === 'w' ? 'whitePlayer' : 'blackPlayer')} ${jump.textContent}`);
       const openCard = () => this.goToPly(item.ply, { before: true, revealCandidates: true, fromCard: true });
       jump.onclick = openCard; heading.append(jump);
       const tags = document.createElement('div'); tags.className = 'blunder-tags-group';
-      for (const tag of [quality, ...(kind ? [kind] : []), ...(item.isBookMove ? ['book'] : [])]) {
+      for (const tag of [...(brilliant ? ['brilliant'] : []), quality, ...(kind ? [kind] : []), ...(item.isBookMove ? ['book'] : [])]) {
         const badge = document.createElement('span'); badge.className = `blunder-type-tag review-tag-${tag}`;
-        badge.textContent = t(tag === 'beyond' && item.isCombinationFollowup ? 'beyondComboText' : `reviewQuality_${tag}`); tags.append(badge);
+        badge.textContent = tag === 'brilliant' ? t('brilliantSacrificeText') : t(tag === 'beyond' && item.isCombinationFollowup ? 'beyondComboText' : `reviewQuality_${tag}`); tags.append(badge);
       }
       if (turningPoints.has(item.ply)) tags.append(Object.assign(document.createElement('span'), {
         className: 'review-turning-point', textContent: t('reviewTurningPoint')
@@ -2111,6 +2129,11 @@ class AnalysisStudioApp {
         }
         card.append(note);
       }
+      if (brilliant) {
+        const note = document.createElement('p'); note.className = 'review-card-reason review-card-brilliant-reason';
+        note.textContent = t('reviewBrilliantReason', { piece: t(`sacrificePiece_${item.sacrificePiece || 'piece'}`) });
+        card.append(note);
+      }
       const bestSan = item.verifiedBestSan || item.bestSan;
       if (bestSan && bestSan !== '?' && bestSan !== item.san && quality !== 'unknown') {
         const best = document.createElement('p'); best.textContent = t('cardEngineBestMove', { move: bestSan });
@@ -2120,6 +2143,12 @@ class AnalysisStudioApp {
       if (canPractice(item)) {
         const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'btn-header practice-start'; retry.textContent = t('retryMove');
         retry.onclick = () => this.startPractice(item); card.append(retry);
+      }
+      if (brilliant && (this.consequencePlayer?.canPlay(item) || this.consequencePlayer?.canPlayBest(item))) {
+        const watchBtn = document.createElement('button'); watchBtn.type = 'button'; watchBtn.className = 'btn-header';
+        watchBtn.textContent = t('brilliantWatchLine');
+        watchBtn.onclick = () => this.consequencePlayer.play(item, { mode: this.consequencePlayer.canPlay(item) ? 'played' : 'best' });
+        card.append(watchBtn);
       }
       this.reviewCommentary.addCardAction(card, item, this.reviewResult);
       this.mistakeBank?.addCardActions(card, item, this.reviewResult);
@@ -2267,7 +2296,11 @@ class AnalysisStudioApp {
       const badge = document.getElementById(`badge-ply-${m.ply}`);
       if (!badge) return;
 
-      if (m.divergenceType === 'beyond_intuition' || m.isBeyondIntuition) {
+      if (m.isBrilliantSacrifice) {
+        badge.textContent = '!!';
+        badge.className = 'annotation-badge annotation-brilliant';
+        badge.title = t('brilliantSacrificeText');
+      } else if (m.divergenceType === 'beyond_intuition' || m.isBeyondIntuition) {
         badge.textContent = '✨';
         badge.className = 'annotation-badge annotation-beyond';
         badge.title = m.isCombinationFollowup ? `✨ ${t('beyondComboText')}` : `✨ ${t('beyondText')}: ${t('playedEngineBest')}`;
@@ -2488,6 +2521,20 @@ class AnalysisStudioApp {
       if (this.activeBranch.cursor + delta < 0) this.goToPly(Math.max(0, this.activeBranch.base.ply - 1));
       else this.showBranchPosition(this.activeBranch.cursor + delta);
     } else this.goToPly(this.currentPly + delta);
+  }
+
+  navigateKeyMoment(direction) {
+    const moves = this.reviewResult?.allMoves;
+    if (!moves?.length) return false;
+    const visible = this.reviewExplorer.visible(moves);
+    const list = visible.length ? visible : selectReviewMoves(this.reviewExplorer.available(moves), 'all', 'all');
+    if (!list.length) return false;
+    const target = direction > 0
+      ? (list.find(move => move.ply > this.currentPly) || (list.some(move => move.ply === this.currentPly) ? null : list.at(-1)))
+      : list.findLast(move => move.ply < this.currentPly);
+    if (!target) return false;
+    this.goToPly(target.ply, { before: true, revealCandidates: true, fromCard: true });
+    return true;
   }
 
   renderStudyBranches() {

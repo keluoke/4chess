@@ -1,6 +1,6 @@
 import { getLang, t } from './i18n.js?v=20261130-i18n-r2';
 import { intuitionTrapFacts } from '../engine/chess-facts.js?v=20261118-summary-ai';
-import { canPractice, coreTurningPoints, intuitionKind, isKeyMoment, selectReviewMoves, selectReviewObservations } from '../engine/review-policy.js?v=20261120-review';
+import { canPractice, coreTurningPoints, intuitionKind, isKeyMoment, selectReviewMoves, selectReviewObservations } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { turningPointWording } from './review-commentary.js?v=20261124-intuition-labels';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 
@@ -44,14 +44,14 @@ export class ReviewOverview {
     this.app = app;
     this.summary = byId('review-summary');
     this.title = byId('review-report-title');
-    this.overviewButton = byId('btn-review-overview');
     this.closeButton = byId('review-card-close');
     this.reportEntry = byId('review-report-entry');
     this.practiceButton = byId('review-report-practice');
     this.scoreButton = byId('review-report-workbench');
     this.turnButton = byId('review-report-turn');
+    this.brilliantButton = byId('review-report-brilliant');
     this.sidePicker = byId('review-report-side');
-    this.overviewButton.onclick = this.reportEntry.onclick = event => {
+    this.reportEntry.onclick = event => {
       this.show('overview', { opener: event.currentTarget });
     };
     this.scoreButton.onclick = this.closeButton.onclick = () => this.show('workbench');
@@ -145,7 +145,6 @@ export class ReviewOverview {
       if (this.hasCompleteIntuition()) this.viewedComplete = true;
       else this.viewedEngineOnly = true;
     }
-    this.overviewButton.hidden = !available;
     this.reportEntry.hidden = !available;
     this.reportEntry.dataset.pending = String(this.pending);
     this.syncIntuitionStatus();
@@ -158,7 +157,9 @@ export class ReviewOverview {
       if (this.summary.open) {
         this.summary.close();
         if (available && this.opener?.getClientRects().length) this.opener.focus({ preventScroll: true });
-        else if (available && document.activeElement === document.body) this.overviewButton.focus({ preventScroll: true });
+        else if (available && document.activeElement === document.body && this.reportEntry?.getClientRects().length) {
+          this.reportEntry.focus({ preventScroll: true });
+        }
         this.opener = null;
       }
     }
@@ -275,6 +276,15 @@ export class ReviewOverview {
         ? t('reviewReportIntuitionClear', { elo: result.elo || this.app.currentElo })
         : ''
     );
+    if (this.brilliantButton) {
+      const brilliant = selectReviewMoves(moves, 'all', 'brilliant')
+        .sort((a, b) => (b.sacrificeMaterial || 0) - (a.sacrificeMaterial || 0) || a.ply - b.ply)[0];
+      this.brilliantButton.hidden = !brilliant;
+      if (brilliant) {
+        this.brilliantButton.textContent = t('reviewInspectBrilliant', { round: brilliant.moveNumber, san: brilliant.san });
+        this.brilliantButton.onclick = () => this.jumpTo(brilliant);
+      }
+    }
     this.syncIntuitionStatus();
     this.app.mistakeBank?.renderOverviewSave?.(byId('review-report-save-bank'), result);
   }

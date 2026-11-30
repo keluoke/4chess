@@ -9,6 +9,15 @@ await page.evaluate(async()=>{const app=window.__maiaStudioApp;const{ChessBoard}
 await page.waitForFunction(()=>document.querySelectorAll('#engine-candidate-lines .candidate-line').length===3,null,{timeout:20000});assert.equal(await page.locator('#maia-candidate-lines .candidate-line').count(),0,'SF must render before Maia releases');
 await page.locator('#move-ply-2').click();await page.mouse.move(1400,30);await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>window.__maiaStudioApp.currentPly),3);
 await page.locator('#btn-next').focus();await page.keyboard.press('ArrowRight');assert.equal(await page.evaluate(()=>window.__maiaStudioApp.currentPly),4,'Button focus must not disable chess navigation');
+await page.keyboard.press('ArrowUp');assert.equal(await page.evaluate(()=>window.__maiaStudioApp.currentPly),0,'ArrowUp jumps to first ply');
+await page.keyboard.press('ArrowDown');assert.equal(await page.evaluate(()=>window.__maiaStudioApp.currentPly),6,'ArrowDown jumps to last ply');
+await page.waitForFunction(()=>document.querySelectorAll('#engine-candidate-lines .candidate-line').length>=1,null,{timeout:20000});
+await page.keyboard.press('1');assert.equal(await page.evaluate(()=>window.__maiaStudioApp.isBranching),true,'Number key 1 previews top engine candidate');
+await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>window.__maiaStudioApp.isBranching),false,'Escape exits branch back to mainline');
+await page.evaluate(()=>{window.__maiaStudioApp.savedBranches=[];window.__maiaStudioApp.renderStudyBranches()});
+await page.evaluate(()=>{const box=document.getElementById('board-container').getBoundingClientRect();document.getElementById('board-container').dispatchEvent(new WheelEvent('wheel',{deltaY:-60,deltaMode:0,clientX:box.left+20,clientY:box.top+20,bubbles:true,cancelable:true}))});
+assert.equal(await page.evaluate(()=>window.__maiaStudioApp.currentPly),5,'Wheel up on board steps backward');
+await page.locator('#move-ply-4').click();
 await page.locator('#btn-import-pgn').click();const before=await page.evaluate(()=>window.__maiaStudioApp.currentPly);await page.locator('#pgn-input').focus();await page.keyboard.press('ArrowLeft');assert.equal(await page.evaluate(()=>window.__maiaStudioApp.currentPly),before);await page.keyboard.press('Escape');
 await page.evaluate(()=>window.__maiaStudioApp.goToPly(0));const mainline=await page.evaluate(()=>JSON.stringify(window.__maiaStudioApp.positions));
 const square=sq=>page.locator(`.maia-square[data-square="${sq}"]`);

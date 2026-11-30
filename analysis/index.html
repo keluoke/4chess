@@ -16,11 +16,11 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
   <link rel="icon" type="image/png" sizes="48x48" href="../icons/icon48.png?v=2">
   <link rel="apple-touch-icon" sizes="128x128" href="../icons/icon128.png?v=2">
-  <link rel="stylesheet" href="../ui/theme.css?v=20261025-v115">
+  <link rel="stylesheet" href="../ui/theme.css?v=20261130-ux-brilliant">
   <link rel="stylesheet" href="analysis.css?v=20261125-position-poster">
   <link rel="stylesheet" href="../ui/chessboard.css?v=20261025-v115">
   <link rel="preload" href="../ui/fonts/InterVariable.woff2?v=4.1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="workbench.css?v=20261127-review-precision-ux">
+  <link rel="stylesheet" href="workbench.css?v=20261130-ux-brilliant">
   <link rel="stylesheet" href="./review-share.css?v=20261125-poster-focus">
 </head>
 <body class="diverge-ui">
@@ -81,7 +81,6 @@
 
     <div class="studio-header-actions">
       <a class="btn-header" data-live-entry href="../live/" hidden></a>
-      <button type="button" class="btn-header review-overview-button" id="btn-review-overview" data-i18n="gameOverview" aria-controls="review-summary" aria-haspopup="dialog" hidden>Game overview</button>
       <div class="studio-profile-picker" id="studio-profile-picker" hidden>
         <span class="studio-profile-name" id="studio-profile-name"></span>
         <select id="studio-profile-select" class="btn-header studio-profile-select" data-i18n-aria="checkupProfile" aria-label="当前档案" hidden></select>
@@ -189,11 +188,11 @@
       <!-- Navigation & Playback Controls -->
       <div class="board-controls">
         <div class="btn-nav-group">
-          <button type="button" class="btn-nav" id="btn-first" data-i18n-title="btnFirst" title="开局首步 (Home)">|◀</button>
+          <button type="button" class="btn-nav" id="btn-first" data-i18n-title="btnFirst" title="开局首步 (↑ / Home)">|◀</button>
           <button type="button" class="btn-nav" id="btn-prev" data-i18n-title="btnPrev" title="上一步 (Left Arrow)">◀</button>
           <button type="button" class="btn-nav" id="btn-play" data-i18n-title="btnPlayStart" data-i18n-aria="btnPlayStart" title="自动播放" aria-label="自动播放">⏵</button>
           <button type="button" class="btn-nav" id="btn-next" data-i18n-title="btnNext" data-i18n-aria="btnNext" title="下一步 (Right Arrow)" aria-label="下一步 (Right Arrow)">›</button>
-          <button type="button" class="btn-nav" id="btn-last" data-i18n-title="btnLast" title="终局末步 (End)">▶|</button>
+          <button type="button" class="btn-nav" id="btn-last" data-i18n-title="btnLast" title="终局末步 (↓ / End)">▶|</button>
           <button type="button" class="btn-nav" id="btn-flip" data-i18n-title="btnFlip" title="翻转黑白视角 (快捷键: F)">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;">
               <use href="../ui/studio-controls.svg#flip"/>
@@ -304,6 +303,7 @@
         <p id="review-intuition-coverage" class="review-visually-hidden" hidden></p>
         <p id="review-partial-note" class="review-count-note" data-i18n="reviewPartial" hidden></p>
       </section>
+      <section id="review-brilliant-spotlight" class="review-brilliant-spotlight" data-i18n-aria="brilliantSpotlightLabel" aria-label="弃子妙手亮点" hidden></section>
       <section class="current-insight review-studio-summary" id="review-studio-summary" hidden>
         <h2 data-i18n="commentaryGameTitle">Game recap</h2>
         <p></p>
@@ -387,7 +387,10 @@
           <small id="review-report-intuition-hint"></small>
         </div>
         <p id="review-report-intuition"></p>
-        <button type="button" class="btn-header" id="review-report-turn" hidden></button>
+        <div class="review-report-story-actions">
+          <button type="button" class="btn-header review-report-brilliant" id="review-report-brilliant" hidden></button>
+          <button type="button" class="btn-header" id="review-report-turn" hidden></button>
+        </div>
       </div>
       <div class="review-report-practice">
         <fieldset id="review-report-side" hidden>
@@ -819,7 +822,7 @@
   </dialog>
 
   <script type="module" src="../ui/theme.js?v=20261130-i18n-r2"></script>
-  <script type="module" src="analysis.js?v=20261130-i18n-r2"></script>
+  <script type="module" src="analysis.js?v=20261130-ux-brilliant"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {

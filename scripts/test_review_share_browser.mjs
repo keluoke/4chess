@@ -352,7 +352,7 @@ try {
     const pgn = '[Result "1-0"]\n1. e4 e5 2. Nf3 Nc6 1-0';
     await studio.goto('chrome-extension://' + new URL(sw.url()).host + '/analysis/index.html#' + new URLSearchParams({ pgn, lang: 'en' }));
     await studio.waitForFunction(() => window.__maiaStudioApp?.reviewResult?.totalMoves === 4);
-    await studio.locator('#btn-review-overview').click();
+    await studio.locator('#review-report-entry').click();
     await studio.locator('#review-share-open').click();
     await studio.locator('#review-share-png:not([disabled])').waitFor();
     assert.equal(await studio.locator('#review-share-preview').evaluate(canvas => canvas.width), 1080);

@@ -1,6 +1,6 @@
 import { ChessBoard } from '../engine/chess-core.js';
 import { whiteEvaluation, legalVariation } from '../engine/position-lines.js';
-import { coreTurningPoints, intuitionKind, moveQuality } from '../engine/review-policy.js?v=20261120-review';
+import { coreTurningPoints, intuitionKind, moveQuality } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 

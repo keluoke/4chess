@@ -156,7 +156,8 @@ try {
   assert(await page.locator('#val-accuracy-black').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 28));
   assert.match(await page.locator('#accuracy-analysis-detail').textContent(), /D12/);
   assert.equal(await page.locator('#review-summary details').count(),1);
-  await page.locator('#btn-review-overview').click();
+  assert.equal(await page.locator('#btn-review-overview').count(), 0);
+  await page.locator('#review-report-entry').click();
   await page.locator('#review-summary').screenshot({ path: path.join(root, 'artifacts/accuracy-review-desktop.png') });
   await page.screenshot({ path: path.join(root, 'artifacts/studio-columns-desktop.png') });
   await page.setViewportSize({ width: 390, height: 900 });
@@ -200,7 +201,7 @@ try {
   const reportBeforeBranch = await page.evaluate(() => JSON.stringify(window.__maiaStudioApp.reviewResult));
   await page.evaluate(async () => {
     const app = window.__maiaStudioApp;
-    const { legalVariation } = await import('./position-analysis.js?v=20261125-position-poster');
+    const { legalVariation } = await import('./position-analysis.js?v=20261130-ux-brilliant');
     const initialize = app.maiaEngine.initialize;
     const waiting = new Promise(resolve => { window.releaseBranchMaia = () => { app.maiaEngine.initialize = initialize; resolve(); }; });
     app.maiaEngine.initialize = () => waiting;

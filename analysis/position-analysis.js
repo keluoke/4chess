@@ -230,6 +230,14 @@ export class PositionAnalysis {
     }
   }
 
+  playCandidate(index) {
+    if (!this.active || this.app.scanSourceLocked || this.app.practice?.active || FairPlayGuard.isLiveGameInProgress()) return false;
+    const line = engineLines(this.active.entry?.sf, this.active.ctx.fen)[index];
+    if (!line?.variation?.length) return false;
+    this.app.previewCandidate(this.active.ctx, [line.variation[0]]);
+    return true;
+  }
+
   renderGauge(evaluation) {
     const app = this.app;
     const gauge = document.getElementById('evaluation-gauge');

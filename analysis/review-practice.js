@@ -1,6 +1,6 @@
 import { t } from './i18n.js?v=20261130-i18n-r2';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
-import { retryVerdict, canPractice } from '../engine/review-policy.js?v=20261120-review';
+import { retryVerdict, canPractice } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { legalVariation } from '../engine/position-lines.js';
 import { buildReplaySteps } from './consequence-player.js?v=20261124-intuition-labels';
 import { soundEffects } from './sound-effects.js?v=20261025-v115';

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { REVIEW_QUALITIES, moveQuality, reviewCounts, selectReviewMoves, canPractice, intuitionKind } from '../engine/review-policy.js';
+import { REVIEW_QUALITIES, moveQuality, reviewCounts, selectReviewMoves, canPractice, intuitionKind, detectBrilliantSacrifice, isKeyMoment } from '../engine/review-policy.js';
+import { ChessBoard } from '../engine/chess-core.js';
 import { ReviewPractice } from '../analysis/review-practice.js';
 import { intuitionTrapFacts } from '../engine/chess-facts.js';
 import { bindCommentary } from '../analysis/commentary-text.js';
@@ -88,4 +89,58 @@ release({ scoreCp: 100, depth: 14 }); await pending;
 assert.equal(searches, before + 1, 'Changing game cancels grading before the second search');
 assert.equal(lateUpdates, 0, 'Late grade cannot replace another game board');
 practice.stop(); dom.window.close();
-console.log('PASS review explorer: exhaustive side counts, overlapping labels, strict unknowns, promotion identity, confirmed intuition, deduplication, practice provenance and stale-game isolation.');
+
+// Brilliant sacrifice detection unit tests
+{
+  // 1. Opera Game 16. Qb8+!! (Queen sacrifice accepted by Nxb8, mating on Rd8#)
+  const opera16Before = '3rkb1r/p2nqppp/5n2/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 1 16';
+  const ob = new ChessBoard(opera16Before);
+  const qSac = ob.getLegalMoves().find(m => m.uci === 'b3b8');
+  ob.makeMove(qSac);
+  const opera16Res = detectBrilliantSacrifice({
+    ply: 31, turn: 'w', uci: qSac.uci, bestUci: qSac.uci, severity: 'good', lossCp: 0, accuracy: 100,
+    expectedScoreLoss: 0, evalBeforeCp: 350, evalAfterCp: -9900, evalAfterIsMate: true,
+    fenBefore: opera16Before, fenAfter: ob.getFen()
+  }, { evalAfter: { pv: ['d7b8', 'd1d8'] } });
+  assert.deepEqual(opera16Res, { piece: 'q', materialLoss: 4, accepted: true });
+
+  // 2. Declined sacrifice (bishop sac Bxf7+ where Kxf7 is legal)
+  const declBefore = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5';
+  const db = new ChessBoard(declBefore);
+  const bxf7 = db.getLegalMoves().find(m => m.uci === 'c4f7');
+  db.makeMove(bxf7);
+  const declRes = detectBrilliantSacrifice({
+    ply: 19, turn: 'w', uci: bxf7.uci, bestUci: bxf7.uci, severity: 'good', lossCp: 0, accuracy: 100,
+    expectedScoreLoss: 0, evalBeforeCp: 40, evalAfterCp: -180,
+    fenBefore: declBefore, fenAfter: db.getFen()
+  });
+  assert.equal(declRes?.piece, 'b');
+  assert.equal(declRes?.accepted, false);
+
+  // 3. Negative: blunder hanging a bishop (-350cp) is NOT brilliant
+  const blunderRes = detectBrilliantSacrifice({
+    ply: 19, turn: 'w', uci: bxf7.uci, bestUci: 'c4b3', severity: 'blunder', lossCp: 390, accuracy: 20,
+    expectedScoreLoss: 25, evalBeforeCp: 40, evalAfterCp: 350,
+    fenBefore: declBefore, fenAfter: db.getFen()
+  });
+  assert.equal(blunderRes, null);
+
+  // 4. Negative: normal equal queen trade is NOT brilliant
+  const tradeBefore = '3qk3/8/8/8/8/8/8/3QK3 w - - 0 20';
+  const tb = new ChessBoard(tradeBefore);
+  const qxd8 = tb.getLegalMoves().find(m => m.uci === 'd1d8');
+  tb.makeMove(qxd8);
+  const tradeRes = detectBrilliantSacrifice({
+    ply: 39, turn: 'w', uci: qxd8.uci, bestUci: qxd8.uci, severity: 'good', lossCp: 0, accuracy: 100,
+    expectedScoreLoss: 0, evalBeforeCp: 0, evalAfterCp: 0,
+    fenBefore: tradeBefore, fenAfter: tb.getFen()
+  }, { evalAfter: { pv: ['e8d8'] } });
+  assert.equal(tradeRes, null);
+
+  // 5. Key moments & filter integration
+  const brilliantMove = move(21, 0, { uci: 'c4f7', bestUci: 'c4f7', isBrilliantSacrifice: true, sacrificePiece: 'b', sacrificeMaterial: 2 });
+  assert.equal(isKeyMoment(brilliantMove), true);
+  assert.deepEqual(selectReviewMoves([moves[1], brilliantMove], 'all', 'brilliant').map(m => m.ply), [21]);
+  assert.equal(reviewCounts([brilliantMove]).w.brilliant, 1);
+}
+console.log('PASS review explorer: exhaustive side counts, overlapping labels, strict unknowns, promotion identity, confirmed intuition, deduplication, practice provenance, brilliant sacrifices and stale-game isolation.');
