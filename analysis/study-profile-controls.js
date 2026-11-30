@@ -66,6 +66,7 @@ export class StudyProfileControls {
 
   async change(operation) {
     if (this.busy || this.app.checkup.busy || !this.bank.allowed()) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.busy = true;
     this.render();
     try {
@@ -75,11 +76,14 @@ export class StudyProfileControls {
     } finally {
       this.busy = false;
       this.render();
+      if (opener?.isConnected && !opener.disabled) opener.focus();
+      else if (this.newButton?.isConnected && !this.newButton.disabled) this.newButton.focus();
     }
   }
 
   async askForProfile({ account, split, move, profile, reportId }) {
     if (this.editor.open) return null;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const name = this.bank.profileLabel(profile);
     const title = move ? 'studyMoveProfile' : split ? 'studySplitTitle' : 'bankNewProfile';
     const hint = move ? 'studyMoveHint' : split ? (reportId ? 'studySplitReportHint' : 'studySplitHint') : 'studyNewHint';
@@ -92,6 +96,7 @@ export class StudyProfileControls {
     this.editor.showModal();
     this.editorName.select();
     return new Promise(resolve => this.editor.addEventListener('close', () => {
+      if (!this.busy && opener?.isConnected && !opener.disabled) opener.focus();
       resolve(this.editor.returnValue);
     }, { once: true }));
   }

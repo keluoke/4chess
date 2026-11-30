@@ -38,12 +38,21 @@ function posterFocus(report, precise) {
   const highlights = report.plies.filter(move => {
     const best = move.best[0];
     if (!best) return false;
+    if (move.isBrilliantSacrifice) return true;
     return move.kind === 'trap' ? move.uci !== best.uci
       : move.kind === 'beyond' && move.maia[0] && move.maia[0].uci !== best.uci;
   });
   const move = highlights.sort((a, b) => rank(a.ply) - rank(b.ply) ||
     (difference(b) ?? 0) - (difference(a) ?? 0) || a.ply - b.ply)[0];
-  if (move) return { move, title: t('snapshotKind_' + move.kind), trap: move.kind === 'trap' };
+  if (move) {
+    const brilliantOnly = move.isBrilliantSacrifice && move.kind !== 'trap' && move.kind !== 'beyond';
+    return {
+      move,
+      title: brilliantOnly ? t('reviewQuality_brilliant') : t('snapshotKind_' + move.kind),
+      trap: move.kind === 'trap',
+      brilliant: Boolean(move.isBrilliantSacrifice)
+    };
+  }
 
   const { rare, coverage } = report.story ?? {};
   if (precise && rare && rare.playedProb <= 5 && rare.maia[0] && rare.maia[0].uci !== rare.best[0].uci) {
@@ -96,18 +105,27 @@ function drawFocus(ctx, focus, report, theme, pieces) {
   const human = focus.trap ? move.played[0] : move.maia[0];
   const role = focus.trap ? 'played' : 'maia';
   const choices = [
-    { ...parseUciSquares(best.uci), role: 'stockfish', label: posterText('engine') + ' ' + best.san },
-    { ...parseUciSquares(human.uci), role, label: (focus.trap ? t('snapshotPlayed') : posterText('intuition')) + ' ' + human.san }
+    { ...parseUciSquares(best.uci), role: 'stockfish', label: posterText('engine') + ' ' + best.san }
   ];
+  if (human && (!focus.brilliant || human.uci !== best.uci)) {
+    choices.push({
+      ...parseUciSquares(human.uci),
+      role,
+      label: (focus.trap ? t('snapshotPlayed') : posterText('intuition')) + ' ' + human.san
+    });
+  }
   const number = move.number + (move.turn === 'w' ? '. ' : '… ');
+  const headline = number + move.san + (focus.brilliant && !move.san.endsWith('!') ? '!!' : '');
   ctx.font = '750 56px system-ui';
-  fit(ctx, number + move.san, 83, 490, 908);
+  fit(ctx, headline, 83, 490, 908);
   ctx.fillStyle = '#365248';
   ctx.font = '500 25px system-ui';
   if (report.elo !== null && move.playedProb !== null) {
     fit(ctx, posterText('predicted', {
       elo: report.elo, prob: move.playedProb.toFixed(move.playedProb < 1 ? 2 : 1)
     }), 86, 563, 908);
+  } else if (focus.brilliant) {
+    fit(ctx, t('brilliantSacrificeText'), 86, 563, 908);
   } else if (focus.trap && move.playedLoss !== null) {
     fit(ctx, t('snapshotPlayedLoss', { loss: (move.playedLoss / 100).toFixed(2) }), 86, 563, 908);
   }

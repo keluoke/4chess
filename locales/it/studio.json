@@ -927,5 +927,6 @@
   "sacrificePiece_r": "torre",
   "sacrificePiece_b": "alfiere",
   "sacrificePiece_n": "cavallo",
-  "sacrificePiece_piece": "pezzo"
+  "sacrificePiece_piece": "pezzo",
+  "navMore": "Altro"
 }

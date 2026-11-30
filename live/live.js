@@ -1,5 +1,5 @@
 import { BoardUI } from '../analysis/board-ui.js?v=20261124-perspective';
-import { boardShortcut, bindBoardWheel, playNavigationSound } from '../analysis/board-controls.js?v=20261130-ux-r2';
+import { boardShortcut, bindBoardWheel, playNavigationSound } from '../analysis/board-controls.js?v=20261130-navbar-r2';
 import { soundEffects } from '../analysis/sound-effects.js?v=20261025-v115';
 import { ChessBoard } from '../engine/chess-core.js';
 import { FairPlayGuard } from '../content/fair-play-guard.js';

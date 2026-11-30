@@ -27,6 +27,13 @@ const wheelBoundary=await page.evaluate(()=>{
   return {startPrevented,endPrevented,insidePrevented,plyAfterInside:app.currentPly};
 });
 assert.deepEqual(wheelBoundary,{startPrevented:false,endPrevented:false,insidePrevented:true,plyAfterInside:5},'Wheel passes through at game boundaries and steps inside bounds');
+await page.waitForTimeout(160);
+const lineWheel=await page.evaluate(()=>{
+  const app=window.__maiaStudioApp,board=document.getElementById('board-container'),box=board.getBoundingClientRect();
+  const prevented=!board.dispatchEvent(new WheelEvent('wheel',{deltaY:-1,deltaMode:1,clientX:box.left+20,clientY:box.top+20,bubbles:true,cancelable:true}));
+  return {prevented,ply:app.currentPly};
+});
+assert.deepEqual(lineWheel,{prevented:true,ply:4},'Line-mode wheel small delta steps 1 ply and prevents default');
 await page.locator('#move-ply-4').click();
 await page.locator('#btn-import-pgn').click();const before=await page.evaluate(()=>window.__maiaStudioApp.currentPly);await page.locator('#pgn-input').focus();await page.keyboard.press('ArrowLeft');assert.equal(await page.evaluate(()=>window.__maiaStudioApp.currentPly),before);await page.keyboard.press('Escape');
 await page.evaluate(()=>window.__maiaStudioApp.goToPly(0));const mainline=await page.evaluate(()=>JSON.stringify(window.__maiaStudioApp.positions));

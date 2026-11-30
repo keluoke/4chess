@@ -1,5 +1,5 @@
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
-import { boardShortcut, bindBoardWheel } from './board-controls.js?v=20261130-ux-r2';
+import { boardShortcut, bindBoardWheel } from './board-controls.js?v=20261130-navbar-r2';
 import { EvalChart } from './eval-chart.js?v=20261130-ux-brilliant';
 import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261130-ux-r2';
 import { normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n-r2';

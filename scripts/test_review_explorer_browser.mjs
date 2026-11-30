@@ -78,6 +78,11 @@ try {
   assert.equal(await reportEntry.getAttribute('data-pending'), 'false');
   assert(await reportEntry.evaluate(el => el === document.activeElement), 'Closing restores focus to the precision-area entry');
   assert.deepEqual(await page.locator('#board-container').boundingBox(), boardBounds);
+  await page.locator('#btn-studio-new-profile').click();
+  await page.locator('#study-profile-dialog[open]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#study-profile-dialog[open]').waitFor({ state: 'hidden' });
+  await page.waitForFunction(() => document.activeElement?.id === 'btn-studio-new-profile');
   await page.locator('#review-report-entry').click();
   const headline = page.locator('#review-report-title');
   await page.evaluate(() => {
@@ -944,6 +949,7 @@ try {
   assert(await checkup.locator('#checkup-dialog').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1),
     'Account cards and profile selector fit the mobile dialog');
   await checkup.locator('#btn-close-checkup').click();
+  await checkup.locator('#btn-nav-more').click();
   await studioProfile.selectOption('default');
   await guide.getByRole('button', { name: /I played .*StudyPlayer/ }).waitFor();
   await checkup.locator('#study-link-dismiss').click();
@@ -955,6 +961,7 @@ try {
     await app.mistakeBank.store.saveProfile({ id: 'default', displayName: 'studyplayer' });
     await app.mistakeBank.refreshState();
   });
+  await checkup.locator('#btn-nav-more').click();
   await studioProfile.selectOption('child');
   await studioProfile.selectOption('default');
   await checkup.evaluate(pgn => {

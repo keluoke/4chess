@@ -300,6 +300,7 @@ try {
  }),['23m','standard',0]);
  await closeTrend.click();
  await trendPage.waitForFunction(()=>reviewResumeCount===1);
+ await trendPage.locator('#btn-nav-more').click();
  const helpTabPromise=context.waitForEvent('page');
  await trendPage.getByRole('link',{name:'Review guide',exact:true}).click();
  const helpTab=await helpTabPromise;
@@ -504,14 +505,14 @@ try {
   results.extension={version,id,loaded:true,liveLock:true,conclusion:true,dismiss:true,refresh:true,lockMs,unknownAndLobbyCopy:true,lichessUnlock:true,independentArrowSettings:true,protectedModelRequests};
  }finally{await extensionContext.close();fs.rmSync(profile,{recursive:true,force:true});}
 
- // Verify first-load Service Worker precache supports immediate offline reload without errors.
- const offlineCtx = await browser.newContext({ locale: 'en-US', serviceWorkers: 'allow' });
+ // Verify first-load Service Worker precache supports immediate non-English offline reload and responsive navbar.
+ const offlineCtx = await browser.newContext({ locale: 'de-DE', serviceWorkers: 'allow' });
  const offlinePage = await offlineCtx.newPage();
  const offlineErrors = [];
  offlinePage.on('pageerror', e => offlineErrors.push(e.message));
  try {
-  await offlinePage.goto(origin + '/analysis/?lang=en');
-  await offlinePage.waitForFunction(() => !!window.__maiaStudioApp?.positions.length);
+  await offlinePage.goto(origin + '/analysis/?lang=de');
+  await offlinePage.waitForFunction(() => !!window.__maiaStudioApp?.positions.length && document.documentElement.lang === 'de');
   await offlinePage.evaluate(async () => {
    const reg = await navigator.serviceWorker.ready;
    if (!navigator.serviceWorker.controller) {
@@ -522,7 +523,35 @@ try {
   await offlineCtx.setOffline(true);
   await offlinePage.reload();
   await offlinePage.waitForFunction(() => !!window.__maiaStudioApp?.positions.length);
+  assert.equal(await offlinePage.evaluate(() => document.documentElement.lang), 'de', 'Non-English first offline reload preserves selected language');
   assert.deepEqual(offlineErrors, [], 'First offline reload must boot studio cleanly without page errors');
+
+  await offlinePage.setViewportSize({ width: 1024, height: 768 });
+  const navClip1024 = await offlinePage.evaluate(() => {
+   const pill = document.getElementById('studio-live-pill');
+   if (pill) { pill.hidden = false; pill.textContent = 'Live · Magnus Carlsen'; }
+   const buttons = [...document.querySelectorAll('.studio-navbar button, .studio-navbar a')].filter(el => el.offsetParent !== null);
+   return buttons.filter(el => {
+    const r = el.getBoundingClientRect();
+    return r.right > window.innerWidth + 1 || r.left < -1;
+   }).map(el => el.id);
+  });
+  assert.deepEqual(navClip1024, [], 'No navbar button clips off-screen at 1024px DE with live pill');
+
+  const mobileTouchCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const mobilePage = await mobileTouchCtx.newPage();
+  try {
+   await mobilePage.goto(origin + '/analysis/?lang=ru');
+   await mobilePage.waitForFunction(() => !!window.__maiaStudioApp?.positions.length && document.documentElement.lang === 'ru');
+   const navHeight = await mobilePage.locator('.studio-navbar').evaluate(el => el.getBoundingClientRect().height);
+   assert(navHeight <= 180, `390px RU compact navbar height ${navHeight}px must be <= 180px`);
+   await mobilePage.locator('#btn-nav-more').click();
+   assert.equal(await mobilePage.locator('.studio-navbar').evaluate(el => el.classList.contains('nav-more-open')), true);
+   await mobilePage.keyboard.press('Escape');
+   assert.equal(await mobilePage.locator('.studio-navbar').evaluate(el => el.classList.contains('nav-more-open')), false);
+   assert.equal(await mobilePage.evaluate(() => document.activeElement?.id), 'btn-nav-more');
+  } finally { await mobileTouchCtx.close(); }
+
   results.offlineReload = true;
  } finally { await offlineCtx.close(); }
  fs.writeFileSync(path.join(output,'browser-results.json'),JSON.stringify(results,null,2));console.log('PASS',JSON.stringify(results));

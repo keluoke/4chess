@@ -400,6 +400,34 @@ try {
     await studio.locator('#review-share-png:not([disabled])').waitFor();
     assert.equal(await studio.locator('#review-share-preview').evaluate(canvas => canvas.width), 1080);
     assert.match(await studio.evaluate(() => window.__maiaStudioApp.reviewShare.url), /^https:\/\/4chess\.cc\/analysis\/shared\.html#review=/);
+    const brilliantTexts = await studio.evaluate(async () => {
+      const app = window.__maiaStudioApp;
+      const canvas = document.getElementById('review-share-preview');
+      const ctx = canvas.getContext('2d');
+      const texts = [];
+      const origFill = ctx.fillText.bind(ctx);
+      ctx.fillText = (text, x, y, w) => { texts.push(String(text)); origFill(text, x, y, w); };
+      const base = app.reviewResult;
+      const move0 = base.allMoves[0];
+      app.reviewResult = {
+        ...base,
+        keyMomentPlies: [move0.ply],
+        allMoves: base.allMoves.map((m, i) => i === 0 ? {
+          ...m,
+          divergenceType: 'normal',
+          isBrilliantSacrifice: true,
+          sacrificePiece: 'q',
+          sacrificeNetGainCp: 320,
+          bestUci: m.uci,
+          verifiedBestUci: m.uci,
+          maiaTopUci: m.uci
+        } : { ...m, divergenceType: 'normal', isBrilliantSacrifice: false })
+      };
+      await app.reviewShare.prepare();
+      return texts;
+    });
+    assert.ok(brilliantTexts.some(t => t.includes('Brilliant sacrifice')), 'Whole-game share poster includes brilliant sacrifice title');
+    assert.ok(brilliantTexts.some(t => t.includes('!!')), 'Whole-game share poster renders !! for brilliant sacrifice');
   } finally {
     await installed.close();
     fs.rmSync(profile, { recursive: true, force: true });

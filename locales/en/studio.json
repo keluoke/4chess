@@ -927,5 +927,6 @@
   "sacrificePiece_r": "rook",
   "sacrificePiece_b": "bishop",
   "sacrificePiece_n": "knight",
-  "sacrificePiece_piece": "piece"
+  "sacrificePiece_piece": "piece",
+  "navMore": "More"
 }

@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="analysis.css?v=20261125-position-poster">
   <link rel="stylesheet" href="../ui/chessboard.css?v=20261025-v115">
   <link rel="preload" href="../ui/fonts/InterVariable.woff2?v=4.1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="workbench.css?v=20261130-navbar">
+  <link rel="stylesheet" href="workbench.css?v=20261130-navbar-r2">
   <link rel="stylesheet" href="./review-share.css?v=20261125-poster-focus">
 </head>
 <body class="diverge-ui">
@@ -116,6 +116,9 @@
         <a id="studio-review-guide" class="btn-header studio-icon-btn btn-review-guide" href="../guide/index.html#review-method" target="_blank" rel="noopener" data-i18n-title="reviewGuide" data-i18n-aria="reviewGuide" aria-label="Review guide" title="Review guide">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="../ui/studio-controls.svg#review-guide"/></svg>
         </a>
+        <button type="button" class="btn-header studio-icon-btn studio-nav-more" id="btn-nav-more" data-i18n-title="navMore" data-i18n-aria="navMore" aria-label="More" title="More" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="../ui/studio-controls.svg#more"/></svg>
+        </button>
         <button type="button" class="btn-header studio-icon-btn btn-settings" id="btn-settings" data-i18n-title="reviewSettings" data-i18n-aria="reviewSettings" aria-label="分析设置" title="分析设置" aria-haspopup="dialog">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="../ui/studio-controls.svg#settings"/></svg>
         </button>
@@ -843,11 +846,11 @@
   </dialog>
 
   <script type="module" src="../ui/theme.js?v=20261130-i18n-r2"></script>
-  <script type="module" src="analysis.js?v=20261130-ux-r2"></script>
+  <script type="module" src="analysis.js?v=20261130-navbar-r2"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=20261130-navbar').catch((e) => {
+        navigator.serviceWorker.register('sw.js?v=20261130-navbar-r2').catch((e) => {
           console.debug('[PWA] SW register skipped:', e);
         });
       });

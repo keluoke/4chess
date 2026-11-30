@@ -435,6 +435,7 @@ try {
       (await window.__maiaStudioApp.mistakeBank.store.get('profiles', id))?.defaultElo === elo, { id, elo });
   };
   await setRating(2200);
+  await page.locator('#btn-nav-more').click();
   const profile = page.locator('#studio-profile-select');
   const altId = await profile.inputValue();
   await profile.selectOption('default');
@@ -463,6 +464,7 @@ try {
     `${i + 1}. ${i % 2 ? 'Ng1 Ng8' : 'Nf3 Nf6'}`).join(' ');
   const replayPgn = '[Event "Replay fixture"]\n[White "Trainee"]\n[Black "Rival"]\n[WhiteElo "2200"]\n[Result "1/2-1/2"]\n\n' +
     replayMoves + ' 1/2-1/2';
+  await page.locator('#btn-nav-more').click();
   await page.locator('#btn-intuition-checkup').click();
   await settings();
   await page.locator('[data-checkup-source="local"]').click();
@@ -748,6 +750,7 @@ try {
     replay.traps.slice(0, 3).map(trap => trap.id), 'The header starts the three positions displayed, in order');
   await page.evaluate(() => { window.reportPractice = null; });
   await dialog.waitFor({ state: 'hidden' });
+  await page.locator('#btn-nav-more').click();
   await page.locator('#btn-intuition-checkup').click();
   await page.locator('#checkup-tab-report').click();
   await openDetails(allTraps);
@@ -760,6 +763,7 @@ try {
   assert.deepEqual(practiced.queue, replay.traps.map(trap => trap.id));
   assert.equal(practiced.stored, replay.traps.length);
   await dialog.waitFor({ state: 'hidden' });
+  await page.locator('#btn-nav-more').click();
   await page.locator('#btn-intuition-checkup').click();
   await page.locator('#checkup-tab-report').click();
   const stability = reportBox.locator('.checkup-stability-section');

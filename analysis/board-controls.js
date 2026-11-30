@@ -32,7 +32,8 @@ export function bindBoardWheel(element, onStep, canStep = () => true) {
   let lastWheelAt = 0;
   const handler = event => {
     if (event.ctrlKey || event.metaKey) return;
-    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || Math.abs(event.deltaY) < 4) return;
+    const minDelta = event.deltaMode === 0 ? 4 : 0.01;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || Math.abs(event.deltaY) < minDelta) return;
     const direction = event.deltaY > 0 ? 1 : -1;
     if (!canStep(direction)) {
       accumulated = 0;

@@ -4,7 +4,7 @@
  * Implements Network-First for entry HTML and Cache-First for static assets.
  */
 
-const CACHE_NAME = '4chess-review-20261130-navbar';
+const CACHE_NAME = '4chess-review-20261130-navbar-r2';
 
 // Exact URLs used by the workbench and its local workers. The Pages build validates this list.
 const STATIC_ASSETS = [
@@ -14,7 +14,7 @@ const STATIC_ASSETS = [
   "./live-entry.js?v=20261124",
   "./shared-review.js?v=20261130-ux-r2",
   "./review-share.css?v=20261125-poster-focus",
-  "./review-share.js?v=20261130-i18n-r2",
+  "./review-share.js?v=20261130-navbar-r2",
   "./review-snapshot.js?v=20261130-ux-r2",
   "./manifest.webmanifest",
   "./favicon.svg?v=2",
@@ -26,11 +26,11 @@ const STATIC_ASSETS = [
   "./analysis.css?v=20261125-position-poster",
   "../ui/chessboard.css?v=20261025-v115",
   "../ui/fonts/InterVariable.woff2?v=4.1",
-  "./workbench.css?v=20261130-navbar",
+  "./workbench.css?v=20261130-navbar-r2",
   "../ui/theme.js?v=20261130-i18n-r2",
-  "./analysis.js?v=20261130-ux-r2",
+  "./analysis.js?v=20261130-navbar-r2",
   "./recent-games.js?v=20261130-i18n-r2",
-  "./board-controls.js?v=20261130-ux-r2",
+  "./board-controls.js?v=20261130-navbar-r2",
   "../ui/studio-controls.svg",
   "./commentary-text.js?v=20261118-recap-reset",
   "./built-in-ai.js?v=20261118-summary-ai",
@@ -50,7 +50,7 @@ const STATIC_ASSETS = [
   "./challenge-link.js?v=20261124-checkup-cards-r2",
   "./challenge.js?v=20261130-i18n-r2",
   "./checkup-reminders.js?v=20261125-checkup-polish",
-  "./study-profile-controls.js?v=20261125-review-sidebar",
+  "./study-profile-controls.js?v=20261130-navbar-r2",
   "../engine/checkup-watch.js?v=20261124-checkup-cards-r2",
   "./share-card.js?v=20261130-i18n-r2",
   "./position-poster.js?v=20261125-position-poster",
@@ -101,8 +101,24 @@ const STATIC_ASSETS = [
   "../lib/stockfish-19.js",
   "../i18n/registry.js?v=20261130-i18n-r2",
   "../i18n/loader.js?v=20261130-i18n-r2",
+  "../locales/de/common.json",
+  "../locales/de/studio.json",
   "../locales/en/common.json",
   "../locales/en/studio.json",
+  "../locales/es/common.json",
+  "../locales/es/studio.json",
+  "../locales/fr/common.json",
+  "../locales/fr/studio.json",
+  "../locales/it/common.json",
+  "../locales/it/studio.json",
+  "../locales/pl/common.json",
+  "../locales/pl/studio.json",
+  "../locales/pt-BR/common.json",
+  "../locales/pt-BR/studio.json",
+  "../locales/ru/common.json",
+  "../locales/ru/studio.json",
+  "../locales/zh/common.json",
+  "../locales/zh/studio.json",
   "../lib/stockfish-19-standard.js",
   "../lib/stockfish.wasm"
 ];

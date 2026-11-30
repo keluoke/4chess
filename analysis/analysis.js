@@ -9,9 +9,9 @@ import { MistakeBank } from './mistake-bank.js?v=20261124-intuition-labels';
 import { resolvePerspective } from './study-store.js?v=20261124-checkup-cards-r2';
 import { IntuitionCheckup } from './checkup-runner.js?v=20261130-i18n-r2';
 import { checkupGameContext } from './checkup-archives.js?v=20261130-ux-r2';
-import { StudyProfileControls, inferProfileSide } from './study-profile-controls.js?v=20261125-review-sidebar';
+import { StudyProfileControls, inferProfileSide } from './study-profile-controls.js?v=20261130-navbar-r2';
 import { CheckupReminders } from './checkup-reminders.js?v=20261125-checkup-polish';
-import { ReviewShare } from './review-share.js?v=20261130-i18n-r2';
+import { ReviewShare } from './review-share.js?v=20261130-navbar-r2';
 import { RecentGamesPicker } from './recent-games.js?v=20261130-i18n-r2';
 import { CHESS_PIECES_SVG } from './chess-pieces.js';
 import { parseFenBoard } from './share-card.js?v=20261130-i18n-r2';
@@ -34,7 +34,7 @@ import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { PositionAnalysis } from './position-analysis.js?v=20261130-ux-r2';
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { soundEffects } from './sound-effects.js?v=20261025-v115';
-import { boardShortcut, bindBoardWheel, playNavigationSound } from './board-controls.js?v=20261130-ux-r2';
+import { boardShortcut, bindBoardWheel, playNavigationSound } from './board-controls.js?v=20261130-navbar-r2';
 import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-ux-r2';
 import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
@@ -430,6 +430,33 @@ class AnalysisStudioApp {
       }
     });
     this.el.settingsDialog.addEventListener('close', () => this.el.btnSettings.focus());
+    const navbar = document.querySelector('.studio-navbar');
+    const navMore = document.getElementById('btn-nav-more');
+    const setNavMore = (open, restoreFocus = false) => {
+      if (!navbar || !navMore) return;
+      navbar.classList.toggle('nav-more-open', open);
+      navMore.setAttribute('aria-expanded', String(open));
+      if (!open && restoreFocus) navMore.focus();
+    };
+    navMore?.addEventListener('click', () => {
+      setNavMore(!navbar?.classList.contains('nav-more-open'));
+    });
+    navbar?.addEventListener('click', event => {
+      if (!navbar.classList.contains('nav-more-open')) return;
+      const item = event.target.closest('button, a');
+      if (item && item !== navMore) setNavMore(false);
+    });
+    document.addEventListener('click', event => {
+      if (navbar?.classList.contains('nav-more-open') && !navbar.contains(event.target)) {
+        setNavMore(false);
+      }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && navbar?.classList.contains('nav-more-open')) {
+        event.preventDefault();
+        setNavMore(false, true);
+      }
+    });
     this.el.positionDepth.addEventListener('change', () => savePreferences({ studio_max_depth: Number(this.el.positionDepth.value) }));
     this.el.reviewMode.addEventListener('change', () => savePreferences({ studio_review_mode: this.el.reviewMode.value }));
     for (const [id, , preference] of POSITION_TOGGLES) {
