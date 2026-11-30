@@ -1,4 +1,4 @@
-import { t, getLang } from './i18n.js?v=20261130-ux-r2';
+import { t, getLang } from './i18n.js?v=20261130-lang-dock';
 import { drawShareBoard, parseFenBoard, parseUciSquares, prepareShareBoards, readStudioShareBoard } from './share-card.js?v=20261130-i18n-r2';
 import { summarizeCheckupOverview } from './checkup-insights.js?v=20261130-ux-r2';
 import { CHECKUP_CLOSE_LOG_GAP } from './checkup-fit.js?v=20261124-checkup-cards-r2';

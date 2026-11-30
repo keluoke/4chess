@@ -48,7 +48,7 @@ export function onLanguageChange(fn) {
   return () => listeners.delete(fn);
 }
 
-export function applyTranslations() {
+export function applyTranslations({ persist = false } = {}) {
   document.documentElement.lang = htmlLangFor(currentLang);
 
   const reviewGuide = document.getElementById('studio-review-guide');
@@ -120,7 +120,7 @@ export function applyTranslations() {
 
   listeners.forEach((fn) => {
     try {
-      fn(currentLang);
+      fn(currentLang, { persist });
     } catch (e) {
       console.warn('[i18n] listener error:', e);
     }
@@ -156,7 +156,7 @@ export async function setLanguage(lang, { persist = true } = {}) {
       } catch (e) {}
     }
   }
-  applyTranslations();
+  applyTranslations({ persist });
   return true;
 }
 
@@ -208,10 +208,10 @@ export async function initI18n() {
     chrome.storage.local.get([STORAGE_KEY], (res) => {
       const extLang = normalizeLocale(res?.[STORAGE_KEY]);
       if (!explicitUrlLang && extLang && extLang !== currentLang) {
-        void setLanguage(extLang);
+        void setLanguage(extLang, { persist: false });
       }
     });
   }
 
-  applyTranslations();
+  applyTranslations({ persist: false });
 }

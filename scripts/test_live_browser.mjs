@@ -808,6 +808,24 @@ try {
   assert.equal(await langPage.evaluate(() => document.documentElement.lang), 'fr');
   assert.equal(await langPage.evaluate(() => new URLSearchParams(location.search).get('lang')), 'fr');
   assert.equal(await langPage.evaluate(() => localStorage.getItem('maia3_lang')), 'fr');
+  // After manual switch to pl, external preference change to it still syncs the live page.
+  await langPage.locator('#language').selectOption('pl');
+  await langPage.waitForFunction(() => document.documentElement.lang === 'pl');
+  await langPage.evaluate(() => {
+    const next = JSON.stringify({ ...JSON.parse(localStorage.getItem('diverge_preferences') || '{}'), maia3_lang: 'it' });
+    localStorage.setItem('diverge_preferences', next);
+    localStorage.setItem('maia3_lang', 'it');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'diverge_preferences', newValue: next }));
+  });
+  await langPage.waitForFunction(() => document.documentElement.lang === 'it');
+  // Explicit ?lang=fr stays locked without overwriting global preference.
+  const lockedLangPage = await langCtx.newPage();
+  await lockedLangPage.goto(origin + '/live/?lang=fr');
+  await lockedLangPage.waitForFunction(() => document.documentElement.lang === 'fr');
+  await lockedLangPage.waitForTimeout(100);
+  assert.equal(await lockedLangPage.evaluate(() => document.documentElement.lang), 'fr');
+  assert.equal(await lockedLangPage.evaluate(() => localStorage.getItem('maia3_lang')), 'it');
+  await lockedLangPage.close();
   await langCtx.close();
 
   let phase = 'intermission';

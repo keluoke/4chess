@@ -4,7 +4,7 @@
  * Implements Network-First for entry HTML and Cache-First for static assets.
  */
 
-const CACHE_NAME = '4chess-review-20261130-navbar-r2';
+const CACHE_NAME = '4chess-review-20261130-lang-dock';
 
 // Exact URLs used by the workbench and its local workers. The Pages build validates this list.
 const STATIC_ASSETS = [
@@ -12,7 +12,7 @@ const STATIC_ASSETS = [
   "./shared.html",
   "./challenge.html",
   "./live-entry.js?v=20261124",
-  "./shared-review.js?v=20261130-ux-r2",
+  "./shared-review.js?v=20261130-lang-dock",
   "./review-share.css?v=20261125-poster-focus",
   "./review-share.js?v=20261130-navbar-r2",
   "./review-snapshot.js?v=20261130-ux-r2",
@@ -28,7 +28,7 @@ const STATIC_ASSETS = [
   "../ui/fonts/InterVariable.woff2?v=4.1",
   "./workbench.css?v=20261130-navbar-r2",
   "../ui/theme.js?v=20261130-i18n-r2",
-  "./analysis.js?v=20261130-navbar-r2",
+  "./analysis.js?v=20261130-lang-dock",
   "./recent-games.js?v=20261130-i18n-r2",
   "./board-controls.js?v=20261130-navbar-r2",
   "../ui/studio-controls.svg",
@@ -40,7 +40,7 @@ const STATIC_ASSETS = [
   "./mistake-bank.js?v=20261124-intuition-labels",
   "./checkup-runner.js?v=20261130-i18n-r2",
   "./checkup-archives.js?v=20261130-ux-r2",
-  "./checkup-analysis.js?v=20261130-ux-r2",
+  "./checkup-analysis.js?v=20261130-lang-dock",
   "./checkup-insights.js?v=20261130-ux-r2",
   "./checkup-fit.js?v=20261124-checkup-cards-r2",
   "./checkup-fit-view.js?v=20261130-ux-r2",
@@ -59,11 +59,11 @@ const STATIC_ASSETS = [
   "./board-ui.js?v=20261124-divergence-cards",
   "./chess-pieces.js",
   "./eval-chart.js?v=20261130-ux-brilliant",
-  "./i18n.js?v=20261130-ux-r2",
+  "./i18n.js?v=20261130-lang-dock",
   "./intuition-review.js?v=20261128-review-fixes",
   "./maia-elo-trend.js?v=20261125-position-poster",
   "./maia-trend-geometry.js",
-  "./position-analysis.js?v=20261130-ux-r2",
+  "./position-analysis.js?v=20261130-lang-dock",
   "./review-explorer.js?v=20261130-ux-brilliant",
   "./review-practice.js?v=20261125-trend-lines",
   "./review-overview.js?v=20261130-ux-brilliant",

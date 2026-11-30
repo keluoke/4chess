@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=20261130-ux-r2';
+import { t } from './i18n.js?v=20261130-lang-dock';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { retryVerdict, canPractice } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { legalVariation } from '../engine/position-lines.js';

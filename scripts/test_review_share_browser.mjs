@@ -202,6 +202,32 @@ try {
   await view.getByText('无法打开这份复盘，请让分享者重新复制链接。', { exact: true }).waitFor();
   assert(await view.locator('#snapshot-report').isHidden());
 
+  // Shared review defaults to global preference when URL has no lang, and switches locally without mutating global preference.
+  const localShareCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const localShare = await localShareCtx.newPage();
+  await localShare.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded_it')) {
+      sessionStorage.setItem('seeded_it', '1');
+      localStorage.setItem('maia3_lang', 'it');
+      localStorage.setItem('diverge_preferences', JSON.stringify({ maia3_lang: 'it' }));
+    }
+  });
+  const noLangUrl = new URL(shared.href);
+  noLangUrl.searchParams.delete('lang');
+  const hp = new URLSearchParams(noLangUrl.hash.slice(1));
+  hp.delete('lang');
+  noLangUrl.hash = hp.toString();
+  await localShare.goto(origin + noLangUrl.pathname + noLangUrl.hash);
+  await localShare.locator('#snapshot-report').waitFor();
+  await localShare.waitForFunction(() => document.documentElement.lang === 'it');
+  await localShare.locator('#snapshot-lang').selectOption('ru');
+  await localShare.waitForFunction(() => document.documentElement.lang === 'ru');
+  assert.equal(await localShare.evaluate(() => localStorage.getItem('maia3_lang')), 'it', 'Shared review local switch must not mutate global maia3_lang');
+  await localShare.reload();
+  await localShare.waitForFunction(() => document.documentElement.lang === 'ru');
+  assert.equal(await localShare.evaluate(() => localStorage.getItem('maia3_lang')), 'it');
+  await localShareCtx.close();
+
   // Verify unsorted keyPlies navigation order + brilliant sacrifice display in shared.html
   const brilliantUrl = await view.evaluate(async basePath => {
     const { encodeReviewSnapshot } = await import('./review-snapshot.js?v=20261130-ux-r2');

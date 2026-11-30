@@ -1,4 +1,4 @@
-import { t } from './i18n.js?v=20261130-ux-r2';
+import { t } from './i18n.js?v=20261130-lang-dock';
 import { REVIEW_QUALITIES, reviewCounts, selectReviewMoves, canPractice } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 
 const byId = id => document.getElementById(id);

@@ -1,4 +1,4 @@
-import { t, getLang } from './i18n.js?v=20261130-ux-r2';
+import { t, getLang } from './i18n.js?v=20261130-lang-dock';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { parseFenBoard, parseUciSquares, drawShareBoard, prepareShareBoards, readStudioShareBoard } from './share-card.js?v=20261130-i18n-r2';
 import { encodeReviewSnapshot, makeReviewSnapshot, publicGameLink, restoreReviewSnapshot, reviewStoryRows, reviewStoryText,

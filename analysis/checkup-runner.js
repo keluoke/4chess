@@ -1,12 +1,12 @@
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { accountKey, checkupReportMatchesAccount, normalizeAccount, normalizeAlias, trapId } from './study-store.js?v=20261124-checkup-cards-r2';
-import { getLang, t } from './i18n.js?v=20261130-ux-r2';
+import { getLang, t } from './i18n.js?v=20261130-lang-dock';
 import { intlLocaleFor } from '../i18n/registry.js?v=20261130-i18n-r2';
 import {
   MAX_LOCAL_GAMES, checkupReplayUrl, checkupSourceType, detectBatchPlayer, fetchChesscomRecentGames,
   fetchLichessRecentGames, parsePgnMeta, splitMultiPgn, suggestCheckupPlayer
 } from './checkup-archives.js?v=20261130-ux-r2';
-import { checkupEvidenceBase, runIntuitionCheckup } from './checkup-analysis.js?v=20261130-ux-r2';
+import { checkupEvidenceBase, runIntuitionCheckup } from './checkup-analysis.js?v=20261130-lang-dock';
 import {
   CHECKUP_ELOS, OVERVIEW_GAME_LIMIT, buildCheckupFitWindow, buildCheckupWindow,
   checkupFitForSpeed, checkupReportStability, checkupTrend, prepareCheckupOverview
@@ -24,7 +24,7 @@ export {
   checkupGameContext, checkupSourceType, detectBatchPlayer, fetchChesscomRecentGames, fetchLichessRecentGames,
   parsePgnMeta, splitMultiPgn, suggestCheckupPlayer
 } from './checkup-archives.js?v=20261130-ux-r2';
-export { runIntuitionCheckup } from './checkup-analysis.js?v=20261130-ux-r2';
+export { runIntuitionCheckup } from './checkup-analysis.js?v=20261130-lang-dock';
 export { CHECKUP_ELOS } from './checkup-insights.js?v=20261130-ux-r2';
 
 const TRAP_TOPICS = ['tempting', 'recapture', 'endgameAdvantage'];

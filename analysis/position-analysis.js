@@ -1,5 +1,5 @@
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
-import { t } from './i18n.js?v=20261130-ux-r2';
+import { t } from './i18n.js?v=20261130-lang-dock';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { MaiaEloTrend } from './maia-elo-trend.js?v=20261125-position-poster';
 

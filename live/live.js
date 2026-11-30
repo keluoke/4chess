@@ -26,6 +26,7 @@ if (!savedLang) {
 let lang = resolveLocale({ urlLang, savedLang });
 let liveLangEpoch = 0;
 let userSwitchedLang = false;
+let lastSyncedPrefLang = null;
 await Promise.all([
   loadNamespace('live', lang),
   loadNamespace('common', lang)
@@ -650,8 +651,14 @@ function paintEngineStatus() {
 
 function applyPreferences() {
   const saved = getSavedPreferences();
-  if (!urlLang && !userSwitchedLang && saved.maia3_lang && saved.maia3_lang !== lang) {
-    void switchLiveLanguage(saved.maia3_lang, { persist: false, updateUrl: false });
+  const prefLang = normalizeLocale(saved.maia3_lang);
+  const initialUrlLocked = !!urlLang && !userSwitchedLang;
+  if (prefLang && prefLang !== lastSyncedPrefLang) {
+    lastSyncedPrefLang = prefLang;
+    if (!initialUrlLocked && prefLang !== lang) {
+      const hasUrlLang = new URL(location.href).searchParams.has('lang');
+      void switchLiveLanguage(prefLang, { persist: false, updateUrl: userSwitchedLang || hasUrlLang });
+    }
   }
   if (typeof saved.diverge_sound_enabled === 'boolean' && soundEffects.enabled !== saved.diverge_sound_enabled) {
     soundEffects.enabled = saved.diverge_sound_enabled;
@@ -1084,7 +1091,10 @@ const switchLiveLanguage = async (next, { persist = true, updateUrl = true } = {
     return;
   }
   lang = code;
-  if (persist) void savePreferences({ maia3_lang: code });
+  if (persist) {
+    lastSyncedPrefLang = code;
+    void savePreferences({ maia3_lang: code });
+  }
   if (updateUrl) {
     try {
       const url = new URL(location.href);

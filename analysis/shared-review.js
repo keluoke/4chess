@@ -1,8 +1,9 @@
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
 import { boardShortcut, bindBoardWheel } from './board-controls.js?v=20261130-navbar-r2';
 import { EvalChart } from './eval-chart.js?v=20261130-ux-brilliant';
-import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261130-ux-r2';
+import { t, initI18n, getLang, setLanguage } from './i18n.js?v=20261130-lang-dock';
 import { normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n-r2';
+import { initializePreferences, getPreferences } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { decodeReviewSnapshot, reviewStoryRows } from './review-snapshot.js?v=20261130-ux-r2';
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
@@ -247,8 +248,14 @@ window.addEventListener('hashchange', () => location.reload());
 const urlSearch = new URLSearchParams(location.search);
 const urlHash = new URLSearchParams(location.hash.slice(1));
 const explicitLang = normalizeLocale(urlHash.get('lang') || urlSearch.get('lang'));
+if (!explicitLang) await initializePreferences();
 await initI18n();
-if (explicitLang && explicitLang !== getLang()) await setLanguage(explicitLang, { persist: false });
+if (explicitLang) {
+  if (explicitLang !== getLang()) await setLanguage(explicitLang, { persist: false });
+} else {
+  const prefLang = normalizeLocale(getPreferences().maia3_lang);
+  if (prefLang && prefLang !== getLang()) await setLanguage(prefLang, { persist: false });
+}
 syncSnapshotHeader();
 
 let loadedReport = null;
@@ -260,7 +267,7 @@ if (langBtn) {
     if (!normalized) return;
     const epoch = ++snapshotLangEpoch;
     const prev = getViewState?.();
-    const ok = await setLanguage(normalized, { persist: true });
+    const ok = await setLanguage(normalized, { persist: false });
     if (!ok || epoch !== snapshotLangEpoch) {
       syncSnapshotHeader();
       return;

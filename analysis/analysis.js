@@ -31,11 +31,12 @@ import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-ux-r2';
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
 import { EvalChart } from './eval-chart.js?v=20261130-ux-brilliant';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
-import { PositionAnalysis } from './position-analysis.js?v=20261130-ux-r2';
+import { PositionAnalysis } from './position-analysis.js?v=20261130-lang-dock';
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { soundEffects } from './sound-effects.js?v=20261025-v115';
 import { boardShortcut, bindBoardWheel, playNavigationSound } from './board-controls.js?v=20261130-navbar-r2';
-import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-ux-r2';
+import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-lang-dock';
+import { normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
 
@@ -106,11 +107,28 @@ class AnalysisStudioApp {
     this.settings = {};
 
     this.initElements();
-    applyTranslations();
-    onLanguageChange(() => {
-      this.lastAppliedLang = getLang();
+    const startupUrl = new URL(location.href);
+    const startupHash = new URLSearchParams(startupUrl.hash.slice(1));
+    this.urlLangOverride = normalizeLocale(startupHash.get('lang') || startupUrl.searchParams.get('lang'));
+    this.lastAppliedLang = getPreferences().maia3_lang;
+    applyTranslations({ persist: false });
+    onLanguageChange((_lang, meta) => {
+      if (meta?.persist && !this.applyingPreferences) {
+        this.urlLangOverride = null;
+        this.lastAppliedLang = getLang();
+        try {
+          const cur = new URL(location.href);
+          const hp = new URLSearchParams(cur.hash.slice(1));
+          if (cur.searchParams.has('lang') || hp.has('lang')) {
+            cur.searchParams.delete('lang');
+            hp.delete('lang');
+            cur.hash = hp.toString();
+            history.replaceState(history.state, '', cur);
+          }
+        } catch {}
+        savePreferences({ maia3_lang: getLang() });
+      }
       this.refreshAfterLanguageChange();
-      if (!this.applyingPreferences) savePreferences({ maia3_lang: getLang() });
     });
 
     this.initEngines();
@@ -2472,11 +2490,11 @@ class AnalysisStudioApp {
       const calculate = eloChanged || this.settings.heatmap !== prefs.showHeatmap || this.positionMaxDepth !== prefs.studio_max_depth;
       this.reviewMode = prefs.studio_review_mode;
       this.el.reviewMode.value = this.reviewMode;
-      if (prefs.maia3_lang !== this.lastAppliedLang && getLang() !== prefs.maia3_lang) {
+      if (prefs.maia3_lang && prefs.maia3_lang !== this.lastAppliedLang) {
         this.lastAppliedLang = prefs.maia3_lang;
-        void setLanguage(prefs.maia3_lang);
-      } else {
-        this.lastAppliedLang = prefs.maia3_lang;
+        if (!this.urlLangOverride && getLang() !== prefs.maia3_lang) {
+          void setLanguage(prefs.maia3_lang, { persist: false });
+        }
       }
       this.setSessionElo(effectiveElo);
       for (const [id, key, preference] of POSITION_TOGGLES) {
@@ -2757,16 +2775,16 @@ async function initApp() {
   const intent = {};
   if (value('sf')) intent.stockfishVariant = value('sf');
   if (value('maia')) intent.maiaVariant = value('maia');
-  if (value('lang')) intent.maia3_lang = value('lang');
   if (Object.keys(intent).length) {
     await savePreferences(intent);
-    for (const key of ['sf', 'maia', 'lang']) { url.searchParams.delete(key); hash.delete(key); }
+    for (const key of ['sf', 'maia']) { url.searchParams.delete(key); hash.delete(key); }
     url.hash = hash.toString(); history.replaceState(history.state, '', url);
   }
+  const explicitUrlLang = normalizeLocale(value('lang'));
   const scanToken = hash.get('scan');
   await initI18n();
-  if ((scanToken || (preferencesLinked() && !value('lang'))) && getLang() !== getPreferences().maia3_lang) {
-    await setLanguage(getPreferences().maia3_lang);
+  if (!explicitUrlLang && (scanToken || preferencesLinked()) && getLang() !== getPreferences().maia3_lang) {
+    await setLanguage(getPreferences().maia3_lang, { persist: false });
   }
   let scanRevoked = false;
   if (!await authorizeScan(

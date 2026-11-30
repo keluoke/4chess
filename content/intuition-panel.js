@@ -265,11 +265,20 @@ export class IntuitionPanel {
     this.setupFabEvents();
     this.sizeObserver = new ResizeObserver(() => this.syncPanelSize());
     this.sizeObserver.observe(this.container);
+    this._adObserved = new Set();
+    this._fitRaf = 0;
+    this.adObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.scheduleFitPanel()) : null;
     this.fitPanel();
-    this.layoutObserver = new MutationObserver(() => { if (!this.userPositioned) this.fitPanel(); });
-    this.layoutObserver.observe(document.body || document.documentElement, { childList: true, subtree: true });
-    window.addEventListener('resize', () => this.fitPanel());
-    window.addEventListener('scroll', () => { if (!this.userPositioned) this.fitPanel(); }, { passive: true });
+    this.layoutObserver = new MutationObserver((mutations) => {
+      if (this.userPositioned || this.expandedForSpace) return;
+      if (mutations.every(m => this.container.contains(m.target) || this.fab?.contains(m.target))) return;
+      this.scheduleFitPanel();
+    });
+    this.layoutObserver.observe(document.body || document.documentElement, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden']
+    });
+    window.addEventListener('resize', () => this.scheduleFitPanel());
+    window.addEventListener('scroll', () => { if (!this.userPositioned) this.scheduleFitPanel(); }, { passive: true });
   }
 
   renderSkeleton() {
@@ -674,21 +683,139 @@ export class IntuitionPanel {
     });
   }
 
+  scheduleFitPanel() {
+    if (this._fitRaf) return;
+    const raf = globalThis.requestAnimationFrame || (fn => setTimeout(fn, 16));
+    this._fitRaf = raf(() => {
+      this._fitRaf = 0;
+      this.fitPanel();
+    });
+  }
+
+  resolveChessComCover() {
+    const validRect = el => {
+      if (!el || this.container?.contains(el) || this.fab?.contains(el)) return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? r : null;
+    };
+    const boardEl = document.querySelector('wc-chess-board, chess-board, .board-layout-chessboard');
+    const boardRect = validRect(boardEl);
+    const sidebarEl = document.querySelector('#board-layout-sidebar, .board-layout-sidebar, .sidebar-component, [class*="board-layout-sidebar"]');
+    const sidebarCandidate = validRect(sidebarEl);
+    const sidebarRect = sidebarCandidate && sidebarCandidate.width >= 200 && sidebarCandidate.height >= 250 &&
+      sidebarCandidate.top < innerHeight && sidebarCandidate.bottom > 0 ? sidebarCandidate : null;
+
+    const adSelector = '[id^="google_ads_iframe"], [id^="div-gpt-ad"], [data-ad-slot], [data-ad-unit], .ad-slot, .ad-container, .board-layout-ad, .sidebar-ad, #sidebar-ad, [class*="board-layout-ad"], [class*="ad-wrapper"], [class*="skyscraper-ad"], [class*="remove-ads"]';
+    const removeAdsSelector = 'a[href*="membership"], a[href*="upgrade"], button[class*="remove-ads"], [class*="remove-ads"], [data-cy*="remove-ads"]';
+    const adMetaRe = /ad|gpt|sponsor|promo|banner|skyscraper|rail|remove-ads/i;
+    const rightOfAnchors = r => (!boardRect || r.left >= boardRect.right - 16) && (!sidebarRect || r.left >= sidebarRect.right - 16);
+
+    const outerSet = new Set();
+    for (const node of document.querySelectorAll(adSelector)) {
+      if (this.container?.contains(node) || this.fab?.contains(node)) continue;
+      let current = node;
+      for (let depth = 0; depth < 4 && current.parentElement; depth++) {
+        const parent = current.parentElement;
+        if (parent === document.body || parent === document.documentElement) break;
+        if ((boardEl && parent.contains(boardEl)) || (sidebarEl && parent.contains(sidebarEl))) break;
+        const pr = validRect(parent);
+        if (!pr || !rightOfAnchors(pr) || pr.width < 140 || pr.width > 480 || pr.height < 160) break;
+        const meta = `${parent.id || ''} ${typeof parent.className === 'string' ? parent.className : ''}`;
+        if (!adMetaRe.test(meta) && !parent.querySelector(removeAdsSelector)) break;
+        current = parent;
+      }
+      outerSet.add(current);
+    }
+
+    const matchedContainers = [];
+    let adUnion = null;
+    for (const el of outerSet) {
+      const r = validRect(el);
+      if (!r || !rightOfAnchors(r)) continue;
+      if (r.width < 140 || r.width > 480 || r.height < 160) continue;
+      if (r.left >= innerWidth - 40 || r.right > innerWidth + 8 || r.bottom <= 12 || r.top >= innerHeight - 12) continue;
+      matchedContainers.push(el);
+      adUnion = adUnion
+        ? { left: Math.min(adUnion.left, r.left), top: Math.min(adUnion.top, r.top), right: Math.max(adUnion.right, r.right), bottom: Math.max(adUnion.bottom, r.bottom) }
+        : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    }
+
+    if (adUnion) {
+      for (const btn of document.querySelectorAll(removeAdsSelector)) {
+        const r = validRect(btn);
+        if (!r || !rightOfAnchors(r) || r.height > 90) continue;
+        if (r.right > adUnion.left - 16 && r.left < adUnion.right + 16 && r.top >= adUnion.top - 16 && r.top <= adUnion.bottom + 90) {
+          adUnion = {
+            left: Math.min(adUnion.left, r.left),
+            top: Math.min(adUnion.top, r.top),
+            right: Math.max(adUnion.right, r.right),
+            bottom: Math.max(adUnion.bottom, r.bottom)
+          };
+          matchedContainers.push(btn);
+        }
+      }
+    }
+
+    // Primary mode — Right-Rail Dock (Option B)
+    if (sidebarRect && innerWidth - sidebarRect.right >= 260) {
+      const minLeft = sidebarRect.right + 8;
+      let left = adUnion ? Math.max(minLeft, Math.min(adUnion.left, innerWidth - 340 - 12)) : sidebarRect.right + 12;
+      let rightEdge = adUnion ? Math.min(innerWidth - 12, Math.max(adUnion.right, left + 320)) : Math.min(innerWidth - 12, left + 340);
+      let width = Math.max(260, Math.min(440, rightEdge - left));
+      if (adUnion && left + width < adUnion.right) {
+        left = Math.max(minLeft, Math.min(left, adUnion.right - width));
+        width = Math.max(width, Math.min(460, innerWidth - left - 12, adUnion.right - left));
+      }
+      const top = Math.max(12, adUnion ? Math.min(sidebarRect.top, adUnion.top) : sidebarRect.top);
+      const height = Math.max(200, (innerHeight - 12) - top);
+      return { left, top, width, height, observe: [sidebarEl, ...matchedContainers] };
+    }
+
+    // Fallback mode — Outer Ad Union Cover (Option A)
+    if (adUnion) {
+      const rawWidth = adUnion.right - adUnion.left;
+      const anchorMinLeft = Math.max(12, boardRect ? boardRect.right + 4 : 12, sidebarRect ? sidebarRect.right + 4 : 12);
+      let left = adUnion.left;
+      let width = rawWidth;
+      if (width < 250) {
+        width = Math.min(300, innerWidth - 24);
+        left = Math.max(anchorMinLeft, Math.min(adUnion.left, innerWidth - width - 12));
+      }
+      width = Math.min(width, innerWidth - 24);
+      left = Math.max(12, Math.min(left, innerWidth - width - 12));
+      const top = Math.max(12, adUnion.top);
+      const bottom = Math.min(innerHeight - 12, adUnion.bottom);
+      const height = Math.max(160, bottom - top);
+      return { left, top, width, height, observe: matchedContainers };
+    }
+
+    return null;
+  }
+
   fitPanel() {
     if (!this.container) return;
     let width = 320, height = 460;
     delete this.container.dataset.adCover;
+    let observed = [];
     if (!this.userPositioned && !this.expandedForSpace && location.hostname.includes('chess.com')) {
-      const board = document.querySelector('wc-chess-board, chess-board, .board-layout-chessboard')?.getBoundingClientRect();
-      const ad = [...document.querySelectorAll('[id^="google_ads_iframe"], [id^="div-gpt-ad"], [data-ad-slot], .ad-slot, .ad-container, .board-layout-ad')].find(el => {
-        const r = el.getBoundingClientRect(); return r.width >= 250 && r.width <= 420 && r.height >= 200 && r.height <= 800 && r.right <= innerWidth && r.top < innerHeight && (!board || r.left >= board.right - 8);
-      });
-      if (ad) {
+      const cover = this.resolveChessComCover();
+      if (cover) {
         this.container.dataset.adCover = 'true';
-        const r = ad.getBoundingClientRect(); width = r.width; height = r.height;
-        this.container.style.left = Math.max(12, r.left) + 'px';
-        this.container.style.top = Math.max(12, r.top) + 'px';
+        width = cover.width;
+        height = cover.height;
+        observed = cover.observe || [];
+        this.container.style.left = Math.max(12, cover.left) + 'px';
+        this.container.style.top = Math.max(12, cover.top) + 'px';
         this.container.style.right = 'auto';
+      }
+    }
+    if (this.adObserver) {
+      const nextSet = new Set(observed.filter(Boolean));
+      const same = nextSet.size === this._adObserved.size && [...nextSet].every(el => this._adObserved.has(el));
+      if (!same) {
+        this.adObserver.disconnect();
+        this._adObserved = nextSet;
+        for (const el of nextSet) this.adObserver.observe(el);
       }
     }
     width = Math.min(width, innerWidth - 24); height = Math.min(height, innerHeight - 24);

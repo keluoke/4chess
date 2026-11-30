@@ -444,11 +444,35 @@ try {
   await lichess.waitForFunction(()=>document.querySelector('#maia3-intuition-panel').dataset.fairPlayLocked==='false');
   assert.doesNotMatch(await lichess.locator('#maia-turn-pill').innerText(),/对局中|Live|Locked/i);
 
+  // Test Chess.com Option C right-rail docking + outer ad & Remove Ads coverage + dynamic resize.
+  await extensionContext.route('https://www.chess.com/play/online-dock', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html><body style="margin:0"><wc-chess-board style="display:block;position:absolute;left:40px;top:40px;width:520px;height:520px"></wc-chess-board><div class="board-layout-sidebar" style="position:absolute;left:580px;top:40px;width:320px;height:520px"></div><div id="ad-outer" class="board-layout-ad" style="position:absolute;left:920px;top:40px;width:300px;height:560px"><div id="google_ads_iframe_1" style="width:300px;height:500px"></div><a class="remove-ads" href="/membership" style="display:block;height:40px">Remove Ads</a></div><div class="move-list-result">1-0</div></body></html>`
+  }));
+  const dockPage = await extensionContext.newPage();
+  await dockPage.setViewportSize({ width: 1360, height: 960 });
+  await dockPage.goto('https://www.chess.com/play/online-dock');
+  await dockPage.locator('#maia3-intuition-panel').waitFor();
+  await dockPage.waitForFunction(() => document.querySelector('#maia3-intuition-panel')?.dataset.adCover === 'true');
+  const dockCheck = await dockPage.evaluate(() => {
+    const p = document.querySelector('#maia3-intuition-panel').getBoundingClientRect();
+    const s = document.querySelector('.board-layout-sidebar').getBoundingClientRect();
+    const a = document.querySelector('#ad-outer').getBoundingClientRect();
+    const r = document.querySelector('.remove-ads').getBoundingClientRect();
+    return { noOverlap: p.left >= s.right, coversLeft: p.left <= a.left + 1, coversRight: p.right >= a.right - 1, coversTop: p.top <= a.top + 1, coversBottom: p.bottom >= r.bottom - 1 };
+  });
+  assert.deepEqual(dockCheck, { noOverlap: true, coversLeft: true, coversRight: true, coversTop: true, coversBottom: true }, 'Option C covers outer ad + Remove Ads without overlapping sidebar');
+  await dockPage.evaluate(() => { document.querySelector('#ad-outer').style.height = '860px'; });
+  await dockPage.waitForFunction(() => document.querySelector('#maia3-intuition-panel').getBoundingClientRect().bottom >= 890);
+  await dockPage.close();
+
   // Exercise saved preferences and arrows in the packaged studio, with representative legal results.
-  await worker.evaluate(() => chrome.storage.local.set({ showArrows: false, showStockfishArrows: true }));
+  await worker.evaluate(() => chrome.storage.local.set({ showArrows: false, showStockfishArrows: true, maia3_lang: 'it' }));
   const studio = await extensionContext.newPage();
   await studio.goto(`chrome-extension://${id}/analysis/index.html?lang=en`);
   await studio.waitForFunction(() => !!window.__maiaStudioApp?.positionAnalysis.active);
+  assert.equal(await studio.evaluate(() => document.documentElement.lang), 'en', '?lang=en displays English');
+  assert.equal((await worker.evaluate(() => chrome.storage.local.get('maia3_lang'))).maia3_lang, 'it', '?lang=en does not overwrite global chrome.storage maia3_lang');
   await studio.evaluate(() => {
     const analysis = window.__maiaStudioApp.positionAnalysis;
     analysis.active.entry.sf = { bestMove: { uci: 'e2e4' }, scoreCp: 30, depth: 10 };
@@ -500,6 +524,10 @@ try {
   await studio.locator('#btn-settings').click();
   assert.equal(await maiaSwitch.isChecked(), true);
   assert.equal(await sfSwitch.isChecked(), false);
+  await studio.locator('#btn-lang-toggle').selectOption('fr');
+  await studio.waitForFunction(() => document.documentElement.lang === 'fr');
+  await host.waitForFunction(() => document.querySelector('#maia3-intuition-panel')?.lang === 'fr');
+  assert.equal((await worker.evaluate(() => chrome.storage.local.get('maia3_lang'))).maia3_lang, 'fr', 'Explicitly switching Studio language updates global preference');
 
   assert.equal(protectedModelRequests,0,'Protected and no-readable-FEN fixtures must not download a model');
   results.extension={version,id,loaded:true,liveLock:true,conclusion:true,dismiss:true,refresh:true,lockMs,unknownAndLobbyCopy:true,lichessUnlock:true,independentArrowSettings:true,protectedModelRequests};

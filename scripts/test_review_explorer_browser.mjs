@@ -503,7 +503,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(async () => {
     const app = __maiaStudioApp;
-    const { setLanguage } = await import('/analysis/i18n.js?v=20261130-ux-r2');
+    const { setLanguage } = await import('/analysis/i18n.js?v=20261130-lang-dock');
     await setLanguage('en');
     window.aiCalls = { probes: 0, creates: 0, prompts: 0, gamePrompts: 0, aborts: 0, childDestroys: 0, rootDestroys: 0, availability: 'downloadable' };
     Object.defineProperty(globalThis, 'LanguageModel', { configurable: true, value: {
@@ -730,7 +730,7 @@ try {
   assert.deepEqual(await readSession(incoming), [4, 'black', 1400, 'b', 'b']);
   assert.match(await incoming.locator('#meta-white').textContent(), /100%20/);
   assert.match(await incoming.locator('#studio-elo-hint').textContent(), /黑方 PGN 评分 1412.*Maia 1400/);
-  assert.equal(new URL(incoming.url()).hash, '');
+  assert.equal(new URL(incoming.url()).hash, '#lang=zh');
   await incoming.evaluate(() => {
     const app = __maiaStudioApp;
     app.pauseWholeReview();

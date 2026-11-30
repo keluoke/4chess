@@ -1,4 +1,4 @@
-import { getLang, t } from './i18n.js?v=20261130-ux-r2';
+import { getLang, t } from './i18n.js?v=20261130-lang-dock';
 import { intuitionTrapFacts } from '../engine/chess-facts.js?v=20261118-summary-ai';
 import { canPractice, coreTurningPoints, intuitionKind, isKeyMoment, selectReviewMoves, selectReviewObservations } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { turningPointWording } from './review-commentary.js?v=20261124-intuition-labels';
