@@ -6,8 +6,8 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Coco`
-- **Base Commit**: `02bca0a` (v1.2.17)
-- **4chess.cc Online**: `/live/`、频道 API、配置预检和完赛复盘均已线上验收。采集 Worker 版本为 `5d9cf954-aeae-4f19-9726-b05682b0ce7a`。
+- **Base Commit**: `25af15a` (v1.2.17)
+- **4chess.cc Online**: 线上验证分块配置预检、手动切轮刷新、移动端跳转复盘和入口语言。采集 Worker 版本为 `8f22ca09-d987-499a-95e4-76fa7b8f0a5f`。
 - **Next / Open Items**:
   - 下一场真实赛事待核实授权棋谱和延迟策略。Lichess 赛事可按 [直播运营说明](../cloudflare/live/README.md) 通过运行时配置接入。直连 PGN 需要先配置核准来源。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
@@ -16,6 +16,12 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-01 · `Coco` · 处理 Gem 的直播评审
+- **Summary**: 修复分块请求转发、按 PGN 来源返回冷却时间和海报来源署名。手动选轮和选台写回地址栏，撤销试走保留练习状态。完赛台次轮转领取任务并保留棋王战优先级。入口统一复用语言注册表，移动首页在暂无赛事时隐藏入口。
+- **Commit**: `25af15a` 为评审修复，本交接提交同时包含移动首页空入口修复。
+- **Verification**: `npm test`、构建、Chromium 直播及回放回归、20 台预计算轮转通过。生产环境接受 HTTP/1.1 分块配置预检并发现 14 轮。线上手机视口验证切轮刷新保留选择、关键局面焦点和语言入口。外部 PGN 的 429、海报归属和多台调度在受控源上验证。
+- **Delivery**: `25af15a` 对应 [Pages 生产部署](https://b2e8b034.4chess-review.pages.dev) 和 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46604149610)。预计算 LaunchAgent 已重启并加载轮转逻辑。
 
 ### 2026-12-01 · `Coco` · 直播频道与完赛复盘
 - **Summary**: 首页、工作台和直播统一使用频道数据。首屏显示下一场时间，回看中保留当前局面。赛事配置支持预览、发布、多台和赛后到期清理。完赛页支持关键局面试走、PGN 下载和回到原步数的工作台跳转。
