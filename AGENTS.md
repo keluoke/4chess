@@ -1,10 +1,27 @@
 # Maia-3 Extension Agent Guidelines & Iron Laws (智能体开发铁律)
 
+## Multi-Agent 同一工作区交接铁律（`Gem` / `Coco` / `Ant`）
+
+本仓库由 `Gem`、`Coco`、`Ant` 三个代号协同迭代，共用本地工作区 `/Volumes/AI/coding/simoextension` 并直接交付到 `main`。
+
+### 1. 进场 4 步检查（开工前必做）
+1. 阅读本文件及 [docs/HANDOFF.md](docs/HANDOFF.md) 顶部状态。
+2. 执行 `git status` 与 `git fetch origin && git status -sb`，确认工作区干净且本地 `main` 与 `origin/main` 对齐。
+3. 若发现工作区有**未提交改动**、本地与 `origin/main` 分叉、或 `docs/HANDOFF.md` 中 `Status` 不是 `READY`，**必须保留现场并立即停手**，先向用户确认上一轮是否结束，禁止擅自覆盖或清理。
+4. 确认可接手后，直接在本工作区 `main` 上开始开发。
+
+### 2. 提交归属与退场交付（收尾必做）
+- **Git 提交署名规范**：保留现有 Git 作者不变，在每次 commit message 正文末尾附带一行标准 trailer：`Agent: Gem`、`Agent: Coco` 或 `Agent: Ant`。
+- **更新交接文档**：每轮交付时同步更新同一份 [docs/HANDOFF.md](docs/HANDOFF.md)（仅保留顶部当前状态与最近几轮索引），写清本轮改动、对应提交号、验证范围、`4chess.cc` 线上状态（如涉及）及待办事项，并将 `Status` 置为 `READY`。
+- **发布产物节制**：`manifest.json` 升版本、重新打包 `releases/*.zip`、更新 `chrome-web-store/SUBMISSION_CHECKLIST.md` 等发布动作，仅在用户明确要求发版时执行；日常迭代不顺手改版本号。
+
+---
+
 ## Git 交付铁律（默认交付到 `main`）
 
-- 本仓库的代码交付以相关提交进入远端 `main` 为完成条件。可以用独立 worktree 或 `codex/*` 分支开发。验证通过后，合并到 `main`、推送 `origin/main`，并核对远端 `main` 包含交付提交。
+- 本仓库的代码交付以相关提交进入远端 `main` 为完成条件。默认直接在原工作区 `main` 开发（若用户明确要求隔离，也可使用独立 worktree 或临时分支），验证通过后推送 `origin/main`，并核对远端 `main` 包含交付提交。
 - 用户明确要求只交付分支、等待审核或暂停合并时，按用户指定的范围交付。合并使用正常 Git 流程，保留其他工作区的未提交改动。
-- 交付影响 `4chess.cc` 时，核对该提交的 Cloudflare Pages 生产部署，并从线上页面验证本次改动。交付说明记录 `main` 提交号、测试结果和实际线上状态。
+- 交付影响 `4chess.cc` 时，核对该提交的 Cloudflare Pages 生产部署，并从线上页面验证本次改动。交付说明与 [docs/HANDOFF.md](docs/HANDOFF.md) 记录 `main` 提交号、测试结果和实际线上状态。
 
 ---
 
