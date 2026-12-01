@@ -159,10 +159,25 @@ function arrangeMoment() {
 
 const RESULTS = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
 const currentRound = () => state.event?.rounds.find(round => round.id === state.round);
+function syncRoundUrl(round, game) {
+  const url = new URL(location.href);
+  for (const key of ['event', 'round', 'game', 'ply', 'line', 'base']) url.searchParams.delete(key);
+  if (round) {
+    url.searchParams.set('event', eventId);
+    url.searchParams.set('round', round);
+    if (game) url.searchParams.set('game', game);
+    url.searchParams.set('orientation', board.orientation);
+  } else if (explicitEvent) {
+    url.searchParams.set('event', explicitEvent);
+  }
+  history.replaceState(history.state, '', url);
+}
+
 const selectRound = (id, game = null) => {
   state.followEvent = false;
-  state.initialPly = null;
-  state.initialVariation = null;
+  state.persistSelection = true;
+  state.initialPly = state.initialVariation = state.initialBase = null;
+  syncRoundUrl(id, game);
   chooseRound(id, game);
 };
 const roundName = round => eventId === 'wcc2026' && round.number ? t('game').replace('{n}', round.number) : round.name;
@@ -354,6 +369,9 @@ $('channel-schedule-calendar').onclick = showNextOnCalendar;
 $('channel-calendar').onclick = showNextOnCalendar;
 $('channel-follow').onclick = () => {
   state.followEvent = true;
+  state.persistSelection = false;
+  state.initialPly = state.initialVariation = state.initialBase = null;
+  syncRoundUrl(null, null);
   state.roundProblem = null;
   const round = activeRoundOf(state.event);
   if (round && round.id !== state.round) chooseRound(round.id);
@@ -372,7 +390,11 @@ $('channel-retry').onclick = () => {
   void pollChannel();
 };
 $('channel-board-select').onchange = event => selectRound(state.round, event.target.value);
-$('channel-review').onclick = () => $('live-review-title').focus();
+$('channel-review').onclick = () => {
+  const title = $('live-review-title');
+  title.focus({ preventScroll: true });
+  title.scrollIntoView({ block: 'nearest' });
+};
 
 
 function paintRoundRail(rounds) {
@@ -1197,7 +1219,8 @@ function chooseRound(round, game = null) {
 
 function retryDelay(response, normal) {
   const retry = Number(response?.headers.get('Retry-After'));
-  return Math.max(normal, Number.isFinite(retry) && retry > 0 ? Math.min(retry, 120) * 1000 : 0) + Math.random() * 1200;
+  const delay = Number.isFinite(retry) && retry > 0 ? retry * 1000 : 0;
+  return Math.min(2_147_483_647, Math.max(normal, delay) + Math.random() * 1200);
 }
 
 function switchEvent(id) {
@@ -1208,6 +1231,10 @@ function switchEvent(id) {
   state.eventBusy = false;
   state.event = state.eventTag = state.eventProblem = state.expiredSource = null;
   state.eventStale = false;
+  if (state.persistSelection) {
+    state.persistSelection = false;
+    syncRoundUrl(null, null);
+  }
   clearTimeout(state.eventTimer);
   chooseRound(null);
   if (id) void pollEvent();
@@ -1339,6 +1366,7 @@ async function pollRound() {
     if (!state.game && next.games?.length > 1) {
       state.game = next.gameId;
       state.roundTag = null;
+      if (state.persistSelection) syncRoundUrl(state.round, state.game);
     }
     const mainlineChanged = old && (old.gameId !== next.gameId || old.initialFen !== next.initialFen || old.moves.length !== next.moves.length ||
       next.moves.some((move, i) => old.moves[i]?.uci !== move.uci));
@@ -1412,7 +1440,7 @@ $('previous').onclick = () => jump(state.branch ? state.cursor : state.cursor - 
 $('next').onclick = () => jump(state.branch ? state.cursor : state.cursor + 1);
 $('play').onclick = togglePlayback;
 $('clear-notes').onclick = () => board.clearAnnotations();
-$('return-game').onclick = () => jump(state.cursor);
+$('return-game').onclick = () => jump(state.cursor, false, false, Boolean(state.reviewGuess));
 function toggleSound() {
   const enabled = soundEffects.toggle();
   paintSoundToggle();
@@ -1663,7 +1691,7 @@ function posterSpec(share, analysis, trend, moment) {
     blind, blindUci: enginePick?.uci, blindNote: t('posterBlindNote', locale),
     subtitle: [share.players, outlook].filter(Boolean).join(' · '),
     chartTitle: t('posterChart', locale), chartNote: t('posterChartNote', locale),
-    source: analysis.cloud ? 'Lichess Broadcast · Stockfish D' + analysis.depth + ' · Maia 79M' : undefined,
+    source: analysis.cloud ? [share.broadcastSource, 'Stockfish D' + analysis.depth, 'Maia 79M'].filter(Boolean).join(' · ') : undefined,
     scan: t(share.qrLink === share.link ? 'posterScan' : 'posterScanGame', locale),
     series: trend.position.series, samples: trend.samples,
     legend: [
@@ -1745,7 +1773,8 @@ $('moment').onclick = () => {
       : roundName(round) + ' · ' + t(status === 'scheduled' ? 'posterUpcoming' : 'startPosition');
   shareSession = {
     fen: state.boardFen, orientation: board.orientation, lang, branch: Boolean(branch),
-    event: [lang === 'zh' ? state.event?.title : state.event?.titleEn, roundName(round)].filter(Boolean).join(' · '),
+    event: [eventTitle(state.event), roundName(round)].filter(Boolean).join(' · '),
+    broadcastSource: state.event.provider === 'lichess' ? 'Lichess Broadcast' : eventTitle(state.event),
     headline, players: players.filter(Boolean).join(' vs '), ...links,
     filename: [eventId === 'wcc2026' ? 'diverge-wcc' : 'diverge-' + eventId, round.id, String(ply), branch && 'variation', 'poster'].filter(Boolean).join('-') + '.png'
   };

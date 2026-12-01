@@ -187,10 +187,12 @@ export async function serveCatalog({ request, env }) {
   if (!authorization?.startsWith('Bearer ')) return errorResponse(401, 'Authorization required');
   if (!env.LIVE_COLLECTOR) return errorResponse(503, 'Broadcast service unavailable');
   const collector = env.LIVE_COLLECTOR.get(env.LIVE_COLLECTOR.idFromName('lichess-broadcasts'));
+  const headers = new Headers({ Authorization: authorization });
+  const contentLength = request.headers.get('Content-Length');
+  if (contentLength !== null) headers.set('Content-Length', contentLength);
   try {
     const response = await collector.fetch('https://live-collector.internal/catalog', {
-      method: 'POST', headers: { Authorization: authorization,
-        'Content-Length': request.headers.get('Content-Length') || '0' },
+      method: 'POST', headers,
       body: request.body, duplex: 'half'
     });
     return new Response(response.body, { status: response.status, headers: {

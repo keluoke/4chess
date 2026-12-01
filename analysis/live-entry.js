@@ -1,18 +1,18 @@
+import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
+
 const anchors = [...document.querySelectorAll('[data-live-entry]')];
 if (anchors.length && /^https?:$/.test(location.protocol)) {
   let current = null;
   let timer;
   let busy = false;
   function paint() {
-    const raw = (document.documentElement.lang || 'en').toLowerCase();
-    const zh = raw.startsWith('zh');
-    const lang = zh ? 'zh' : raw.startsWith('pt') ? 'pt-BR' : (raw.split('-')[0] || 'en');
+    const lang = normalizeLocale(document.documentElement.lang) || DEFAULT_LOCALE;
     const available = current && (!current.expiresAt || Date.now() < current.expiresAt);
     for (const anchor of anchors) {
       anchor.hidden = !available;
       if (!available) continue;
       anchor.href = '/live/?lang=' + encodeURIComponent(lang);
-      anchor.textContent = zh ? current.title : current.titleEn;
+      anchor.textContent = lang === 'zh' ? current.title : current.titleEn;
     }
   }
 

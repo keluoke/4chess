@@ -203,6 +203,7 @@ async def run(args, token):
     active = pinned
     refresh_at = 0
     check_after = {}
+    last_backfilled = None
     print("Watching " + (args.event or "the live channel"), flush=True)
     while args.jobs == 0 or claimed < args.jobs:
         started = time.monotonic()
@@ -214,8 +215,12 @@ async def run(args, token):
                 active = next_active
                 check_after = {board: check_after[board] for board in boards if board in check_after}
                 refresh_at = started + 30
+            history = [board for board in boards if board not in active]
+            if last_backfilled in history:
+                offset = history.index(last_backfilled) + 1
+                history = history[offset:] + history[:offset]
             job = None
-            for board in boards:
+            for board in [*active, *history]:
                 if board not in active and started < check_after.get(board, 0):
                     continue
                 candidate = await asyncio.to_thread(request_job, args.origin, token, board, "claim")
@@ -223,6 +228,8 @@ async def run(args, token):
                     not board[2] or candidate.get("gameId") == board[2]
                 ):
                     job = candidate
+                    if board not in active:
+                        last_backfilled = board
                     break
                 if candidate.get("status") in ("idle", "stale") and board not in active:
                     check_after[board] = started + 300

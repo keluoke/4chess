@@ -861,12 +861,18 @@ try {
   phase = 'live';
   await autoPage.clock.fastForward(35_000);
   await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[1].id}"][aria-current="true"]`).waitFor();
+  assert.equal(new URL(autoPage.url()).searchParams.has('round'), false, 'Auto-follow leaves the channel URL unpinned');
   await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[0].id}"]`).click();
   await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[0].id}"][aria-current="true"]`).waitFor();
   await autoPage.clock.fastForward(35_000);
   assert.equal(await autoPage.locator('#round-rail button[aria-current="true"]').getAttribute('data-round'), intermissionRounds[0].id, 'Manual round selection stays pinned');
-  phase = 'intermission';
+  let selection = new URL(autoPage.url()).searchParams;
+  assert.equal(selection.get('event'), 'wcc2026');
+  assert.equal(selection.get('round'), intermissionRounds[0].id);
   await autoPage.reload();
+  await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[0].id}"][aria-current="true"]`).waitFor();
+  phase = 'intermission';
+  await autoPage.goto(origin + '/live/?lang=en');
   await autoPage.locator('#workbench-game').waitFor();
   await autoPage.setViewportSize({ width: 360, height: 710 });
   await autoPage.locator('#channel-calendar').waitFor();
@@ -886,6 +892,7 @@ try {
   await autoPage.locator('#channel-follow').waitFor();
   assert.equal(await autoPage.locator('#ply-note').innerText(), replayPly, 'A new round cannot interrupt replay');
   await autoPage.locator('#channel-follow').click();
+  assert.equal(new URL(autoPage.url()).searchParams.has('round'), false);
   await autoPage.locator('#round-rail button[data-round="' + intermissionRounds[1].id + '"][aria-current="true"]').waitFor();
 
   await autoPage.goto(origin + '/live/?event=wcc2026&lang=en&round=Missing1&ply=2');
@@ -919,7 +926,21 @@ try {
       roundId: finalRound, games: gameList, updatedAt: Date.now()
     } });
   });
-  await multi.route('**/api/live/analysis?*', route => route.fulfill({ status: 404 }));
+  await multi.route('**/api/live/analysis?*', async route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get('game') !== firstBoard.id) return route.fulfill({ status: 404 });
+    const ply = Number(query.get('ply'));
+    const fen = firstBoard.moves[ply - 1]?.fen || firstBoard.initialFen;
+    const choices = new ChessBoard(fen).getLegalMoves();
+    const distribution = Object.fromEntries(choices.map(({ uci }) => [uci, 1 / choices.length]));
+    return route.fulfill({ json: {
+      status: 'ready', round: finalRound, gameId: firstBoard.id, ply, fen, version: LIVE_ANALYSIS_VERSION,
+      key: await livePositionKey(firstBoard.initialFen, firstBoard.moves, ply),
+      result: { engine: 'Stockfish 19', model: 'maia3-79m',
+        policies: Object.fromEntries(LIVE_ANALYSIS_RATINGS.map(elo => [elo, distribution])),
+        lines: choices.slice(0, 3).map(({ uci }) => ({ cp: 10, mate: null, depth: 24, uci, pv: [uci] })) }
+    } });
+  });
   await multi.route('**/api/live/review?*', async route => route.fulfill({ json: {
     round: finalRound, gameId: firstBoard.id, length: firstBoard.moves.length, covered: 2,
     revision: await livePositionKey(firstBoard.initialFen, firstBoard.moves, firstBoard.moves.length),
@@ -927,6 +948,14 @@ try {
       maia: { uci: 'e2e4', chance: .56, elo: 2600 } }]
   } }));
   await mockEngines(multi);
+  await multiPage.addInitScript(() => {
+    window.posterLabels = [];
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      window.posterLabels.push(String(text));
+      return fillText.call(this, text, ...args);
+    };
+  });
   await multiPage.goto(origin + '/live/?lang=en');
   await multiPage.getByRole('heading', { name: 'Year-end finals' }).waitFor();
   await multiPage.locator('#channel-board-select').waitFor();
@@ -935,17 +964,47 @@ try {
   assert.equal(await multiPage.locator('#analyze').isDisabled(), true);
   assert.equal(await multiPage.evaluate(() => window.positionRequests?.length || 0), 0);
   await multiPage.locator('#channel-board-select').selectOption(firstBoard.id);
+  selection = new URL(multiPage.url()).searchParams;
+  assert.equal(selection.get('event'), finalId);
+  assert.equal(selection.get('round'), finalRound);
+  assert.equal(selection.get('game'), firstBoard.id);
+  await multiPage.reload();
+  await multiPage.locator('#workbench-game').waitFor();
+  assert.equal(await multiPage.locator('#channel-board-select').inputValue(), firstBoard.id);
+  await multiPage.locator('#channel-review').click();
+  assert.ok(await multiPage.locator('#live-review-title').evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return document.activeElement === element && rect.top >= 0 && rect.bottom <= innerHeight;
+  }), 'The key-positions link scrolls and focuses its destination on mobile');
   await multiPage.getByRole('button', { name: '1. · Turning point · SF D24' }).click();
   assert.equal(await multiPage.locator('#ply-note').innerText(), '0 / 2');
+  await multiPage.locator('#event-board [data-square="d2"]').tap();
+  await multiPage.locator('#event-board [data-square="d4"]').tap();
+  await multiPage.locator('#return-game').click();
+  assert.equal(await multiPage.locator('#review-reveal').isVisible(), true, 'Undoing a guess leaves the exercise active');
+  assert.equal(await multiPage.locator('#event-moves').isVisible(), false, 'The score sheet stays hidden while guessing');
   await multiPage.locator('#review-reveal').click();
   assert.match(await multiPage.locator('#review-answer').innerText(), /Played e4.*Stockfish D24 · d4.*Maia 2600 · e4 \(56%\)/);
   const workbenchHref = await multiPage.locator('#workbench-game').getAttribute('href');
   const importInfo = new URLSearchParams(workbenchHref.split('#')[1]);
   assert.equal(importInfo.get('ply'), '1');
   assert.equal(new URLSearchParams(importInfo.get('broadcast')).get('game'), firstBoard.id);
+  await multiPage.locator('#moment').click();
+  await multiPage.locator('#share-card-canvas:visible').waitFor();
+  const labels = await multiPage.evaluate(() => window.posterLabels);
+  assert.ok(labels.some(text => text.includes('Year-end finals · Stockfish D24 · Maia 79M')));
+  assert.equal(labels.some(text => text.includes('Lichess Broadcast')), false);
+  await multiPage.locator('#btn-close-share-card').click();
   await multiPage.locator('#channel-schedule').click();
   await multiPage.locator('#channel-game-filter').fill('Gukesh Two');
   assert.equal(await multiPage.locator('#channel-rounds li ul button').count(), 1);
+
+  await multiPage.goto(origin + '/en/');
+  await multiPage.locator('[data-live-entry]:visible').waitFor();
+  for (const [language, normalized] of [['pt_PT', 'pt-BR'], ['zh-Hant', 'zh'], ['zho', 'en']]) {
+    await multiPage.evaluate(tag => { document.documentElement.lang = tag; }, language);
+    assert.equal(await multiPage.locator('[data-live-entry]').getAttribute('href'), '/live/?lang=' + normalized);
+  }
   await multi.close();
 
   assert.deepEqual(issues, []);

@@ -9,6 +9,7 @@ const META_INTERVAL = 60_000;
 const ROUND_INTERVAL = 12_000;
 const CLOSED_INTERVAL = 3_600_000;
 const MAX_BODY = 512 * 1024;
+const retrySeconds = until => Math.max(0, Math.ceil((until - Date.now()) / 1000));
 const selectedGame = (snapshot, id) => id ? snapshot?.games.find(game => game.id === id)
   : snapshot?.games.find(game => gameStatus(game) === 'live') || snapshot?.games[0];
 const isVerified = game => !!game?.moves.length && FairPlayGuard.verifyConcludedGame(game.pgn).ok;
@@ -99,6 +100,7 @@ export class LiveCollector {
       }
       if (input.preview === true) {
         let probe;
+        let origin = this.upstream;
         try {
           if (event.provider === 'lichess') {
             const body = await this.readSource('/api/broadcast/' + event.tournamentId, 'application/json');
@@ -106,12 +108,13 @@ export class LiveCollector {
             probe = { ok: true, rounds: rounds.length };
           } else if (event.provider === 'pgn') {
             const url = new URL(event.schedule.find(round => !round.cancelled)?.pgn ?? event.schedule[0].pgn);
-            const pgn = await this.readSource(url.pathname, 'application/x-chess-pgn', url.origin);
+            origin = url.origin;
+            const pgn = await this.readSource(url.pathname, 'application/x-chess-pgn', origin);
             probe = { ok: true, boards: parseRoundPgn(pgn, event).length };
           }
         } catch (error) {
-          const wait = Math.max(0, Math.ceil((this.retryUntil - Date.now()) / 1000));
-          probe = { ok: false, message: error.message, ...(event.provider === 'lichess' && wait ? { retryAfter: wait } : {}) };
+          const wait = retrySeconds(this.sourceRetryAt(origin));
+          probe = { ok: false, message: error.message, ...(wait ? { retryAfter: wait } : {}) };
         }
         return Response.json({ eventId: id, preview: true, showFrom: event.showFrom,
           expiresAt: expiresAt(event, this.lifecycle.get(id)), event, ...(probe ? { probe } : {}) });
@@ -189,14 +192,22 @@ export class LiveCollector {
     });
   }
 
+  sourceRetryAt(origin = this.upstream) {
+    return origin === this.upstream ? this.retryUntil : this.sourceRetryUntil.get(origin) ?? 0;
+  }
+
+  roundRetryAt(eventId, round) {
+    const origin = round.pgn ? new URL(round.pgn).origin : this.upstream;
+    return Math.max(this.sourceRetryAt(origin), this.roundRetryAfter.get(this.roundKey(eventId, round.id)) ?? 0);
+  }
+
   async readSource(path, accept, origin = this.upstream) {
     const lichess = origin === this.upstream;
-    const retryAt = () => lichess ? this.retryUntil : this.sourceRetryUntil.get(origin) ?? 0;
     const coolDown = until => {
       if (lichess) this.retryUntil = until;
       else this.sourceRetryUntil.set(origin, until);
     };
-    if (Date.now() < retryAt()) throw new Error('Broadcast source cooling down');
+    if (Date.now() < this.sourceRetryAt(origin)) throw new Error('Broadcast source cooling down');
     try {
       const response = await fetch(origin + path, {
         headers: { Accept: accept, 'User-Agent': 'DivergeChess Live (+https://4chess.cc)' },
@@ -207,7 +218,7 @@ export class LiveCollector {
         const header = response.headers.get('Retry-After');
         const retryAfter = /^\d+$/.test(header || '') ? Date.now() + Number(header) * 1000 : Date.parse(header);
         coolDown(Math.max(Date.now() + 60_000, retryAfter || 0));
-        await this.storage.put(lichess ? 'retryUntil' : 'source-retry:' + origin, retryAt());
+        await this.storage.put(lichess ? 'retryUntil' : 'source-retry:' + origin, this.sourceRetryAt(origin));
       }
       if (!response.ok) {
         await response.body?.cancel();
@@ -230,7 +241,7 @@ export class LiveCollector {
       }
       return body + decoder.decode();
     } catch (error) {
-      coolDown(Math.max(retryAt(), Date.now() + ROUND_INTERVAL));
+      coolDown(Math.max(this.sourceRetryAt(origin), Date.now() + ROUND_INTERVAL));
       throw error;
     }
   }
@@ -289,7 +300,7 @@ export class LiveCollector {
   }
 
   async eventSnapshot(eventId, event, now) {
-    let stale = false;
+    let retryAt = null;
     let meta = this.meta.get(eventId);
     const fetching = visibleEvent(event, this.lifecycle.get(eventId), now) && !this.finished(eventId, event);
     if (fetching && event.provider === 'lichess' && (!meta || now - meta.checkedAt >= META_INTERVAL)) {
@@ -299,7 +310,7 @@ export class LiveCollector {
         await this.storage.put('meta:' + eventId, meta);
         this.meta.set(eventId, meta);
       } catch (error) {
-        stale = true;
+        retryAt = this.sourceRetryAt();
         if (!meta && error.message !== 'Broadcast source cooling down') console.warn('Broadcast metadata unavailable:', error.message);
       }
     }
@@ -312,14 +323,16 @@ export class LiveCollector {
       const active = activeRound(rounds, snapshots, now);
       const toRefresh = pending[0] || active;
       if (toRefresh) {
+        const backfill = event.provider === 'lichess' && pending.length > 1 &&
+          now >= (this.backfillAfter.get(eventId) ?? 0) && now >= this.retryUntil;
         try {
-          if (event.provider === 'lichess' && pending.length > 1 && now >= (this.backfillAfter.get(eventId) ?? 0) && now >= this.retryUntil) {
+          if (backfill) {
             await this.refreshFinishedRounds(eventId, event, pending);
           } else {
             await this.refreshRound(eventId, event, toRefresh);
           }
         } catch {
-          stale = true;
+          retryAt = Math.max(retryAt ?? 0, backfill ? this.sourceRetryAt() : this.roundRetryAt(eventId, toRefresh));
         }
       }
     }
@@ -328,13 +341,13 @@ export class LiveCollector {
     let view = eventView(eventId, event, rounds, snapshots, now, this.lifecycle.get(eventId));
     const resultsReady = rounds.filter(round => view.rounds.find(row => row.id === round.id)?.finished)
       .every(round => completeSnapshot(snapshots.get(round.id), round));
-    if (!stale && resultsReady && view.status === 'finished' && !this.finished(eventId, event)) {
+    if (retryAt === null && resultsReady && view.status === 'finished' && !this.finished(eventId, event)) {
       const lifecycle = { finishedAt: now };
       await this.storage.put('lifecycle:' + eventId, lifecycle);
       this.lifecycle.set(eventId, lifecycle);
       view = eventView(eventId, event, rounds, snapshots, now, lifecycle);
     }
-    return { view, stale };
+    return { view, retryAt };
   }
 
   async channel(now) {
@@ -374,8 +387,8 @@ export class LiveCollector {
     const gameId = url.searchParams.get('game');
     const isVisible = visibleEvent(event, this.lifecycle.get(eventId), now);
     if (url.pathname === '/event') {
-      const { view, stale } = await this.eventSnapshot(eventId, event, now);
-      return this.response({ body: view, stale, expiresAt: view.expiresAt });
+      const { view, retryAt } = await this.eventSnapshot(eventId, event, now);
+      return this.response({ body: view, retryAt, expiresAt: view.expiresAt });
     }
 
     const known = this.meta.get(eventId)?.rounds || fallbackRounds(event);
@@ -391,23 +404,23 @@ export class LiveCollector {
     }
 
     const key = this.roundKey(eventId, roundId);
-    let stale = false;
+    let retryAt = null;
     if (isVisible && (!this.finished(eventId, event) || !completeSnapshot(this.snapshots.get(key), round))) {
       try { await this.refreshRound(eventId, event, round); }
-      catch { stale = true; }
+      catch { retryAt = this.roundRetryAt(eventId, round); }
     }
     const snapshot = this.snapshots.get(key);
     const roundState = roundStatus(round, snapshot, now);
-    if (!snapshot && stale) return this.response({ stale }, 503);
+    if (!snapshot && retryAt !== null) return this.response({ retryAt }, 503);
     const game = selectedGame(snapshot, gameId);
     if (gameId && !game) return new Response(null, { status: 404 });
     const status = game && snapshot.games.length > 1 && roundState !== 'cancelled' ? gameStatus(game) : roundState;
     if (url.searchParams.get('format') === 'pgn') {
       const pgn = gameId ? (game?.pgn ?? '') : snapshot?.games.map(game => game.pgn).join('\n\n') ?? '';
-      return this.response({ stale, status, pgn, expiresAt: expiry });
+      return this.response({ retryAt, status, pgn, expiresAt: expiry });
     }
     return this.response({
-      stale, status, expiresAt: expiry, body: {
+      retryAt, status, expiresAt: expiry, body: {
         eventId, roundId, roundName: round.name, status, roundStatus: roundState, gameId: game?.id ?? null,
         games: (snapshot?.games ?? []).map(({ id, board, white, black, result, moves }) =>
           ({ id, board, white, black, result, status: gameStatus({ result, moves }) })),
@@ -419,11 +432,9 @@ export class LiveCollector {
     });
   }
 
-  response(payload, status = 200) {
-    return Response.json({
-      ...payload,
-      retryAfter: payload.stale ? Math.max(1, Math.ceil((this.retryUntil - Date.now()) / 1000)) : null
-    }, { status });
+  response({ retryAt = null, ...payload }, status = 200) {
+    const stale = retryAt !== null;
+    return Response.json({ ...payload, stale, retryAfter: stale ? Math.max(1, retrySeconds(retryAt)) : null }, { status });
   }
 
   serialize(operation) {

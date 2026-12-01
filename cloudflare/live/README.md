@@ -61,7 +61,7 @@ PYTHONPATH=/path/to/qimi/server/analysis python3 scripts/live_precompute.py \
   --stockfish /path/to/stockfish --checkpoint /path/to/maia3-79m.pt --depth 24
 ```
 
-默认跟随频道内启用预计算的赛事。可用 `--event`、`--round`、`--game` 指定范围，用 `--jobs` 限制数量。进程需要持续运行才能补齐结果。目标深度超出预算时尝试 D18，并按实际深度显示。
+默认跟随频道内启用预计算的赛事。优先处理正在转播的棋王战，完赛台次每领一项就轮换。可用 `--event`、`--round`、`--game` 指定范围，用 `--jobs` 限制数量。进程需要持续运行才能补齐结果。目标深度超出预算时尝试 D18，并按实际深度显示。
 
 ## 验证
 
@@ -69,6 +69,7 @@ PYTHONPATH=/path/to/qimi/server/analysis python3 scripts/live_precompute.py \
 npm run build
 node scripts/test_live_broadcast.mjs
 node scripts/test_live_analysis.mjs
+python3 scripts/test_live_precompute.py
 node scripts/test_live_channel.mjs
 node scripts/test_live_browser.mjs
 ```

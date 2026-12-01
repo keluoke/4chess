@@ -26,11 +26,13 @@ const resultSecond = board(2, ['White Two', 'Black Two'], '1. d4 d5 2. c4', '1/2
 const clock = Date.now;
 const fetchSource = fetch;
 let now = start - 4 * DAY, alarm = null, calls = 0, contents = first + '\n\n' + second;
+let limited = false;
+const forwardedLengths = [];
 Date.now = () => now;
 globalThis.fetch = async url => {
   calls++;
   assert.equal(url, 'https://boards.example/final.pgn');
-  return new Response(contents);
+  return limited ? new Response(null, { status: 429, headers: { 'Retry-After': '180' } }) : new Response(contents);
 };
 
 const db = new Map([['retired:wcc2026', { purged: true }]]);
@@ -52,7 +54,13 @@ async function restart() {
 }
 let collector = await restart();
 const env = { LIVE_COLLECTOR: { idFromName: name => name, get: () => ({
-  fetch: (url, init) => collector.fetch(new Request(url, init))
+  fetch: (url, init) => {
+    const request = new Request(url, init);
+    if (request.method === 'POST' && new URL(url).pathname === '/catalog') {
+      forwardedLengths.push(request.headers.get('Content-Length'));
+    }
+    return collector.fetch(request);
+  }
 }) } };
 const routes = { channel: channelRequest, event: eventRequest, round: roundRequest, catalog: catalogRequest,
   review: reviewRequest, analysis: analysisRequest, 'analysis-work': analysisWorkRequest };
@@ -72,6 +80,27 @@ try {
   assert.equal(preview.showFrom, start - 3 * DAY);
   assert.equal(preview.preview, true);
   assert.deepEqual(preview.probe, { ok: true, boards: 2 });
+  const chunks = JSON.stringify({ ...base, preview: true }).match(/.{1,40}/gu);
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    }
+  });
+  const streamed = await hit('catalog', {
+    method: 'POST', headers: { Authorization: 'Bearer catalog-test' }, body, duplex: 'half'
+  });
+  assert.equal(streamed.status, 200);
+  assert.equal((await streamed.json()).eventId, base.eventId);
+  assert.deepEqual(forwardedLengths, [null, null, null], 'Requests without a length must preserve that framing');
+  const json = JSON.stringify({ ...base, preview: true });
+  const bytes = encoder.encode(json).length;
+  const fixed = await hit('catalog', {
+    method: 'POST', headers: { Authorization: 'Bearer catalog-test', 'Content-Length': String(bytes) }, body: json
+  });
+  assert.equal(fixed.status, 200);
+  assert.equal(forwardedLengths.at(-1), String(bytes));
   const callsAfterPreview = calls;
   assert.equal((await hit(eventQuery)).status, 404);
   assert.equal((await publish({
@@ -88,6 +117,21 @@ try {
   assert.equal(calls, callsAfterPreview, 'Announcements do not fetch rounds days before play');
 
   now = start + 1000;
+  limited = true;
+  const empty = await hit(roundQuery);
+  assert.equal(empty.status, 503);
+  assert.equal(empty.headers.get('Retry-After'), '180');
+  assert.equal(collector.retryUntil, 0, 'External PGN cooldown does not affect Lichess');
+  assert.equal((await hit(eventQuery)).headers.get('Retry-After'), '180');
+  const throttledPreview = await (await publish({ ...base, preview: true })).json();
+  assert.equal(throttledPreview.probe.retryAfter, 180);
+  const callsBeforeRestart = calls;
+  collector = await restart();
+  now += 20000;
+  assert.equal((await hit(roundQuery)).headers.get('Retry-After'), '160');
+  assert.equal(calls, callsBeforeRestart, 'A cold collector honors the source-specific backoff');
+  limited = false;
+  now += 160000;
   const view = await (await hit(eventQuery)).json();
   assert.equal(view.status, 'live');
   assert.equal(view.rounds[0].result, '*', 'The round must not borrow a board result');
@@ -126,6 +170,15 @@ try {
   assert.equal(report.covered, 2);
   assert.equal(report.moments[0].ply, 1);
   assert.equal(report.revision, await pk(2));
+
+  now += 13000;
+  limited = true;
+  const staleRound = await hit(roundQuery + '&game=' + gameOne.id);
+  assert.equal(staleRound.status, 200);
+  assert.equal(staleRound.headers.get('X-Stale'), '1');
+  assert.equal(staleRound.headers.get('Retry-After'), '180');
+  assert.equal((await staleRound.json()).gameId, gameOne.id);
+  limited = false;
 
   // Restart and finish from a reordered feed, then let an alarm run with no page open.
   collector = await restart();
