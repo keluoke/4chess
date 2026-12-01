@@ -305,7 +305,7 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 .team-board-meta { display: flex; justify-content: space-between; gap: .25rem; color: var(--muted); font-size: .69rem; }
 .team-board-list button[data-status="live"] .team-board-meta span:last-child { color: #226446; }
 .event-layout[data-team-watch="true"] :is(.engine-pane, .evaluation-gauge, #mobile-gauge-score) { display: none; }
-.live-page .event-layout[data-team-watch="true"] .board-with-evaluation { grid-template-columns: minmax(0, 1fr); }
+.live-page .event-layout[data-team-watch="true"] .board-with-evaluation { grid-template: auto / minmax(0, 1fr); }
 .channel-boards { display: flex; align-items: center; gap: .65rem; margin: .3rem 0; font-size: .84rem; }
 .channel-boards select { max-width: 100%; min-width: 0; }
 #channel-schedule-dialog { width: min(calc(100% - 1.5rem), 570px); max-height: 82dvh; overflow: auto;

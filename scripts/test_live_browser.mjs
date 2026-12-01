@@ -1124,6 +1124,9 @@ try {
   await teamPage.locator('#team-matchups .team-match[aria-pressed="true"]').filter({ hasText: '季军争夺' }).waitFor();
   assert.equal(await teamPage.locator('#workbench-game').isVisible(), false);
   assert.equal(await teamPage.evaluate(() => document.documentElement.scrollWidth), 320);
+  const teamBoardBounds = await teamPage.locator('#event-board').boundingBox();
+  const teamControlsBounds = await teamPage.locator('.round-controls').boundingBox();
+  assert.ok(teamControlsBounds.y >= teamBoardBounds.y + teamBoardBounds.height - 1, 'Team board controls sit below the whole board');
   await teamPage.locator('#channel-schedule').click();
   assert.deepEqual(await teamPage.locator('#channel-rounds > li > details > summary').allTextContents(), ['半决赛', '决赛阶段']);
   const teamSchedule = teamPage.locator('#channel-schedule-dialog');
