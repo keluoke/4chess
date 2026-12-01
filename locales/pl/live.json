@@ -8,7 +8,7 @@
   "latest": "Ostatni ruch",
   "share": "Udostępnij plakat transmisji",
   "flip": "Obróć szachownicę",
-  "reviewGame": "Zobacz pełną analizę partii →",
+  "reviewGame": "Zobacz pełną bezpłatną analizę",
   "play": "Autoodtwarzanie",
   "pausePlay": "Wstrzymaj odtwarzanie",
   "clear": "Wyczyść strzałki",
@@ -166,5 +166,8 @@
   "turning_point": "Punkt zwrotny",
   "eventReplay": "Powtórka turnieju",
   "findPlayer": "Znajdź gracza",
-  "playedMove": "Zagrano {move}"
+  "playedMove": "Zagrano {move}",
+  "downloadGif": "Pobierz GIF",
+  "gifPreparing": "Tworzenie GIF-u z całej partii…",
+  "gifFailed": "Eksport GIF-u nie powiódł się. Spróbuj ponownie."
 }

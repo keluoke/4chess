@@ -8,7 +8,7 @@
   "latest": "回到最新",
   "share": "分享观赛海报",
   "flip": "翻转棋盘",
-  "reviewGame": "查看整盘复盘报告 →",
+  "reviewGame": "查看免费完整分析报告",
   "play": "自动播放",
   "pausePlay": "暂停播放",
   "clear": "清除思考箭头",
@@ -166,5 +166,8 @@
   "turning_point": "局势转折",
   "eventReplay": "赛事复盘",
   "findPlayer": "按棋手查找",
-  "playedMove": "实战 {move}"
+  "playedMove": "实战 {move}",
+  "downloadGif": "下载整盘 GIF",
+  "gifPreparing": "正在生成整盘 GIF…",
+  "gifFailed": "GIF 生成失败，请重试。"
 }

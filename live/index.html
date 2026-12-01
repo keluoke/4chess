@@ -8,7 +8,7 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/analysis/analysis.css?v=20261125-position-poster">
   <link rel="stylesheet" href="/ui/chessboard.css?v=20261025-v115">
-  <link rel="stylesheet" href="./live.css?v=20261201-channel">
+  <link rel="stylesheet" href="./live.css?v=20261201-replay">
 </head>
 <body class="live-page">
   <header class="event-nav">
@@ -40,12 +40,17 @@
         <a id="channel-source" hidden target="_blank" rel="noopener noreferrer" data-copy="openSource">Open broadcast source</a>
       </div>
       <div class="channel-actions">
+        <a id="workbench-game" class="workbench-game" target="_blank" rel="noopener" hidden></a>
+        <div id="review-downloads" class="review-downloads" hidden>
+          <button id="review-pgn" type="button" data-copy="downloadPgn">Download PGN</button>
+          <button id="review-gif" type="button" data-copy="downloadGif">Download GIF</button>
+        </div>
         <button id="channel-follow" type="button" hidden data-copy="backToLive">Back to live</button>
-        <button id="channel-review" type="button" hidden data-copy="reviewHighlights">Review key positions</button>
         <button id="channel-schedule" type="button" hidden data-copy="schedule" aria-haspopup="dialog">Schedule &amp; results</button>
         <button id="channel-calendar" type="button" hidden data-copy="calendar">Add to calendar</button>
         <button id="channel-retry" type="button" hidden data-copy="retry">Retry</button>
       </div>
+      <p id="gif-status" class="gif-status" role="status" hidden></p>
       <nav id="channel-events" class="channel-events" hidden data-label="otherEvents"></nav>
     </section>
     <dialog id="channel-schedule-dialog" aria-labelledby="channel-schedule-title">
@@ -119,21 +124,15 @@
           <button id="return-game" type="button" data-copy="returnGame" hidden>Return to game</button>
         </header>
         <div id="event-moves" class="event-moves"></div>
-        <section id="live-review" class="live-review" aria-labelledby="live-review-title" hidden>
-          <header>
-            <h2 id="live-review-title" tabindex="-1" data-copy="reviewHighlights">Review key positions</h2>
-            <div class="live-review-actions">
-              <a id="workbench-game" class="workbench-game" target="_blank" rel="noopener" hidden></a>
-              <a id="review-pgn" download data-copy="downloadPgn" hidden>Download PGN</a>
-            </div>
-          </header>
+        <details id="live-review" class="live-review" hidden>
+          <summary data-copy="reviewHighlights">Review key positions</summary>
           <p id="review-coverage"></p>
           <ol id="review-positions"></ol>
           <div id="review-guess" hidden><span id="review-guess-text"></span>
             <button id="review-reveal" type="button" data-copy="revealMove">Reveal move</button>
           </div>
           <p id="review-answer" role="status" hidden></p>
-        </section>
+        </details>
         <section class="engine-pane" aria-labelledby="engine-title">
           <div class="engine-summary">
             <header>
@@ -235,6 +234,6 @@
     <p id="share-card-copy-status" class="live-link-status" role="status"></p>
     <input id="share-card-link-field" class="live-link-field" type="url" readonly aria-label="Share link" data-label="shareLink" hidden>
   </dialog>
-  <script type="module" src="./live.js?v=20261201-live-review"></script>
+  <script type="module" src="./live.js?v=20261201-replay"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
   "latest": "Latest move",
   "share": "Share broadcast poster",
   "flip": "Flip board",
-  "reviewGame": "View the full game review →",
+  "reviewGame": "View free full game analysis",
   "play": "Autoplay",
   "pausePlay": "Pause playback",
   "clear": "Clear arrows",
@@ -166,5 +166,8 @@
   "turning_point": "Turning point",
   "eventReplay": "Event replay",
   "findPlayer": "Find a player",
-  "playedMove": "Played {move}"
+  "playedMove": "Played {move}",
+  "downloadGif": "Download GIF",
+  "gifPreparing": "Preparing full-game GIF…",
+  "gifFailed": "GIF export failed. Try again."
 }

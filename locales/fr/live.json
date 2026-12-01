@@ -8,7 +8,7 @@
   "latest": "Dernier coup",
   "share": "Partager l'affiche",
   "flip": "Inverser l'échiquier",
-  "reviewGame": "Voir l'analyse complète →",
+  "reviewGame": "Voir l’analyse complète gratuite",
   "play": "Lecture auto",
   "pausePlay": "Mettre en pause",
   "clear": "Effacer les flèches",
@@ -166,5 +166,8 @@
   "turning_point": "Tournant",
   "eventReplay": "Rediffusion du tournoi",
   "findPlayer": "Chercher un joueur",
-  "playedMove": "Coup joué : {move}"
+  "playedMove": "Coup joué : {move}",
+  "downloadGif": "Télécharger le GIF",
+  "gifPreparing": "Création du GIF de la partie…",
+  "gifFailed": "Échec de l’export GIF. Réessayez."
 }

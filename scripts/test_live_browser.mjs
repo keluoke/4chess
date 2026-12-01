@@ -545,7 +545,7 @@ try {
   await page.locator('#btn-close-share-card').click();
   finished = true;
   await page.locator('#round-rail button[data-round="' + current.id + '"]').click();
-  await page.locator('#workbench-game').getByText('查看整盘复盘报告 →').waitFor();
+  await page.locator('#workbench-game').getByText('查看免费完整分析报告').waitFor();
   assert.equal(await page.locator('#event-status').isVisible(), true);
   assert.match(await page.locator('#round-rail button[aria-current]').innerText(), /½–½/);
   assert.match(await page.locator('#workbench-game').getAttribute('href'), /^\/analysis\/#pgn=/);
@@ -857,10 +857,14 @@ try {
   });
   await mockEngines(autoCtx);
   await autoPage.goto(origin + '/live/?lang=en');
-  await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[0].id}"][aria-current="true"]`).waitFor();
+  await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[1].id}"][aria-current="true"]`).waitFor();
+  await autoPage.locator('#channel-countdown:visible').waitFor();
+  assert.match(await autoPage.locator('#channel-countdown').innerText(), /\d{2}:\d{2}:\d{2}/);
+  assert.ok(await autoPage.locator('#channel-countdown').evaluate(element => parseFloat(getComputedStyle(element).fontSize) >= 24));
+  assert.equal(await autoPage.locator('#workbench-game').isVisible(), false);
   phase = 'live';
   await autoPage.clock.fastForward(35_000);
-  await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[1].id}"][aria-current="true"]`).waitFor();
+  await autoPage.locator('#event-moves [data-ply="1"][aria-current="step"]').waitFor();
   assert.equal(new URL(autoPage.url()).searchParams.has('round'), false, 'Auto-follow leaves the channel URL unpinned');
   await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[0].id}"]`).click();
   await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[0].id}"][aria-current="true"]`).waitFor();
@@ -871,9 +875,32 @@ try {
   assert.equal(selection.get('round'), intermissionRounds[0].id);
   await autoPage.reload();
   await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[0].id}"][aria-current="true"]`).waitFor();
+  await autoPage.locator('#workbench-game').waitFor();
+  assert.ok(await autoPage.locator('#event-moves').evaluate(element => element.scrollHeight > element.clientHeight));
+  await autoPage.locator('#previous').focus();
+  const verifyActiveMoveVisible = () => autoPage.locator('#event-moves').evaluate(element => {
+    const active = element.querySelector('[aria-current="step"]');
+    const viewport = element.getBoundingClientRect();
+    const item = active?.getBoundingClientRect();
+    return item && item.top >= viewport.top + element.clientTop - 1 &&
+      item.bottom <= viewport.top + element.clientTop + element.clientHeight + 1;
+  });
+  const scoreSheet = autoPage.locator('#event-moves');
+  const initialScroll = await scoreSheet.evaluate(element => element.scrollTop);
+  const pageY = await autoPage.evaluate(() => scrollY);
+  for (let i = 0; i < 14; i++) {
+    await autoPage.keyboard.press('ArrowLeft');
+    assert.ok(await verifyActiveMoveVisible(), 'Keyboard backtracking keeps the current move visible');
+  }
+  assert.ok(await scoreSheet.evaluate(element => element.scrollTop) < initialScroll);
+  assert.equal(await autoPage.evaluate(() => scrollY), pageY, 'Only the score sheet should scroll');
+  await autoPage.keyboard.press('Home');
+  assert.equal(await scoreSheet.evaluate(element => element.scrollTop), 0);
+  await autoPage.keyboard.press('ArrowRight');
+  assert.ok(await verifyActiveMoveVisible());
   phase = 'intermission';
   await autoPage.goto(origin + '/live/?lang=en');
-  await autoPage.locator('#workbench-game').waitFor();
+  await autoPage.locator('#channel-countdown:visible').waitFor();
   await autoPage.setViewportSize({ width: 360, height: 710 });
   await autoPage.locator('#channel-calendar').waitFor();
   assert.match(await autoPage.locator('#channel-detail').innerText(), /Game 2/);
@@ -881,6 +908,9 @@ try {
   const nextRoundPosition = await autoPage.locator('#channel-detail').boundingBox();
   assert.ok(nextRoundPosition.y >= 0 && nextRoundPosition.y + nextRoundPosition.height < 200,
     JSON.stringify(nextRoundPosition));
+  await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[0].id}"]`).click();
+  await autoPage.locator('#workbench-game').waitFor();
+  assert.equal(await autoPage.locator('#channel-countdown').isVisible(), false);
   const navPly = await autoPage.locator('#ply-note').innerText();
   await autoPage.locator('#round-rail button[aria-current="true"]').focus();
   await autoPage.keyboard.press('ArrowLeft');
@@ -971,11 +1001,38 @@ try {
   await multiPage.reload();
   await multiPage.locator('#workbench-game').waitFor();
   assert.equal(await multiPage.locator('#channel-board-select').inputValue(), firstBoard.id);
-  await multiPage.locator('#channel-review').click();
-  assert.ok(await multiPage.locator('#live-review-title').evaluate(element => {
-    const rect = element.getBoundingClientRect();
-    return document.activeElement === element && rect.top >= 0 && rect.bottom <= innerHeight;
-  }), 'The key-positions link scrolls and focuses its destination on mobile');
+  assert.equal(await multiPage.locator('#workbench-game').innerText(), 'View free full game analysis');
+  assert.equal(await multiPage.locator('#live-review').evaluate(element => element.open), false);
+  assert.equal(await multiPage.locator('#review-downloads').isVisible(), true);
+  const { readFile } = await import('node:fs/promises');
+  const [pgnDownload] = await Promise.all([multiPage.waitForEvent('download'), multiPage.locator('#review-pgn').click()]);
+  assert.match(pgnDownload.suggestedFilename(), /\.pgn$/);
+  assert.equal(await readFile(await pgnDownload.path(), 'utf8'), firstBoard.pgn);
+  const [animation] = await Promise.all([multiPage.waitForEvent('download'), multiPage.locator('#review-gif').click()]);
+  assert.match(animation.suggestedFilename(), /^final-test-Final001-.*\.gif$/);
+  const gif = await readFile(await animation.path());
+  assert.equal(gif.toString('ascii', 0, 6), 'GIF89a');
+  const animationCheck = await multiPage.evaluate(async encoded => {
+    const decoder = new ImageDecoder({ data: Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0)), type: 'image/gif' });
+    await decoder.tracks.ready;
+    const count = decoder.tracks.selectedTrack.frameCount;
+    const canvas = document.createElement('canvas');
+    canvas.width = 336;
+    canvas.height = 384;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const pixel = async index => {
+      const frame = (await decoder.decode({ frameIndex: index })).image;
+      ctx.drawImage(frame, 0, 0);
+      frame.close();
+      return [...ctx.getImageData(188, 292, 1, 1).data];
+    };
+    const start = await pixel(0), finish = await pixel(count - 1);
+    decoder.close();
+    return { count, start, finish };
+  }, gif.toString('base64'));
+  assert.equal(animationCheck.count, firstBoard.moves.length + 1);
+  assert.notDeepEqual(animationCheck.start, animationCheck.finish);
+  await multiPage.locator('#live-review summary').click();
   await multiPage.getByRole('button', { name: '1. · Turning point · SF D24' }).click();
   assert.equal(await multiPage.locator('#ply-note').innerText(), '0 / 2');
   await multiPage.locator('#event-board [data-square="d2"]').tap();

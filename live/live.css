@@ -40,7 +40,6 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 .round-strip .event-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .round-strip time { margin-left: auto; }
 .round-strip strong { color: var(--green); font-size: .88rem; font-variant-numeric: tabular-nums; }
-.workbench-game { display: inline-block; margin-top: .65rem; color: var(--green); }
 .seat { display: flex; align-items: center; justify-content: space-between; gap: .55rem; min-height: 38px; padding: .2rem 0 .2rem 2rem; font-weight: 650; }
 .seat time { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 5.9rem; padding: .22rem .52rem; background: #e6eae0; color: var(--ink); border-radius: 5px; font: 750 1.4rem/1.05 var(--dg-mono, monospace); font-variant-numeric: tabular-nums; }
 .seat time[data-low="true"] { background: #f5dfd5; color: #872f28; }
@@ -230,7 +229,7 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
   .toolbar-text, #copy-live-link { display: none; }
   .toolbar-icon { display: block; width: 20px; height: 20px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .board-share { display: contents; }
-  .engine-actions, .live-link-field, .live-link-status, .workbench-game { order: 10; margin-inline: .5rem; }
+  .engine-actions, .live-link-field, .live-link-status { order: 10; margin-inline: .5rem; }
   .event-source { margin-inline: .5rem; }
 }
 
@@ -252,21 +251,38 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 .channel-panel a, .live-review a { color: var(--green); font-weight: 650; }
 .channel-panel[data-state="live"] { border-color: #799a87; }
 .channel-panel[data-state="stale"] { border-color: #ba986a; }
-.channel-actions, .channel-events, .live-review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; }
+.channel-actions, .channel-events, .review-downloads { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem; }
 .channel-panel button { min-height: 33px; padding: .23rem .6rem; font-size: .8rem; }
-.channel-panel :is(#channel-follow, #channel-review) { background: var(--green); border-color: var(--green); color: white; }
+.channel-panel :is(#channel-follow, .workbench-game) { background: var(--green); border-color: var(--green); color: white; }
+.channel-actions:has(.workbench-game:not([hidden])) #channel-follow {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--green);
+}
+.channel-panel .workbench-game {
+  display: inline-flex;
+  align-items: center;
+  min-height: 33px;
+  padding: .23rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: .8rem;
+  text-decoration: none;
+}
+.channel-panel .review-downloads { gap: .3rem; }
+.channel-panel .gif-status { flex-basis: 100%; }
 .channel-events { width: 100%; font-size: .82rem; }
 .channel-boards { display: flex; align-items: center; gap: .65rem; margin: .3rem 0; font-size: .84rem; }
 .channel-boards select { max-width: 100%; min-width: 0; }
 #channel-schedule-dialog { width: min(calc(100% - 1.5rem), 570px); max-height: 82dvh; overflow: auto;
   padding: .85rem; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); }
 #channel-schedule-dialog::backdrop { background: #172b2588; }
-#channel-schedule-dialog header, .live-review header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem .65rem; }
-#channel-schedule-dialog h2, .live-review h2 { font-size: .92rem; margin: 0; }
+#channel-schedule-dialog header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem .65rem; }
+#channel-schedule-dialog h2 { font-size: .92rem; margin: 0; }
 #channel-rounds, #review-positions { display: grid; gap: .35rem; list-style: none; margin: .55rem 0 0; padding: 0; }
 #channel-rounds button, #review-positions button { width: 100%; text-align: start; white-space: normal; }
 .live-review { padding: .65rem .82rem; background: #f4f8ef; border-block: 1px solid var(--line); font-size: .83rem; }
-.live-review .workbench-game { margin: 0; }
+.live-review summary { cursor: pointer; color: var(--green); font-weight: 650; }
 .live-review p { margin: .33rem 0 0; color: var(--muted); }
 #review-positions:empty { display: none; }
 #review-guess { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .4rem; }
@@ -303,7 +319,7 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 #channel-game-filter { max-width: 100%; padding: .4rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); }
 #event-moves[data-guessing="true"] { visibility: hidden; }
 
-#channel-countdown { display: block; color: var(--green); font: 650 .78rem/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#channel-countdown { display: block; color: var(--green); font: 750 clamp(1.55rem, 4vw, 2.3rem)/1.2 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) {
   .channel-panel[data-watching="true"] :is(#channel-calendar, #channel-countdown) { display: none; }
 }

@@ -8,7 +8,7 @@
   "latest": "Letzter Zug",
   "share": "Übertragungs-Poster teilen",
   "flip": "Brett drehen",
-  "reviewGame": "Vollständige Partieanalyse ansehen →",
+  "reviewGame": "Kostenlose vollständige Analyse",
   "play": "Auto-Wiedergabe",
   "pausePlay": "Wiedergabe pausieren",
   "clear": "Pfeile löschen",
@@ -166,5 +166,8 @@
   "turning_point": "Wendepunkt",
   "eventReplay": "Turnierwiedergabe",
   "findPlayer": "Spieler suchen",
-  "playedMove": "Gespielt: {move}"
+  "playedMove": "Gespielt: {move}",
+  "downloadGif": "GIF herunterladen",
+  "gifPreparing": "GIF der ganzen Partie wird erstellt…",
+  "gifFailed": "GIF-Export fehlgeschlagen. Erneut versuchen."
 }

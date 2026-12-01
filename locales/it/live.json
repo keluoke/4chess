@@ -8,7 +8,7 @@
   "latest": "Ultima mossa",
   "share": "Condividi poster della diretta",
   "flip": "Capovolgi scacchiera",
-  "reviewGame": "Vedi analisi completa della partita →",
+  "reviewGame": "Vedi l’analisi completa gratuita",
   "play": "Riproduzione automatica",
   "pausePlay": "Metti in pausa",
   "clear": "Cancella frecce",
@@ -166,5 +166,8 @@
   "turning_point": "Svolta",
   "eventReplay": "Replay del torneo",
   "findPlayer": "Cerca un giocatore",
-  "playedMove": "Mossa giocata: {move}"
+  "playedMove": "Mossa giocata: {move}",
+  "downloadGif": "Scarica GIF",
+  "gifPreparing": "Preparazione della GIF della partita…",
+  "gifFailed": "Esportazione GIF non riuscita. Riprova."
 }

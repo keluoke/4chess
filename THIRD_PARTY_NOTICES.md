@@ -124,3 +124,5 @@ The studio also offers **Maia-3 23M**, reusing the existing CDN export at `https
 ### QR Code Generator for JavaScript
 
 The review report QR uses [qrcode-generator 2.0.4](https://www.npmjs.com/package/qrcode-generator/v/2.0.4) by Kazuhiko Arase. The vendored ES module is `lib/review-qr.js`. See `LICENSES/MIT-qrcode-generator.txt` for the MIT license.
+
+The live replay GIF uses [gifenc 1.0.3](https://www.npmjs.com/package/gifenc/v/1.0.3) by Matt DesLauriers. The vendored ES module is `live/vendor/gifenc-1.0.3.js`. See `LICENSES/MIT-gifenc.txt` for the MIT license.

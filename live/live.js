@@ -193,9 +193,9 @@ function roundTime(timestamp, withZone = false) {
   return withZone && lang === 'zh' ? text + '（北京时间）' : text;
 }
 
-function downloadText(text, type, filename) {
+function downloadFile(blob, filename) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.href = URL.createObjectURL(blob);
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -209,10 +209,10 @@ function showNextOnCalendar() {
     .replace(/[\\,;]/g, character => '\\' + character);
   const url = new URL('/live/', location.origin);
   url.search = new URLSearchParams({ event: eventId, round: next.id, lang });
-  downloadText(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Diverge//Chess Live//EN', 'BEGIN:VEVENT',
+  const calendar = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Diverge//Chess Live//EN', 'BEGIN:VEVENT',
     'UID:' + eventId + '-' + next.id + '@4chess.cc', 'DTSTAMP:' + iso(Date.now()), 'DTSTART:' + iso(next.startsAt),
-    'SUMMARY:' + title, 'URL:' + url.href, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'),
-  'text/calendar;charset=utf-8', eventId + '-' + next.id + '.ics');
+    'SUMMARY:' + title, 'URL:' + url.href, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  downloadFile(new Blob([calendar], { type: 'text/calendar;charset=utf-8' }), eventId + '-' + next.id + '.ics');
 }
 
 const nextRoundOf = event => event?.rounds.find(round => round.id === event.nextRoundId)
@@ -234,7 +234,6 @@ function paintChannel() {
   const watching = active && state.round === current.id && state.followEvent && state.follow;
   const visibleBoard = Boolean(event && !state.eventProblem && !state.roundProblem &&
     event.provider !== 'schedule' && (event.rounds.length || snapshot));
-  const selectedReview = visibleBoard && reviewable(snapshot) && analysisAllowed();
   const empty = state.channel && !state.channel.current && !eventId;
   const agenda = event?.provider === 'schedule' && !windowEnded;
   const statusKey = state.eventProblem || state.roundProblem || (empty ? 'channelEmpty' :
@@ -262,11 +261,9 @@ function paintChannel() {
   const detail = details.join(' · ');
   if ($('channel-detail').textContent !== detail) $('channel-detail').textContent = detail;
   $('channel-follow').hidden = Boolean(state.eventProblem || !active || watching || event.provider === 'schedule');
-  $('channel-review').hidden = !selectedReview;
   $('channel-schedule').hidden = !event?.rounds.length || Boolean(state.eventProblem);
   $('channel-schedule').textContent = t(windowEnded ? 'eventReplay' : 'schedule');
   $('channel-calendar').hidden = !next?.startsAt || Boolean(state.eventProblem || windowEnded);
-  paintChannelCountdown(next);
   $('channel-retry').hidden = !state.channelFailed && !stale && !state.eventProblem && !state.roundProblem;
   $('channel-retry').textContent = t(state.eventProblem || state.roundProblem ? 'channelHome' : 'retry');
   const source = state.expiredSource || event?.source;
@@ -390,11 +387,6 @@ $('channel-retry').onclick = () => {
   void pollChannel();
 };
 $('channel-board-select').onchange = event => selectRound(state.round, event.target.value);
-$('channel-review').onclick = () => {
-  const title = $('live-review-title');
-  title.focus({ preventScroll: true });
-  title.scrollIntoView({ block: 'nearest' });
-};
 
 
 function paintRoundRail(rounds) {
@@ -444,29 +436,23 @@ function remainingTime(seconds) {
     .map(part => String(part).padStart(2, '0')).join(':');
 }
 
-function paintChannelCountdown(next = nextRoundOf(state.event)) {
-  const countdown = $('channel-countdown');
-  const seconds = Math.ceil(((next?.startsAt ?? 0) - Date.now()) / 1000);
-  countdown.hidden = seconds > 86400 || seconds <= 0 || state.event?.status === 'finished' ||
-    Boolean(state.eventProblem || state.roundProblem);
-  if (countdown.hidden) return;
-  const label = t('countdown').replace('{time}', remainingTime(seconds));
-  if (countdown.textContent !== label) countdown.textContent = label;
-  countdown.dateTime = new Date(next.startsAt).toISOString();
-}
-
 function paintCountdown() {
   const round = currentRound();
   const status = state.snapshot?.status ?? round?.status;
-  let notice = '';
-  let countingDown = false;
-  if (status === 'scheduled' && round?.startsAt) {
-    const remaining = Math.ceil((round.startsAt - Date.now()) / 1000);
-    countingDown = remaining > 0;
-    notice = countingDown ? t('countdown').replace('{time}', remainingTime(remaining)) : t('waiting');
+  const remaining = Math.ceil(((round?.startsAt ?? 0) - Date.now()) / 1000);
+  const countingDown = status === 'scheduled' && remaining > 0;
+  const label = countingDown ? t('countdown').replace('{time}', remainingTime(remaining)) : '';
+  const hero = $('channel-countdown');
+  hero.hidden = !countingDown || round.id !== nextRoundOf(state.event)?.id ||
+    Boolean(activeRoundOf(state.event) || state.eventProblem || state.roundProblem);
+  if (!hero.hidden) {
+    if (hero.textContent !== label) hero.textContent = label;
+    hero.dateTime = new Date(round.startsAt).toISOString();
   }
+
   const countdown = $('round-countdown');
   countdown.parentElement.dataset.countingDown = String(countingDown);
+  const notice = hero.hidden && status === 'scheduled' && round?.startsAt ? label || t('waiting') : '';
   countdown.hidden = !notice;
   if (countdown.textContent !== notice) countdown.textContent = notice;
 }
@@ -559,41 +545,64 @@ function paintClocks() {
 function paintMoves() {
   const stack = $('event-moves');
   stack.dataset.guessing = String(!!state.reviewGuess);
-  const previous = stack.scrollTop;
-  const previousLeft = stack.scrollLeft;
   stack.dataset.placeholder = t('waitingMove');
   stack.setAttribute('aria-label', t('moves'));
-  const nodes = [];
-  let row, number;
-  for (const move of state.snapshot?.moves || []) {
-    if (move.moveNumber !== number) {
-      number = move.moveNumber;
-      row = document.createElement('div');
-      row.className = 'move-row';
-      const label = document.createElement('span');
-      label.textContent = number + '.';
-      row.append(label);
-      if (move.turn === 'b') row.append(document.createElement('span'));
-      nodes.push(row);
-    }
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.ply = move.ply;
-    button.textContent = move.san;
-    if (state.cursor === move.ply) button.setAttribute('aria-current', 'step');
-    row.append(button);
+  const moves = state.snapshot?.moves;
+  let changed = false;
+  if (state.movesSource !== moves || state.movesRound !== state.roundKey) {
+    const key = JSON.stringify([state.roundKey, moves?.map(move => [move.moveNumber, move.turn, move.san])]);
+    changed = state.movesKey !== key;
+    state.movesKey = key;
+    state.movesRound = state.roundKey;
+    state.movesSource = moves;
   }
-  stack.replaceChildren(...nodes);
-  if (compactLayout.matches) {
-    stack.scrollLeft = state.follow ? stack.scrollWidth : previousLeft;
-    const active = stack.querySelector('[aria-current="step"]');
-    if (!state.follow && active) {
-      const button = active.getBoundingClientRect();
-      const rail = stack.getBoundingClientRect();
-      if (button.left < rail.left) stack.scrollLeft += button.left - rail.left;
-      else if (button.right > rail.right) stack.scrollLeft += button.right - rail.right;
+  if (changed) {
+    const focusedPly = stack.contains(document.activeElement) ? document.activeElement.dataset.ply : null;
+    const nodes = [];
+    let row, number;
+    for (const move of moves ?? []) {
+      if (move.moveNumber !== number) {
+        number = move.moveNumber;
+        row = document.createElement('div');
+        row.className = 'move-row';
+        const label = document.createElement('span');
+        label.textContent = number + '.';
+        row.append(label);
+        if (move.turn === 'b') row.append(document.createElement('span'));
+        nodes.push(row);
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.ply = move.ply;
+      button.textContent = move.san;
+      row.append(button);
     }
-  } else stack.scrollTop = state.follow ? stack.scrollHeight : previous;
+    stack.replaceChildren(...nodes);
+    if (focusedPly) stack.querySelector('[data-ply="' + focusedPly + '"]')?.focus({ preventScroll: true });
+  }
+  const layout = compactLayout.matches;
+  if (!changed && state.movesCursor === state.cursor && state.movesCompact === layout) return;
+  state.movesCursor = state.cursor;
+  state.movesCompact = layout;
+  stack.querySelector('[aria-current="step"]')?.removeAttribute('aria-current');
+  const active = stack.querySelector('[data-ply="' + state.cursor + '"]');
+  if (!active) {
+    stack.scrollTo(0, 0);
+    return;
+  }
+  active.setAttribute('aria-current', 'step');
+  // Keep scrolling inside the score sheet, including when a key skips several visible rows.
+  const item = active.getBoundingClientRect();
+  const viewport = stack.getBoundingClientRect();
+  const top = viewport.top + stack.clientTop;
+  const left = viewport.left + stack.clientLeft;
+  if (layout) {
+    if (item.left < left) stack.scrollLeft += item.left - left;
+    else if (item.right > left + stack.clientWidth) stack.scrollLeft += item.right - left - stack.clientWidth;
+  } else {
+    if (item.top < top) stack.scrollTop += item.top - top;
+    else if (item.bottom > top + stack.clientHeight) stack.scrollTop += item.bottom - top - stack.clientHeight;
+  }
 }
 
 function paintControls() {
@@ -653,7 +662,12 @@ function paintWorkbenchLink() {
   const link = $('workbench-game');
   const snapshot = state.snapshot;
   const ready = reviewable(snapshot) && analysisAllowed();
-  $('live-review').hidden = link.hidden = $('review-pgn').hidden = !ready;
+  $('live-review').hidden = link.hidden = $('review-downloads').hidden = !ready;
+  $('review-gif').disabled = !!state.gifOwner;
+  const gifStatus = $('gif-status');
+  gifStatus.hidden = !ready || !state.gifStatus;
+  const message = state.gifStatus ? t(state.gifStatus) : '';
+  if (gifStatus.textContent !== message) gifStatus.textContent = message;
   if (!ready) {
     link.removeAttribute('href');
     return;
@@ -663,10 +677,6 @@ function paintWorkbenchLink() {
     pgn: snapshot.pgn, orientation: board.orientation, lang, ply: String(state.cursor), broadcast: returnLink.search, overview: '1'
   });
   link.textContent = t('reviewGame');
-  const query = new URLSearchParams({ event: eventId, id: state.round, format: 'pgn' });
-  if (snapshot.gameId) query.set('game', snapshot.gameId);
-  $('review-pgn').href = '/api/live/round?' + query;
-  $('review-pgn').download = [eventId, state.round, snapshot.gameId].filter(Boolean).join('-') + '.pgn';
   const { review } = state;
   $('review-coverage').textContent = review?.covered
     ? t('reviewCoverage').replace('{ready}', review.covered).replace('{total}', review.length)
@@ -714,8 +724,50 @@ $('review-reveal').onclick = () => {
   }
 };
 
+function replayFilename(snapshot, format) {
+  return [eventId, snapshot.roundId, snapshot.gameId].filter(Boolean).join('-') + '.' + format;
+}
+
+$('review-pgn').onclick = () => {
+  const snapshot = state.snapshot;
+  if (!reviewable(snapshot) || !analysisAllowed()) return;
+  const blob = new Blob([snapshot.pgn], { type: 'application/x-chess-pgn;charset=utf-8' });
+  downloadFile(blob, replayFilename(snapshot, 'pgn'));
+};
+
+$('review-gif').onclick = async () => {
+  const snapshot = state.snapshot;
+  if (!reviewable(snapshot) || !analysisAllowed() || state.gifOwner) return;
+  const owner = state.gifOwner = Symbol();
+  state.gifStatus = 'gifPreparing';
+  paintWorkbenchLink();
+  const orientation = board.orientation;
+  const players = roundPlayers(currentRound()).map(player => playerName(player)).join(' – ');
+  const filename = replayFilename(snapshot, 'gif');
+  const isCurrent = () => state.gifOwner === owner && state.snapshot?.status === 'finished' &&
+    state.snapshot.pgn === snapshot.pgn && analysisAllowed();
+  try {
+    const { encodeReplayGif } = await import('./replay-gif.js?v=20261201-replay');
+    const blob = await encodeReplayGif({ snapshot, orientation, players, openingLabel: t('startPosition'), isCurrent });
+    if (blob && isCurrent()) downloadFile(blob, filename);
+    if (state.gifOwner === owner) state.gifStatus = null;
+  } catch {
+    if (state.gifOwner === owner) state.gifStatus = 'gifFailed';
+  } finally {
+    if (state.gifOwner === owner) {
+      state.gifOwner = null;
+      paintWorkbenchLink();
+    }
+  }
+};
+
+$('live-review').ontoggle = event => {
+  if (event.target.open) void loadReview(state.snapshot, state.roundKey);
+  else if (state.reviewGuess) jump(state.cursor);
+};
+
 async function loadReview(snapshot, key) {
-  if (!reviewable(snapshot) || !snapshot.gameId || !analysisAllowed() || !state.event?.precompute || state.reviewBusy) return;
+  if (!$('live-review').open || !reviewable(snapshot) || !snapshot.gameId || !analysisAllowed() || !state.event?.precompute || state.reviewBusy) return;
   const revision = await livePositionKey(snapshot.initialFen, snapshot.moves, snapshot.moves.length);
   if (key !== state.roundKey || state.snapshot !== snapshot || (state.review?.revision === revision && state.review.covered >= snapshot.moves.length)) return;
   const owner = Symbol();
@@ -1205,6 +1257,8 @@ function chooseRound(round, game = null) {
   state.roundProblem = null;
   state.stale = false;
   state.review = state.reviewBusy = state.reviewGuess = state.reviewRevealed = null;
+  $('live-review').open = false;
+  state.gifOwner = state.gifStatus = null;
   state.snapshot = null;
   state.roundTag = null;
   state.follow = true;
@@ -1305,8 +1359,7 @@ async function pollEvent() {
         if (state.round && !state.followEvent) {
           state.roundProblem = 'roundMissing';
         } else if (event.provider !== 'schedule') {
-          const target = nextLive || rounds.findLast(round => round.status === 'finished')?.id
-            || event.nextRoundId || rounds.find(round => round.status === 'scheduled')?.id;
+          const target = nextLive || nextRoundOf(event)?.id || rounds.findLast(round => round.status === 'finished')?.id;
           if (target) chooseRound(target);
         }
       } else if (state.followEvent && nextLive && nextLive !== state.round && !userIsExploring()) {
@@ -1858,7 +1911,6 @@ arrangeMoment();
 setInterval(() => {
   if (!foreground()) return;
   paintCountdown();
-  paintChannelCountdown();
   paintClocks();
 }, 1000);
 if (explicitEvent) void pollEvent();

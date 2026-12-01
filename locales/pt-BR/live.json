@@ -8,7 +8,7 @@
   "latest": "Último lance",
   "share": "Compartilhar pôster da transmissão",
   "flip": "Inverter tabuleiro",
-  "reviewGame": "Ver análise completa da partida →",
+  "reviewGame": "Ver análise completa gratuita",
   "play": "Reprodução automática",
   "pausePlay": "Pausar reprodução",
   "clear": "Limpar setas",
@@ -166,5 +166,8 @@
   "turning_point": "Ponto de virada",
   "eventReplay": "Reprise do torneio",
   "findPlayer": "Buscar jogador",
-  "playedMove": "Lance jogado: {move}"
+  "playedMove": "Lance jogado: {move}",
+  "downloadGif": "Baixar GIF",
+  "gifPreparing": "Preparando o GIF da partida…",
+  "gifFailed": "Falha na exportação do GIF. Tente novamente."
 }

@@ -8,7 +8,7 @@
   "latest": "Última jugada",
   "share": "Compartir póster",
   "flip": "Girar tablero",
-  "reviewGame": "Ver análisis completo →",
+  "reviewGame": "Ver análisis completo gratuito",
   "play": "Reproducir",
   "pausePlay": "Pausar reproducción",
   "clear": "Limpiar flechas",
@@ -166,5 +166,8 @@
   "turning_point": "Punto de inflexión",
   "eventReplay": "Repetición del torneo",
   "findPlayer": "Buscar jugador",
-  "playedMove": "Se jugó {move}"
+  "playedMove": "Se jugó {move}",
+  "downloadGif": "Descargar GIF",
+  "gifPreparing": "Preparando el GIF de la partida…",
+  "gifFailed": "No se pudo exportar el GIF. Inténtalo de nuevo."
 }
