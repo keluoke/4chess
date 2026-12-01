@@ -1,3 +1,5 @@
+import { teamKey } from '../../engine/live-team-identity.js';
+
 export const eventIdPattern = /^[a-z0-9][a-z0-9-]{0,47}$/;
 export const roundIdPattern = /^[a-zA-Z0-9]{8}$/;
 export const gameIdPattern = /^[a-zA-Z0-9_-]{1,28}$/;
@@ -80,9 +82,14 @@ export function validateEvent(input, pgnOrigins = []) {
   const teamNames = Object.create(null);
   const names = input.teamNames ?? {};
   if (typeof names !== 'object' || Array.isArray(names) || Object.keys(names).length > 40) throw new Error('Invalid team names');
+  const aliases = new Map();
   for (const [key, value] of Object.entries(names)) {
-    if (!key.trim() || key.length > 100 || !text(value, 100)) throw new Error('Invalid team name');
-    teamNames[key] = text(value, 100);
+    const identity = teamKey(key);
+    const label = text(value, 100);
+    if (!identity || key.length > 100 || !label) throw new Error('Invalid team name');
+    if (aliases.has(identity) && aliases.get(identity) !== label) throw new Error('Conflicting team names');
+    aliases.set(identity, label);
+    teamNames[key] = label;
   }
   const matchups = input.teamMatchups ?? [];
   if (!Array.isArray(matchups) || matchups.length > 30) throw new Error('Invalid team matchups');
@@ -93,12 +100,12 @@ export function validateEvent(input, pgnOrigins = []) {
     if (!Array.isArray(rounds) || !rounds.length || rounds.length > 64 ||
         rounds.some(id => typeof id !== 'string' || !roundIdPattern.test(id)) ||
         !Array.isArray(teams) || teams.length !== 2 || teams.some(name => typeof name !== 'string' || !name.trim() || name.length > 100) ||
-        teams[0].trim().toLowerCase() === teams[1].trim().toLowerCase() || !Number.isInteger(boards) || boards < 1 || boards > MAX_ROUND_GAMES ||
+        teamKey(teams[0]) === teamKey(teams[1]) || !Number.isInteger(boards) || boards < 1 || boards > MAX_ROUND_GAMES ||
         (role != null && !['championship', 'thirdPlace'].includes(role))) throw new Error('Invalid team matchup');
     const names = teams.map(name => name.trim());
     const ids = [...new Set(rounds)];
     for (const id of ids) {
-      const key = JSON.stringify([id, ...names.map(name => name.toLowerCase()).sort()]);
+      const key = JSON.stringify([id, ...names.map(teamKey).sort()]);
       const total = (roundBoards.get(id) ?? 0) + boards;
       if (matchKeys.has(key) || total > MAX_ROUND_GAMES) throw new Error('Conflicting team matchups');
       matchKeys.add(key);

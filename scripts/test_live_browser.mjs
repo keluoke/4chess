@@ -1076,10 +1076,10 @@ try {
   const teamPage = await team.newPage();
   teamPage.on('pageerror', error => issues.push(error.message));
   const withTeams = (game, whiteTeam, blackTeam) => ({ ...game, whiteTeam, blackTeam });
-  const teamGames = [withTeams(firstBoard, 'Hangzhou', 'Shenzhen'),
-    withTeams({ ...secondBoard, id: 'reversed', result: '0-1', board: '3' }, 'Shenzhen', 'Hangzhou'),
+  const teamGames = [withTeams(firstBoard, 'Hangzhou Bank', 'Shenzhen'),
+    withTeams({ ...secondBoard, id: 'reversed', result: '0-1', board: '3' }, 'SHENZHEN', 'hangzhou   BANK'),
     withTeams(secondBoard, 'Chongqing', 'Shaoxing')];
-  const planned = [{ teams: ['Hangzhou', 'Shenzhen'], role: 'championship', boards: 2 },
+  const planned = [{ teams: ['HANGZHOU  BANK', 'Shenzhen'], role: 'championship', boards: 2 },
     { teams: ['Chongqing', 'Shaoxing'], role: 'thirdPlace', boards: 1 }];
   const nextId = 'Final002';
   const nextTime = Date.now() + 86400000;
@@ -1095,7 +1095,7 @@ try {
     nextRound: { name: 'Game 7', number: 7, startsAt: nextTime } };
   await team.route('**/api/live/channel', route => route.fulfill({ json: { current: teamEvent, events: [otherEvent] } }));
   await team.route('**/api/live/event?*', route => route.fulfill({ json: {
-    ...teamEvent, enabled: true, teamNames: { Hangzhou: '杭州队', Shenzhen: '深圳队' }, standings: 'https://example.org/standings',
+    ...teamEvent, enabled: true, teamNames: { 'Hangzhou Bank': '杭州队', Shenzhen: '深圳队' }, standings: 'https://example.org/standings',
     activeRoundId: finalRound, nextRoundId: nextId, score: {}, players: [], rounds: teamRounds
   } }));
   await team.route('**/api/live/round?*', route => {
@@ -1137,6 +1137,25 @@ try {
   await teamPage.locator('#team-round-title').filter({ hasText: '第 4 回合' }).waitFor();
   assert.equal(new URL(teamPage.url()).searchParams.get('round'), nextId);
   assert.match(await teamPage.locator('#team-matchups').innerText(), /杭州队.*深圳队.*季军争夺/s);
+
+  const scheduledEvent = { eventId: 'scheduled-test', title: '待开赛赛事', titleEn: 'Upcoming event', status: 'scheduled', startsAt: nextTime };
+  const listings = { current: teamEvent, events: [otherEvent, scheduledEvent] };
+  await team.route('**/api/live/channel', route => route.fulfill({ json: listings }));
+  await teamPage.reload();
+  const scheduledCard = teamPage.locator('#channel-events a[data-event="scheduled-test"]');
+  await scheduledCard.waitFor();
+  const startLabel = await teamPage.evaluate(timestamp => new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Shanghai'
+  }).format(timestamp), nextTime);
+  assert.ok((await scheduledCard.innerText()).includes(startLabel));
+  await teamPage.goto(origin + '/en/');
+  const scheduledHome = teamPage.locator('[data-live-cards] a[data-event="scheduled-test"] time');
+  await scheduledHome.waitFor();
+  await teamPage.evaluate(() => { document.documentElement.lang = 'pt-BR'; });
+  const ptDate = await teamPage.evaluate(timestamp => new Intl.DateTimeFormat('pt-BR', {
+    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short'
+  }).format(timestamp), nextTime);
+  assert.equal(await scheduledHome.innerText(), ptDate);
   await team.close();
 
   assert.deepEqual(issues, []);

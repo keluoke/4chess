@@ -15,7 +15,8 @@ import { sharedAnalysis } from './shared-analysis.js?v=20261201-channel';
 import { livePositionKey } from '../engine/live-analysis-position.js';
 import { DEFAULT_LOCALE, htmlLangFor, intlLocaleFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
-import { conditionalRound, summarizeMatches, teamRoundParts } from './team-matches.js?v=20261201-team-r4';
+import { conditionalRound, summarizeMatches, teamRoundParts } from './team-matches.js?v=20261201-team-r5';
+import { teamKey } from '../engine/live-team-identity.js?v=20261201-team-r5';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -185,7 +186,7 @@ const roundLabel = (event, round) => event.eventId === 'wcc2026' && round.number
   event.teamTable ? teamRoundParts(round.name, t).filter(Boolean).join(' · ') : round.name;
 const roundName = round => roundLabel(state.event, round);
 
-const teamName = name => lang === 'zh' && Object.hasOwn(state.event?.teamNames ?? {}, name) ? state.event.teamNames[name] : name;
+const teamName = name => (lang === 'zh' ? state.teamNames?.get(teamKey(name)) : null) ?? name;
 const roleLabel = role => role === 'championship' ? t('teamChampionship') : role === 'thirdPlace' ? t('teamThirdPlace') : '';
 const matchScore = match => match.finished ? match.scores.map(score => score === 0.5 ? '½' : String(score).replace(/\.5$/, '½')).join('–') : '—';
 const matchProgress = match => t('teamBoardsFinished').replace('{ready}', match.finished).replace('{total}', match.boards);
@@ -1510,6 +1511,7 @@ async function pollEvent() {
       const event = await response.json();
       if (epoch !== state.eventEpoch) return;
       state.event = event;
+      state.teamNames = new Map(Object.entries(event.teamNames ?? {}).map(([name, label]) => [teamKey(name), label]));
       state.eventTag = response.headers.get('ETag');
       const rounds = event.rounds;
       const nextLive = activeRoundOf(event)?.id ?? null;

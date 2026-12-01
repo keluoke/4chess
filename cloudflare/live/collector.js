@@ -10,6 +10,12 @@ const ROUND_INTERVAL = 12_000;
 const CLOSED_INTERVAL = 3_600_000;
 const MAX_BODY = 512 * 1024;
 const retrySeconds = until => Math.max(0, Math.ceil((until - Date.now()) / 1000));
+function roundRefreshDue(round, snapshot, now) {
+  const status = roundStatus(round, snapshot, now);
+  const interval = status === 'finished' && completeSnapshot(snapshot, round) ? CLOSED_INTERVAL : ROUND_INTERVAL;
+  return status !== 'cancelled' && (status !== 'scheduled' || round.startsAt - now <= 30_000) &&
+    (!snapshot || now - snapshot.checkedAt >= interval);
+}
 const selectedGame = (snapshot, id) => id ? snapshot?.games.find(game => game.id === id)
   : snapshot?.games.find(game => gameStatus(game) === 'live') || snapshot?.games[0];
 const isVerified = game => !!game?.moves.length && FairPlayGuard.verifyConcludedGame(game.pgn).ok;
@@ -186,7 +192,7 @@ export class LiveCollector {
           await this.retire(id, event);
         } else if (visibleEvent(event, this.lifecycle.get(id), now) && !this.finished(id, event) &&
                    event.provider !== 'schedule') {
-          await this.eventSnapshot(id, event, now);
+          await this.eventSnapshot(id, event, now, { includeArchive: true });
         }
       }
       await this.scheduleAlarm();
@@ -255,19 +261,15 @@ export class LiveCollector {
     const key = this.roundKey(eventId, round.id);
     const old = this.snapshots.get(key);
     const now = Date.now();
-    const status = roundStatus(round, old, now);
-    if (event.provider === 'schedule' || status === 'cancelled' ||
-        (status === 'scheduled' && round.startsAt - now > 30_000)) return false;
-    if (now < (this.roundRetryAfter.get(key) ?? 0)) throw new Error('Round PGN cooling down');
-    const interval = status === 'finished' && completeSnapshot(old, round) ? CLOSED_INTERVAL : ROUND_INTERVAL;
-    if (old && now - old.checkedAt < interval) return false;
+    if (event.provider === 'schedule' || !roundRefreshDue(round, old, now)) return false;
+    if (now < this.roundRetryAt(eventId, round)) throw new Error('Round PGN cooling down');
 
     const external = round.pgn ? new URL(round.pgn) : null;
     if (external && !this.pgnOrigins.includes(external.origin)) throw new Error('PGN source is not configured');
-    const pgn = await this.readSource(external?.pathname ?? '/api/broadcast/round/' + round.id + '.pgn?clocks=true&comments=true',
-      'application/x-chess-pgn', external?.origin);
     let games;
     try {
+      const pgn = await this.readSource(external?.pathname ?? '/api/broadcast/round/' + round.id + '.pgn?clocks=true&comments=true',
+        'application/x-chess-pgn', external?.origin);
       games = parseRoundPgn(pgn, event);
       if (old?.games.some(game => (game.moves.length || game.result !== '*') &&
         !games.some(next => next.id === game.id && (next.moves.length || next.result !== '*')))) {
@@ -300,7 +302,7 @@ export class LiveCollector {
     return new Map(rounds.map(({ id }) => [id, this.snapshots.get(this.roundKey(eventId, id))]));
   }
 
-  async eventSnapshot(eventId, event, now) {
+  async eventSnapshot(eventId, event, now, { includeArchive = false } = {}) {
     let retryAt = null;
     let meta = this.meta.get(eventId);
     const fetching = visibleEvent(event, this.lifecycle.get(eventId), now) && !this.finished(eventId, event);
@@ -319,29 +321,37 @@ export class LiveCollector {
     const rounds = meta?.rounds || fallbackRounds(event);
     if (fetching && event.provider !== 'schedule') {
       const snapshots = this.forEvent(eventId, rounds);
-      const pending = rounds.filter(round => !round.cancelled && !completeSnapshot(snapshots.get(round.id), round) &&
-        (round.finished || (event.provider === 'pgn' && now >= event.endsAt && round.startsAt <= now)));
       const active = activeRound(rounds, snapshots, now);
-      const activeSnapshot = active ? snapshots.get(active.id) : null;
-      const activeStatus = active ? roundStatus(active, activeSnapshot, now) : null;
-      const activeDue = active && activeStatus !== 'cancelled' &&
-        (activeStatus !== 'scheduled' || active.startsAt - now <= 30_000) &&
-        now >= (this.roundRetryAfter.get(this.roundKey(eventId, active.id)) ?? 0) &&
-        (!activeSnapshot || now - activeSnapshot.checkedAt >= ROUND_INTERVAL);
-      const toRefresh = activeDue ? active : pending[0] || active;
-      if (toRefresh) {
+      const due = round => roundRefreshDue(round, snapshots.get(round.id), now);
+      const activeDue = active && due(active);
+      const activeRetryAt = activeDue ? this.roundRetryAt(eventId, active) : 0;
+      const refreshActive = activeDue && activeRetryAt <= now;
+      if (activeRetryAt > now) retryAt = Math.max(retryAt ?? 0, activeRetryAt);
+      if (refreshActive) {
+        try { await this.refreshRound(eventId, event, active); }
+        catch { retryAt = Math.max(retryAt ?? 0, this.roundRetryAt(eventId, active)); }
+      }
+      // The alarm advances archives even when every foreground poll finds live moves due again.
+      if (!refreshActive || includeArchive && retryAt === null) {
+        const pending = rounds.filter(round => round !== active && due(round) && !completeSnapshot(snapshots.get(round.id), round) &&
+          (round.finished || (event.provider === 'pgn' && now >= event.endsAt && round.startsAt != null && round.startsAt <= now)));
+        const lastAttempt = round => Math.max(snapshots.get(round.id)?.checkedAt ?? 0,
+          (this.roundRetryAfter.get(this.roundKey(eventId, round.id)) ?? 0) - ROUND_INTERVAL);
+        const ready = pending.filter(round => this.roundRetryAt(eventId, round) <= Date.now()).sort((a, b) =>
+          lastAttempt(a) - lastAttempt(b));
+        const archive = ready[0];
         // Team tournament exports can exceed the per-request time and size bounds. Backfill one round at a time.
-        const backfill = toRefresh !== active && event.provider === 'lichess' && !meta?.teamTable &&
-          !event.teamMatchups?.length && pending.length > 1 &&
-          now >= (this.backfillAfter.get(eventId) ?? 0) && now >= this.retryUntil;
-        try {
-          if (backfill) {
-            await this.refreshFinishedRounds(eventId, event, pending);
-          } else {
-            await this.refreshRound(eventId, event, toRefresh);
+        const backfill = event.provider === 'lichess' && !meta?.teamTable && !event.teamMatchups?.length &&
+          ready.length > 1 && now >= (this.backfillAfter.get(eventId) ?? 0);
+        if (archive) {
+          try {
+            if (backfill) await this.refreshFinishedRounds(eventId, event, ready);
+            else await this.refreshRound(eventId, event, archive);
+          } catch {
+            if (!active) retryAt = Math.max(retryAt ?? 0, this.roundRetryAt(eventId, archive));
           }
-        } catch {
-          retryAt = Math.max(retryAt ?? 0, backfill ? this.sourceRetryAt() : this.roundRetryAt(eventId, toRefresh));
+        } else if (!active && pending.length) {
+          retryAt = Math.max(retryAt ?? 0, Math.min(...pending.map(round => this.roundRetryAt(eventId, round))));
         }
       }
     }

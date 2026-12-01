@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validateEvent, visibleEvent } from '../cloudflare/live/catalog.js';
+import { MAX_ROUND_GAMES, validateEvent, visibleEvent } from '../cloudflare/live/catalog.js';
 import { LiveCollector } from '../cloudflare/live/collector.js';
 import { LIVE_EVENTS } from '../cloudflare/live/events.js';
 import { broadcastDetails, completeSnapshot, parseRoundPgn, eventView, fallbackRounds, normalizeRounds } from '../cloudflare/live/model.js';
@@ -61,22 +61,29 @@ assert.equal(visibleEvent(team, null, team.hideAfter - 1), true);
 assert.equal(visibleEvent(team, null, team.hideAfter), false);
 assert.throws(() => validateEvent({ ...teamConfig, teamMatchups: [...teamConfig.teamMatchups, teamConfig.teamMatchups[0]] }), /Conflicting/);
 
-const thirtyBoardPgn = Array.from({ length: 30 }, (_, index) => [
+const fullRoundPgn = Array.from({ length: 60 }, (_, index) => [
   '[Event "Regular Round"]', `[Board "${index + 1}"]`,
   `[White "Player W${index + 1}"]`, `[Black "Player B${index + 1}"]`,
   '[Result "*"]', '', '1. e4 *'
 ].join('\n')).join('\n\n');
-assert.equal(parseRoundPgn(thirtyBoardPgn, team).length, 30);
+assert.equal(MAX_ROUND_GAMES, 60);
+assert.equal(parseRoundPgn(fullRoundPgn, team).length, 60);
+assert.equal(validateEvent({ ...teamConfig, rounds: [{ id: 'TpHLHlZZ', name: 'Full round', expectedBoards: 60 }] }).schedule[0].expectedBoards, 60);
+assert.throws(() => validateEvent({ ...teamConfig, rounds: [{ id: 'TpHLHlZZ', name: 'Full round', expectedBoards: 61 }] }), /Invalid number of boards/);
 assert.throws(() => parseRoundPgn(Array.from({ length: 61 }, (_, index) =>
   `[Event "Too Big"]\n[Board "${index + 1}"]\n[White "W${index}"]\n[Black "B${index}"]\n[Result "*"]\n\n1. e4 *`
 ).join('\n\n'), team), /Too many broadcast games/);
 const grouped = summarizeMatches([
-  { id: 'b1', whiteTeam: 'hangzhou bank ', blackTeam: 'Shenzhen Pengcheng', result: '1-0' },
+  { id: 'b1', whiteTeam: 'hangzhou \t bank ', blackTeam: 'Shenzhen Pengcheng', result: '1-0' },
   { id: 'b2', whiteTeam: 'SHENZHEN PENGCHENG', blackTeam: 'Hangzhou Bank', result: '1/2-1/2' }
 ], [{ teams: ['Hangzhou Bank', 'Shenzhen Pengcheng'], boards: 5, role: 'championship' }]);
 assert.equal(grouped.length, 1, 'Case/whitespace differences must merge into the planned matchup');
 assert.deepEqual(grouped[0].scores, [1.5, 0.5]);
 assert.equal(grouped[0].finished, 2);
+assert.throws(() => validateEvent({ ...teamConfig, teamMatchups: [...teamConfig.teamMatchups,
+  { ...teamConfig.teamMatchups[0], teams: ['HANGZHOU  BANK', 'shenzhen pengcheng'] }
+] }), /Conflicting team matchups/);
+assert.throws(() => validateEvent({ ...teamConfig, teamNames: { 'Hangzhou Bank': '杭州银行队', 'hangzhou  bank': '另一个名称' } }), /Conflicting team names/);
 
 let now = event.startsAt - 60_000;
 const originalNow = Date.now;
@@ -93,7 +100,7 @@ globalThis.fetch = async url => {
   maximum = Math.max(maximum, active);
   await new Promise(resolve => setTimeout(resolve, 1));
   active--;
-  if (url.includes('/round/')) return override?.() || new Response(answer);
+  if (url.includes('/round/')) return override?.(url) || new Response(answer);
   if (url.includes('.pgn?')) return new Response(tournamentPgn);
   return Response.json({ tour: { id: event.tournamentId }, rounds: metadata });
 };
@@ -224,6 +231,28 @@ try {
   const roundCalls = calls.filter(url => url.includes('/round/'));
   assert.equal(roundCalls.length, 1);
   assert.ok(roundCalls[0].includes('/round/' + second + '.pgn'), 'Live active round must refresh before incomplete historical pending[0]');
+
+  calls = [];
+  now += 30_000;
+  override = url => new Response(url.includes('/round/' + round + '.pgn') ? pgn('1. d4', '1-0') : pgn('1. e4 e5'));
+  await instance.alarm();
+  assert.deepEqual(calls.filter(url => url.includes('/round/')).map(url => url.match(/\/round\/(\w+)\.pgn/)[1]), [second, round]);
+  assert.equal(storage.get('round:wcc2026/' + round).games[0].result, '1-0', 'The alarm also advances older rounds during live play');
+
+  instance.snapshots.delete('wcc2026/' + round);
+  override = () => new Response(pgn('1. e6'));
+  const liveWithBrokenArchive = await hit('event', 'id=wcc2026');
+  assert.equal(liveWithBrokenArchive.headers.get('X-Stale'), null, 'A historical PGN failure does not mark fresh live moves stale');
+
+  const nextArchive = instance.meta.get('wcc2026').rounds[2];
+  nextArchive.finished = true;
+  instance.meta.get('wcc2026').teamTable = true;
+  override = url => new Response(url.includes(nextArchive.id) ? pgn('1. d4', '1-0') : pgn('1. e4 e5'));
+  calls = [];
+  now += 13_000;
+  await instance.alarm();
+  assert.deepEqual(calls.filter(url => url.includes('/round/')).map(url => url.match(/\/round\/(\w+)\.pgn/)[1]), [second, nextArchive.id]);
+  assert.equal(storage.get('round:wcc2026/' + nextArchive.id).games[0].result, '1-0', 'A failed archive does not monopolize later refreshes');
 } finally {
   Date.now = originalNow;
   globalThis.fetch = originalFetch;

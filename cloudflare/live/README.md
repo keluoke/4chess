@@ -53,7 +53,7 @@ printf 'Authorization: Bearer %s\n' "$(cat "$LIVE_CATALOG_TOKEN_FILE")" |
 - `GET /api/live/review?event=<eventId>&round=<roundId>&game=<gameId>` 仅对已核实完赛的棋局返回已覆盖的半回合数和关键局面。观众可在分析计算过程中回放及下载。
 - `GET /api/live/analysis?event=<eventId>&round=<roundId>&game=<gameId>&ply=<ply>` 返回当前官方主线身份、实际深度、Stockfish 候选和 Maia 79M 六档概率。棋王战原有接口可省略 `game`。
 
-采集器串行访问 Lichess，处理 429 冷却、ETag 和短缓存。驱动结果计算的受信环境调用 `/api/live/analysis-work` 领取短期租约并回填，只有棋王战已配置的公开转播轮次保留赛中预计算。其他已启用预计算的赛事按已验证完赛的单盘领取任务。官方主线更正会拒绝旧任务结果。读取分析结果时按赛事、轮次、单盘、主线路径和版本校验。
+采集器串行访问 Lichess，处理 429 冷却、ETag 和短缓存。当前轮的棋谱到刷新时间时优先采集，定时任务在刷新当前轮后继续补齐历史轮次。驱动结果计算的受信环境调用 `/api/live/analysis-work` 领取短期租约并回填，只有棋王战已配置的公开转播轮次保留赛中预计算。其他已启用预计算的赛事按已验证完赛的单盘领取任务。官方主线更正会拒绝旧任务结果。读取分析结果时按赛事、轮次、单盘、主线路径和版本校验。
 
 预计算依赖棋谜分析运行环境中的 `sf_pool.py`、`maia_runner.py`、Stockfish 19 和 Maia 79M 检查点。把凭证注入为 `LIVE_ANALYSIS_TOKEN` 或以文件路径指定 `LIVE_ANALYSIS_TOKEN_FILE`。
 
