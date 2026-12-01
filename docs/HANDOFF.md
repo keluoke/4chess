@@ -6,16 +6,22 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Coco`
-- **Base Commit**: `b98e3f2` (v1.2.17)
-- **4chess.cc Online**: 线上验证第七局默认开局和大号倒计时、第六局完整分析入口及 PGN/GIF 下载，以及桌面与手机记谱跟随。采集 Worker 版本为 `8f22ca09-d987-499a-95e4-76fa7b8f0a5f`。
+- **Base Commit**: `4878be8` (v1.2.17)
+- **4chess.cc Online**: 甲级联赛总决赛 `ccl-2026-finals` 已发布，首页和直播频道同屏显示甲联与棋王战。生产接口发现 14 个赛程条目，决赛第三回合 10 台及已结束的 9 个历史回合棋谱已可读取。采集 Worker 版本为 `c62c6851-5065-4534-8050-f2b62ab4a5d1`。
 - **Next / Open Items**:
-  - 下一场真实赛事待核实授权棋谱和延迟策略。Lichess 赛事可按 [直播运营说明](../cloudflare/live/README.md) 通过运行时配置接入。直连 PGN 需要先配置核准来源。
+  - 甲联第四回合在北京时间 12 月 2 日 14:15，未定加赛按条件单列。配置窗口自 11 月 20 日 14:15 起，最迟至 12 月 5 日 23:59；如官方改期，更新[运营配置](../cloudflare/live/config/ccl-2026-finals.json)，实际收官后按官方结果补录 `finishedAt`。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
   - 扩展商店待上传版本：`releases/diverge-extension-v1.2.17.zip`（含 Chess.com 右侧栏停靠/广告覆盖边界修复及 9 语完整支持）。
 
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-01 · `Coco` · 甲级联赛总决赛与团体直播
+- **Summary**: 按 Lichess 赛程和 PGN 队伍标签归组，区分冠军与季军对阵、本回合局分和完赛台数，支持按阶段查赛程及按队选台。首页和频道显示各赛事状态与日程，切台后的链接可恢复原对局。甲联仅在单局确认完赛后开放分析。
+- **Commit**: `0ba7646` 发布团体赛事功能与可复用配置，`e34487a` 优化对阵布局和历史回合采集，`4878be8` 校准移动棋盘与回放工具栏。
+- **Verification**: `npm test`、网站构建、直播浏览器回归、预计算测试通过。线上核对中英文首页、1440/390/320px 视口、两场入口、甲联切台和刷新、第四回合计划、官方成绩入口及棋王战第七局倒计时。赛事窗口和配对反色计分通过自动化验证。
+- **Delivery**: [功能提交 Pages 检查](https://github.com/keluoke/4chess/commit/4878be8/checks) 与 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46617036607)。
 
 ### 2026-12-01 · `Coco` · 直播候场与完赛回放
 - **Summary**: 休赛间隔默认打开下一轮棋盘并显示大号倒计时。完赛主操作进入免费完整分析报告，关键局面折叠，PGN 与整盘 GIF 并列下载。桌面纵向和手机横向记谱均跟随当前着法，页面保持原滚动位置。
@@ -39,7 +45,3 @@
 - **Summary**: 在 `AGENTS.md` 补充 `Gem` / `Coco` / `Ant` 同工作区串行交接铁律与 `Agent:` commit trailer 规范，并建立本交接文档。
 - **Verification**: `git status` 检查工作区干净，核对 `2af0c8f`（`1.2.17`）及 `releases/diverge-extension-v1.2.16.zip` 语言配置完整。
 - **Commit**: 见本轮提交（`Agent: Gem`）。
-
-### 2026-11-30 · 基线 `2af0c8f` (`v1.2.17`)
-- **Summary**: 修复 Chess.com 悬浮窗右侧停靠边界、原生控件避让与拖离尺寸恢复，版本升至 `1.2.17`（前序 `068ae12` 已完成 Tier 1 九语架构切换）。
-- **Commit**: `2af0c8f`
