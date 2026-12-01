@@ -236,13 +236,17 @@ function paintChannel() {
     event.provider !== 'schedule' && (event.rounds.length || snapshot));
   const empty = state.channel && !state.channel.current && !eventId;
   const agenda = event?.provider === 'schedule' && !windowEnded;
+  const finishedRound = visibleBoard && snapshot?.status === 'finished' ? currentRound() : null;
   const statusKey = state.eventProblem || state.roundProblem || (empty ? 'channelEmpty' :
     !event ? (state.channelFailed || state.eventStale ? 'unavailable' : 'loading') :
     windowEnded ? 'channelFinished' : live ? 'channelLive' : active || event.status === 'waiting' ? 'channelWaiting' :
     next || Date.now() < event.startsAt ? 'channelUpcoming' : 'channelTbd');
   const details = [];
   if (active) details.push(roundName(current));
-  if (!windowEnded && next) details.push(t('nextRoundAt').replace('{round}', roundName(next)).replace('{time}', roundTime(next.startsAt, true)));
+  if (!windowEnded && next) {
+    const time = t('nextRoundAt').replace('{round}', roundName(next)).replace('{time}', roundTime(next.startsAt, true));
+    details.push(finishedRound ? t('channelUpcoming') + ' · ' + time : time);
+  }
   if (!windowEnded && !next && event && Date.now() < event.startsAt) details.push(roundTime(event.startsAt, true));
   if (windowEnded && event.expiresAt) details.push(t('replayUntil').replace('{time}', roundTime(event.expiresAt, true)));
   if (active && !watching && snapshot?.moves.length) details.push(t('viewingReplay'));
@@ -253,7 +257,7 @@ function paintChannel() {
     t('lastUpdate').replace('{time}', roundTime(snapshot.updatedAt, true)));
   if (agenda) details.push(t('scheduleOnly'));
   const title = $('channel-title');
-  const titleText = t(statusKey);
+  const titleText = finishedRound ? roundName(finishedRound) + ' · ' + t('finished') : t(statusKey);
   if (title.textContent !== titleText) title.textContent = titleText;
   $('channel-panel').dataset.state = stale ? 'stale' : live ? 'live' : '';
   $('channel-panel').dataset.watching = String(live && state.round === current?.id && !state.roundProblem && !stale);
@@ -263,7 +267,7 @@ function paintChannel() {
   $('channel-follow').hidden = Boolean(state.eventProblem || !active || watching || event.provider === 'schedule');
   $('channel-schedule').hidden = !event?.rounds.length || Boolean(state.eventProblem);
   $('channel-schedule').textContent = t(windowEnded ? 'eventReplay' : 'schedule');
-  $('channel-calendar').hidden = !next?.startsAt || Boolean(state.eventProblem || windowEnded);
+  $('channel-calendar').hidden = !next?.startsAt || Boolean(state.eventProblem || windowEnded || finishedRound);
   $('channel-retry').hidden = !state.channelFailed && !stale && !state.eventProblem && !state.roundProblem;
   $('channel-retry').textContent = t(state.eventProblem || state.roundProblem ? 'channelHome' : 'retry');
   const source = state.expiredSource || event?.source;

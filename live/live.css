@@ -323,3 +323,11 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 @media (max-width: 720px) {
   .channel-panel[data-watching="true"] :is(#channel-calendar, #channel-countdown) { display: none; }
 }
+
+
+.event-main:has(#channel-countdown:not([hidden])) :is(.engine-pane, .evaluation-gauge, #mobile-gauge-score) {
+  display: none;
+}
+.event-main:has(#channel-countdown:not([hidden])) .board-with-evaluation {
+  grid-template: auto / minmax(0, 1fr);
+}

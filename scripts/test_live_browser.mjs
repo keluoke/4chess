@@ -862,6 +862,7 @@ try {
   assert.match(await autoPage.locator('#channel-countdown').innerText(), /\d{2}:\d{2}:\d{2}/);
   assert.ok(await autoPage.locator('#channel-countdown').evaluate(element => parseFloat(getComputedStyle(element).fontSize) >= 24));
   assert.equal(await autoPage.locator('#workbench-game').isVisible(), false);
+  assert.equal(await autoPage.locator('.engine-summary').isVisible(), false);
   phase = 'live';
   await autoPage.clock.fastForward(35_000);
   await autoPage.locator('#event-moves [data-ply="1"][aria-current="step"]').waitFor();
@@ -1002,6 +1003,7 @@ try {
   await multiPage.locator('#workbench-game').waitFor();
   assert.equal(await multiPage.locator('#channel-board-select').inputValue(), firstBoard.id);
   assert.equal(await multiPage.locator('#workbench-game').innerText(), 'View free full game analysis');
+  assert.match(await multiPage.locator('#channel-title').innerText(), /^Final.*Game finished/);
   assert.equal(await multiPage.locator('#live-review').evaluate(element => element.open), false);
   assert.equal(await multiPage.locator('#review-downloads').isVisible(), true);
   const { readFile } = await import('node:fs/promises');
