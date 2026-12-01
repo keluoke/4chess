@@ -169,5 +169,18 @@
   "playedMove": "Lance jogado: {move}",
   "downloadGif": "Baixar GIF",
   "gifPreparing": "Preparando o GIF da partida…",
-  "gifFailed": "Falha na exportação do GIF. Tente novamente."
+  "gifFailed": "Falha na exportação do GIF. Tente novamente.",
+  "teamRound1": "Rodada 1",
+  "teamRound2": "Rodada 2",
+  "teamSemifinals": "Semifinais",
+  "teamFinals": "Finais",
+  "teamSession": "Partida {n}",
+  "teamTiebreak": "Desempate",
+  "teamIfNeeded": "Se necessário · horário a confirmar",
+  "teamChampionship": "Campeonato",
+  "teamThirdPlace": "Terceiro lugar",
+  "teamRoundScore": "Pontos de tabuleiro da rodada",
+  "teamBoardsFinished": "{ready}/{total} partidas encerradas",
+  "teamStandings": "Classificação oficial ↗",
+  "teamFind": "Buscar equipe ou jogador"
 }

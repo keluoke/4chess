@@ -5,6 +5,26 @@ import { expiresAt, visibleEvent } from './catalog.js';
 const finishedResults = new Set(['1-0', '0-1', '1/2-1/2']);
 const officialId = /^[a-z\d]{8}$/i;
 const tag = (pgn, key) => pgn.match(new RegExp(`^\\[${key} "([^"]*)"\\]$`, 'm'))?.[1];
+export const gameTeams = pgn => ({
+  whiteTeam: tag(pgn, 'WhiteTeam')?.trim().slice(0, 100) || null,
+  blackTeam: tag(pgn, 'BlackTeam')?.trim().slice(0, 100) || null
+});
+
+export function gameSummary(game) {
+  const { id, board, white, black, whiteTeam, blackTeam, result } = game;
+  return { id, board, white, black, whiteTeam, blackTeam, result, status: gameStatus(game) };
+}
+
+export function broadcastDetails(data) {
+  let standings = null;
+  try {
+    const url = new URL(data.tour?.info?.standings);
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.port) standings = url.href;
+  } catch { /* The upstream may omit a standings link. */ }
+  return { teamTable: data.tour?.teamTable === true, standings };
+}
+
+const plannedMatches = (event, roundId) => (event.teamMatchups ?? []).filter(match => match.rounds.includes(roundId));
 
 export function fallbackRounds(event) {
   return event.schedule ?? (event.roundIds ?? []).map((id, i) => ({
@@ -28,7 +48,7 @@ export function normalizeRounds(data, event) {
       number: Number(round.name.match(/^Game\s+(\d+)$/i)?.[1]) || known?.number || null,
       startsAt: Number.isFinite(round.startsAt) ? round.startsAt : known?.startsAt ?? null,
       ongoing: round.ongoing === true,
-      expectedBoards: known?.expectedBoards,
+      expectedBoards: known?.expectedBoards ?? (plannedMatches(event, round.id).reduce((total, match) => total + match.boards, 0) || undefined),
       fromMetadata: true,
       cancelled: round.cancelled === true || known?.cancelled === true,
       finished: round.finished === true,
@@ -73,7 +93,7 @@ function parseGame(pgn, event) {
   for (const character of identity) hash = BigInt.asUintN(64, (hash ^ BigInt(character.codePointAt(0))) * 1099511628211n);
   // Keep the played-position identity separate from timing and PGN annotations.
   return {
-    id: upstreamId || 'g' + hash.toString(36), board, white: ids[0], black: ids[1], result, moves, pgn,
+    id: upstreamId || 'g' + hash.toString(36), board, white: ids[0], black: ids[1], ...gameTeams(pgn), result, moves, pgn,
     initialFen: positions[0]?.fen || ChessBoard.INITIAL_FEN,
     fen: positions.at(-1)?.fen || ChessBoard.INITIAL_FEN
   };
@@ -147,7 +167,7 @@ export function roundSource(event, round) {
     ? 'https://lichess.org/broadcast/' + (event.tournamentSlug || '-') + '/-/' + round.id : event.source);
 }
 
-export function eventView(eventId, event, rounds, snapshots, now, lifecycle) {
+export function eventView(eventId, event, rounds, snapshots, now, lifecycle, metadata, includeGames = true) {
   const score = Object.fromEntries(event.players.map(({ id }) => [id, 0]));
   let incomplete = false;
   for (const round of rounds) {
@@ -175,8 +195,7 @@ export function eventView(eventId, event, rounds, snapshots, now, lifecycle) {
       source: roundSource(event, round), status,
       ongoing: status === 'live' || status === 'waiting' && round.ongoing === true,
       finished: status === 'finished', gameCount: games.length,
-      games: games.map(({ id, board, white, black, result, moves }) =>
-        ({ id, board, white, black, result, status: gameStatus({ result, moves }) })),
+      ...(includeGames ? { games: games.map(gameSummary), matches: plannedMatches(event, round.id).map(({ teams, boards, role }) => ({ teams, boards, role })) } : {}),
       result: games.length === 1 ? games[0].result : '*'
     };
   });
@@ -193,6 +212,9 @@ export function eventView(eventId, event, rounds, snapshots, now, lifecycle) {
   return {
     eventId, enabled: visibleEvent(event, lifecycle, now), title: event.title, titleEn: event.titleEn,
     source: event.source, startsAt: event.startsAt, timeZone: event.timeZone, provider: event.provider,
+    teamTable: Boolean(metadata?.teamTable || event.teamMatchups?.length ||
+      [...snapshots.values()].some(snapshot => snapshot?.games.some(game => game.whiteTeam && game.blackTeam))),
+    teamNames: event.teamNames ?? {}, standings: metadata?.standings ?? null,
     precompute: event.precompute === true, score, players: event.players, scoreIncomplete: incomplete,
     status: complete ? 'finished' : current?.status === 'live' ? 'live' : waiting ? 'waiting' :
       rows.some(row => row.finished) ? 'intermission' : 'scheduled',

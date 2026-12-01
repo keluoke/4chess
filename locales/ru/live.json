@@ -169,5 +169,18 @@
   "playedMove": "Сыграно {move}",
   "downloadGif": "Скачать GIF",
   "gifPreparing": "Создаём GIF всей партии…",
-  "gifFailed": "Не удалось создать GIF. Попробуйте ещё раз."
+  "gifFailed": "Не удалось создать GIF. Попробуйте ещё раз.",
+  "teamRound1": "Раунд 1",
+  "teamRound2": "Раунд 2",
+  "teamSemifinals": "Полуфиналы",
+  "teamFinals": "Финалы",
+  "teamSession": "Партия {n}",
+  "teamTiebreak": "Тай-брейк",
+  "teamIfNeeded": "При необходимости · время уточняется",
+  "teamChampionship": "За чемпионство",
+  "teamThirdPlace": "За третье место",
+  "teamRoundScore": "Очки на досках в этом раунде",
+  "teamBoardsFinished": "{ready}/{total} партий завершено",
+  "teamStandings": "Официальные результаты ↗",
+  "teamFind": "Найти команду или игрока"
 }

@@ -169,5 +169,18 @@
   "playedMove": "Zagrano {move}",
   "downloadGif": "Pobierz GIF",
   "gifPreparing": "Tworzenie GIF-u z całej partii…",
-  "gifFailed": "Eksport GIF-u nie powiódł się. Spróbuj ponownie."
+  "gifFailed": "Eksport GIF-u nie powiódł się. Spróbuj ponownie.",
+  "teamRound1": "Runda 1",
+  "teamRound2": "Runda 2",
+  "teamSemifinals": "Półfinały",
+  "teamFinals": "Finały",
+  "teamSession": "Partia {n}",
+  "teamTiebreak": "Dogrywka",
+  "teamIfNeeded": "W razie potrzeby · termin do ustalenia",
+  "teamChampionship": "Mistrzostwo",
+  "teamThirdPlace": "Trzecie miejsce",
+  "teamRoundScore": "Punkty na szachownicach w tej rundzie",
+  "teamBoardsFinished": "{ready}/{total} partii zakończonych",
+  "teamStandings": "Oficjalna klasyfikacja ↗",
+  "teamFind": "Znajdź drużynę lub gracza"
 }

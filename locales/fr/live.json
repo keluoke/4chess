@@ -169,5 +169,18 @@
   "playedMove": "Coup joué : {move}",
   "downloadGif": "Télécharger le GIF",
   "gifPreparing": "Création du GIF de la partie…",
-  "gifFailed": "Échec de l’export GIF. Réessayez."
+  "gifFailed": "Échec de l’export GIF. Réessayez.",
+  "teamRound1": "Tour 1",
+  "teamRound2": "Tour 2",
+  "teamSemifinals": "Demi-finales",
+  "teamFinals": "Finales",
+  "teamSession": "Partie {n}",
+  "teamTiebreak": "Départage",
+  "teamIfNeeded": "Si nécessaire · horaire à confirmer",
+  "teamChampionship": "Titre",
+  "teamThirdPlace": "Troisième place",
+  "teamRoundScore": "Points de parties de ce tour",
+  "teamBoardsFinished": "{ready}/{total} parties terminées",
+  "teamStandings": "Classement officiel ↗",
+  "teamFind": "Rechercher une équipe ou un joueur"
 }

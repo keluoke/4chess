@@ -39,6 +39,7 @@ printf 'Authorization: Bearer %s\n' "$(cat "$LIVE_CATALOG_TOKEN_FILE")" |
 先提交 `preview: true` 校验配置与棋谱来源。Lichess 返回可发现的轮次数，直连 PGN 返回首轮可解析的台数。确认来源、时区和开赛时间后，以同一赛事 ID 将 `preview` 改为 `false` 发布。发布后可通过 `/api/live/event?id=<eventId>` 校验。频道入口在展示窗口内生效，当前正在直播的赛事优先，同状态按 `priority` 排序。改期可更新原赛事配置，来源身份改变时使用新赛事 ID。
 
 - `lichess` 使用赛事 ID 发现轮次。可补充 `rounds` 作为赛前日程兜底，并可指定官方 `source`。
+- Lichess 的 `teamTable` 或棋谱的 `WhiteTeam` / `BlackTeam` 会启用团体视图。同一轮内按队伍归组，按已收到的终局结果计算本回合局分。可选 `teamNames` 提供简体中文队名，`teamMatchups` 按官方安排提供预告和预计台数（`rounds`、`teams`、`boards`，可选 `role` 为 `championship` 或 `thirdPlace`）。见 [2026 甲级联赛总决赛配置](config/ccl-2026-finals.json) 和[官方对阵公告](https://www.sport.gov.cn/n20001280/n20067662/n20067613/c30202232/content.html)。按官方信息核对改期，实际收官后可补录 `finishedAt`，含未确定是否举行的加赛时可设硬截止 `hideAfter`。
 - `pgn` 使用核准来源，为每个轮次提供 `id`（8 位字母或数字）、`name`、`startsAt`、`pgn` 和可选的 `expectedBoards`。每轮最多 20 盘标准国际象棋，源响应最大 512 KiB。多台局面应提供稳定的台次和棋手标识。
 - `schedule` 需要 `source` 和 `rounds`，用于赛程与外部转播。无棋谱的赛事可由运营在完赛时填 `finishedAt`。普通 PGN 或 Lichess 赛事也支持人工确认完赛时间。
 
@@ -46,7 +47,7 @@ printf 'Authorization: Bearer %s\n' "$(cat "$LIVE_CATALOG_TOKEN_FILE")" |
 
 ## 读取和预计算
 
-- `GET /api/live/channel` 返回 `current` 和其他窗口内的 `events`。
+- `GET /api/live/channel` 返回 `current` 和其他窗口内的 `events`，含各赛事状态、当前轮和下一轮摘要。首页和频道的赛事入口读取同一目录。
 - `GET /api/live/event?id=<eventId>` 返回赛程、当前轮、下一轮、状态和已发现台次。
 - `GET /api/live/round?event=<eventId>&id=<roundId>&game=<gameId>` 读取单盘。加 `format=pgn` 导出棋谱。省略 `game` 的 PGN 请求保留整轮下载行为。
 - `GET /api/live/review?event=<eventId>&round=<roundId>&game=<gameId>` 仅对已核实完赛的棋局返回已覆盖的半回合数和关键局面。观众可在分析计算过程中回放及下载。

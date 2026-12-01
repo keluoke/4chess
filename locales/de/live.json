@@ -169,5 +169,18 @@
   "playedMove": "Gespielt: {move}",
   "downloadGif": "GIF herunterladen",
   "gifPreparing": "GIF der ganzen Partie wird erstellt…",
-  "gifFailed": "GIF-Export fehlgeschlagen. Erneut versuchen."
+  "gifFailed": "GIF-Export fehlgeschlagen. Erneut versuchen.",
+  "teamRound1": "Runde 1",
+  "teamRound2": "Runde 2",
+  "teamSemifinals": "Halbfinale",
+  "teamFinals": "Finale",
+  "teamSession": "Partie {n}",
+  "teamTiebreak": "Stichkampf",
+  "teamIfNeeded": "Falls nötig · Termin offen",
+  "teamChampionship": "Meisterschaft",
+  "teamThirdPlace": "Platz drei",
+  "teamRoundScore": "Brettpunkte dieser Runde",
+  "teamBoardsFinished": "{ready}/{total} Partien beendet",
+  "teamStandings": "Offizielle Rangliste ↗",
+  "teamFind": "Team oder Spieler suchen"
 }

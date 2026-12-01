@@ -15,6 +15,7 @@ import { sharedAnalysis } from './shared-analysis.js?v=20261201-channel';
 import { livePositionKey } from '../engine/live-analysis-position.js';
 import { DEFAULT_LOCALE, htmlLangFor, intlLocaleFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
+import { conditionalRound, summarizeMatches, teamRoundParts } from './team-matches.js?v=20261201-team';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -180,7 +181,16 @@ const selectRound = (id, game = null) => {
   syncRoundUrl(id, game);
   chooseRound(id, game);
 };
-const roundName = round => eventId === 'wcc2026' && round.number ? t('game').replace('{n}', round.number) : round.name;
+const roundLabel = (event, round) => event.eventId === 'wcc2026' && round.number ? t('game').replace('{n}', round.number) :
+  event.teamTable ? teamRoundParts(round.name, t).filter(Boolean).join(' · ') : round.name;
+const roundName = round => roundLabel(state.event, round);
+
+const teamName = name => lang === 'zh' && Object.hasOwn(state.event?.teamNames ?? {}, name) ? state.event.teamNames[name] : name;
+const roleLabel = role => role === 'championship' ? t('teamChampionship') : role === 'thirdPlace' ? t('teamThirdPlace') : '';
+const matchScore = match => match.finished ? match.scores.map(score => score === 0.5 ? '½' : String(score).replace(/\.5$/, '½')).join('–') : '—';
+const matchProgress = match => t('teamBoardsFinished').replace('{ready}', match.finished).replace('{total}', match.boards);
+const matchLabel = match => [roleLabel(match.role), match.teams.map(teamName).join(' – '), matchScore(match), matchProgress(match)]
+  .filter(Boolean).join(' · ');
 
 function roundTime(timestamp, withZone = false) {
   if (!timestamp) return '';
@@ -236,7 +246,7 @@ function paintChannel() {
     event.provider !== 'schedule' && (event.rounds.length || snapshot));
   const empty = state.channel && !state.channel.current && !eventId;
   const agenda = event?.provider === 'schedule' && !windowEnded;
-  const finishedRound = visibleBoard && snapshot?.status === 'finished' ? currentRound() : null;
+  const finishedRound = visibleBoard && (event?.teamTable ? snapshot?.roundStatus : snapshot?.status) === 'finished' ? currentRound() : null;
   const statusKey = state.eventProblem || state.roundProblem || (empty ? 'channelEmpty' :
     !event ? (state.channelFailed || state.eventStale ? 'unavailable' : 'loading') :
     windowEnded ? 'channelFinished' : live ? 'channelLive' : active || event.status === 'waiting' ? 'channelWaiting' :
@@ -282,9 +292,10 @@ function paintChannel() {
     state.railRound = null;
     if (event) paintEvent();
   } else rail.hidden = !visibleBoard;
-  const games = snapshot?.games ?? [];
+  const games = visibleBoard ? (snapshot?.games ?? []) : [];
+  const grouped = paintTeamRound(visibleBoard, games);
   const selector = $('channel-board-select');
-  $('channel-boards').hidden = !visibleBoard || games.length < 2;
+  $('channel-boards').hidden = games.length < 2 || grouped;
   const gamesKey = JSON.stringify([lang, games, snapshot?.gameId]);
   if (state.gamesKey !== gamesKey) {
     state.gamesKey = gamesKey;
@@ -292,19 +303,107 @@ function paintChannel() {
       [game.board ? t('boardNumber').replace('{n}', game.board) : '', playerName(game.white) + ' – ' + playerName(game.black),
         RESULTS[game.result] || t(game.status)].filter(Boolean).join(' · '), game.id, false, game.id === snapshot.gameId)));
   }
-  const alternatives = [state.channel?.current, ...(state.channel?.events ?? [])].filter(other => other && other.eventId !== eventId);
+  const events = [state.channel?.current, ...(state.channel?.events ?? [])].filter(Boolean);
   const eventList = $('channel-events');
-  eventList.hidden = !alternatives.length;
-  const eventsKey = JSON.stringify([lang, alternatives]);
+  eventList.hidden = !events.length || (events.length === 1 && events[0].eventId === eventId);
+  const eventsKey = JSON.stringify([lang, eventId, events]);
   if (state.eventsKey !== eventsKey) {
+    const focused = eventList.contains(document.activeElement) && document.activeElement.dataset.event;
     state.eventsKey = eventsKey;
-    eventList.replaceChildren(...alternatives.map(other => {
+    eventList.replaceChildren(...events.map(other => {
       const anchor = document.createElement('a');
       anchor.href = '/live/?' + new URLSearchParams({ event: other.eventId, lang });
-      anchor.textContent = eventTitle(other);
+      anchor.dataset.event = other.eventId;
+      anchor.dataset.status = other.status;
+      if (other.eventId === eventId) anchor.setAttribute('aria-current', 'page');
+      const name = Object.assign(document.createElement('strong'), { textContent: eventTitle(other) });
+      const key = { live: 'channelLive', waiting: 'channelWaiting', finished: 'channelFinished',
+        intermission: 'channelUpcoming', scheduled: 'scheduled' }[other.status];
+      const round = other.activeRound ?? other.nextRound;
+      const date = !other.activeRound && other.status !== 'finished' ? roundTime(other.nextRound?.startsAt) : '';
+      const detail = Object.assign(document.createElement('span'), {
+        textContent: [key ? t(key) : '', round ? roundLabel(other, round) : '', date].filter(Boolean).join(' · ')
+      });
+      anchor.append(name, detail);
       return anchor;
     }));
+    if (focused) [...eventList.children].find(link => link.dataset.event === focused)?.focus({ preventScroll: true });
   }
+}
+
+function paintTeamRound(visibleBoard, games) {
+  const round = currentRound();
+  const event = state.event;
+  const team = visibleBoard && event?.teamTable && round;
+  const rows = games.length ? games : round?.games ?? [];
+  const matches = team ? summarizeMatches(rows, round.matches) : [];
+  const section = $('team-round');
+  section.hidden = !matches.length;
+  if (!matches.length) return false;
+  const current = matches.find(match => match.games.some(game => game.id === state.game));
+  const chosen = current ?? (!state.game ? matches.find(match => match.games.length) ?? matches[0] : null);
+  const key = JSON.stringify([lang, event.eventId, event.teamNames, event.standings, round.id, round.status, matches, state.game]);
+  if (state.teamKey !== key) {
+    state.teamKey = key;
+    const active = section.contains(document.activeElement) && document.activeElement.dataset.focus;
+    $('team-round-title').textContent = roundName(round) + ' · ' + t('teamRoundScore');
+    const standings = $('team-standings');
+    standings.hidden = !event.standings;
+    if (event.standings) standings.href = event.standings;
+    $('team-matchups').replaceChildren(...matches.map((match, index) => {
+      const selectable = match.games.length && matches.length > 1;
+      const card = document.createElement(selectable ? 'button' : 'div');
+      card.className = 'team-match';
+      const label = document.createElement('span');
+      label.className = 'team-match-label';
+      label.textContent = [roleLabel(match.role), matchProgress(match)].filter(Boolean).join(' · ');
+      const names = document.createElement('span');
+      names.className = 'team-match-names';
+      const title = name => Object.assign(document.createElement('span'), { textContent: teamName(name) });
+      const score = Object.assign(document.createElement('strong'), { textContent: matchScore(match) });
+      names.append(title(match.teams[0]), score, title(match.teams[1]));
+      card.append(label, names);
+      if (selectable) {
+        card.type = 'button';
+        card.dataset.focus = 'match-' + index;
+        card.setAttribute('aria-pressed', String(match === chosen));
+        card.onclick = () => {
+          if (match === chosen) return;
+          const game = match.games.find(game => game.status === 'live') ?? match.games[0];
+          selectRound(round.id, game.id);
+        };
+      }
+      return card;
+    }));
+    const boards = $('team-board-list');
+    const scroll = boards.scrollLeft;
+    boards.hidden = !chosen?.games.length;
+    boards.replaceChildren(...(chosen?.games ?? []).map((game, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.focus = 'game-' + game.id;
+      button.dataset.status = game.status;
+      const board = t('boardNumber').replace('{n}', game.board ?? index + 1);
+      const players = playerName(game.white) + ' – ' + playerName(game.black);
+      const status = RESULTS[game.result] || t(game.status === 'live' ? 'live' : 'waitingMove');
+      button.setAttribute('aria-pressed', String(state.game === game.id));
+      button.setAttribute('aria-label', [board, players, status].join(' · '));
+      const meta = Object.assign(document.createElement('span'), { className: 'team-board-meta' });
+      meta.append(...[board, status].map(text => Object.assign(document.createElement('span'), { textContent: text })));
+      button.append(meta, Object.assign(document.createElement('strong'), { textContent: players }));
+      button.onclick = () => selectRound(round.id, game.id);
+      return button;
+    }));
+    boards.scrollLeft = scroll;
+    if (active) [...section.querySelectorAll('[data-focus]')].find(node => node.dataset.focus === active)?.focus({ preventScroll: true });
+    const selected = boards.querySelector('[aria-pressed="true"]');
+    if (selected) {
+      const left = selected.getBoundingClientRect().left - boards.getBoundingClientRect().left;
+      if (left < 0) boards.scrollLeft += left;
+      else if (left + selected.offsetWidth > boards.clientWidth) boards.scrollLeft += left + selected.offsetWidth - boards.clientWidth;
+    }
+  }
+  return rows.every(game => matches.some(match => match.games.includes(game)));
 }
 
 function paintSchedule() {
@@ -314,7 +413,7 @@ function paintSchedule() {
   const filter = $('channel-game-filter');
   const searching = event.rounds.some(round => round.gameCount > 1);
   filter.hidden = !searching;
-  filter.placeholder = t('findPlayer');
+  filter.placeholder = t(event.teamTable ? 'teamFind' : 'findPlayer');
   filter.setAttribute('aria-label', filter.placeholder);
   const term = filter.value.trim().toLocaleLowerCase(intlLocaleFor(lang));
   $('channel-schedule-title').textContent = t(ended ? 'eventReplay' : 'schedule');
@@ -323,26 +422,36 @@ function paintSchedule() {
   score.hidden = !(ended && event.players.length === 2 && !event.scoreIncomplete);
   if (!score.hidden) score.textContent = event.players.map(player => playerName(player) + ' ' + event.score[player.id]).join(' – ');
 
-  const select = (round, game) => {
+  const standings = $('schedule-standings');
+  standings.hidden = !event.teamTable || !event.standings;
+  if (!standings.hidden) standings.href = event.standings;
+  const select = (roundId, game) => {
     $('channel-schedule-dialog').close();
-    selectRound(round.id, game);
+    selectRound(roundId, game);
   };
   const playerLabel = game => playerName(game.white) + ' – ' + playerName(game.black);
+  const phases = new Map();
   const items = event.rounds.flatMap(round => {
-    const names = game => [game.white.name, game.white.nameEn, game.black.name, game.black.nameEn].join(' ').toLocaleLowerCase();
+    const names = game => [game.white.name, game.white.nameEn, game.black.name, game.black.nameEn,
+      teamName(game.whiteTeam), teamName(game.blackTeam), game.whiteTeam, game.blackTeam].join(' ').toLocaleLowerCase(intlLocaleFor(lang));
     const games = (round.games ?? []).filter(game => !term || names(game).includes(term));
-    if (term && !games.length) return [];
+    const matches = event.teamTable ? summarizeMatches(round.games ?? [], round.matches).filter(match => !term ||
+      match.games.some(game => games.includes(game)) || match.teams.some(name => [name, teamName(name)]
+        .some(value => value.toLocaleLowerCase(intlLocaleFor(lang)).includes(term)))) : [];
+    if (term && !games.length && !matches.length) return [];
     const item = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
     const date = roundTime(round.startsAt, true);
-    const session = round.status === 'scheduled' && round.startsAt ? date : RESULTS[round.result] || t(round.status);
-    button.textContent = [roundName(round), session, round.gameCount > 1 ? t('boardCount').replace('{n}', round.gameCount) : '',
+    const conditional = event.teamTable && conditionalRound(round);
+    const session = conditional ? t('teamIfNeeded') : RESULTS[round.result] || t(round.status);
+    const [phase, shortName] = event.teamTable ? teamRoundParts(round.name, t) : ['', roundName(round)];
+    button.textContent = [shortName, session, date, round.gameCount > 1 && !matches.length ? t('boardCount').replace('{n}', round.gameCount) : '',
       round.gameCount === 1 && games[0] && eventId !== 'wcc2026' ? playerLabel(games[0]) : ''].filter(Boolean).join(' · ');
-    if (event.provider === 'schedule') button.disabled = true;
+    if (event.provider === 'schedule' || conditional) button.disabled = true;
     button.onclick = () => select(round.id, null);
     item.append(button);
-    if (round.gameCount > 1 && games.length) {
+    const appendBoards = (parent, games) => {
       const boards = document.createElement('ul');
       for (const game of games) {
         const row = document.createElement('li');
@@ -354,10 +463,48 @@ function paintSchedule() {
         row.append(open);
         boards.append(row);
       }
-      item.append(boards);
+      parent.append(boards);
+    };
+    for (const match of matches) {
+      const matchGames = match.games.filter(game => games.includes(game));
+      const header = document.createElement(matchGames.length ? 'summary' : 'div');
+      header.textContent = matchLabel(match);
+      const group = document.createElement(matchGames.length ? 'details' : 'div');
+      group.className = 'schedule-match';
+      group.append(header);
+      if (matchGames.length) {
+        group.open = Boolean(term);
+        appendBoards(group, matchGames);
+      }
+      item.append(group);
+    }
+    const ungrouped = games.filter(game => !matches.some(match => match.games.includes(game)));
+    if (round.gameCount > 1 && ungrouped.length) appendBoards(item, ungrouped);
+    if (phase) {
+      if (!phases.has(phase)) phases.set(phase, { items: [], open: false });
+      const group = phases.get(phase);
+      group.open ||= Boolean(term || round.id === state.round || round.ongoing || round.status === 'scheduled');
+      group.items.push(item);
+      if (group.items.length > 1) return [];
+      const wrapper = document.createElement('li');
+      wrapper.dataset.phase = phase;
+      return [wrapper];
     }
     return [item];
   });
+  for (const item of items) {
+    const phase = item.dataset.phase;
+    if (!phase) continue;
+    const group = phases.get(phase);
+    const details = document.createElement('details');
+    details.className = 'schedule-phase';
+    details.open = group.open;
+    const label = Object.assign(document.createElement('summary'), { textContent: phase });
+    const rounds = document.createElement('ol');
+    rounds.append(...group.items);
+    details.append(label, rounds);
+    item.append(details);
+  }
   $('channel-rounds').replaceChildren(...items);
 }
 $('channel-game-filter').oninput = paintSchedule;
@@ -395,7 +542,8 @@ $('channel-board-select').onchange = event => selectRound(state.round, event.tar
 
 function paintRoundRail(rounds) {
   const rail = $('round-rail');
-  const key = JSON.stringify([lang, rounds.map(({ id, number, name, status, result, startsAt }) => [id, number, name, status, result, startsAt])]);
+  const key = JSON.stringify([lang, state.event?.teamTable, rounds.map(({ id, number, name, status, result, startsAt, ongoing }) =>
+    [id, number, name, status, result, startsAt, ongoing])]);
   const refresh = key !== state.railKey;
   if (refresh) {
     const focused = rail.contains(document.activeElement) && document.activeElement.dataset.round;
@@ -406,9 +554,12 @@ function paintRoundRail(rounds) {
       button.dataset.round = round.id;
       button.dataset.status = round.status;
       const name = document.createElement('span');
-      name.textContent = eventId === 'wcc2026' && round.number ? 'G' + round.number : round.name;
+      name.textContent = eventId === 'wcc2026' && round.number ? 'G' + round.number : roundName(round);
       const detail = document.createElement('strong');
-      detail.textContent = RESULTS[round.result] || (round.status === 'live' ? t('live') : round.status === 'scheduled' ? roundTime(round.startsAt) : '') || t(round.status);
+      const conditional = state.event?.teamTable && conditionalRound(round);
+      detail.textContent = (conditional ? t('teamIfNeeded') : RESULTS[round.result] ||
+        (round.status === 'live' ? t('live') : round.status === 'scheduled' ? roundTime(round.startsAt) : '')) || t(round.status);
+      button.disabled = Boolean(conditional);
       button.setAttribute('aria-label', `${roundName(round)} · ${detail.textContent}`);
       button.append(name, detail);
       return button;
@@ -1480,9 +1631,10 @@ $('round-rail').onkeydown = event => {
   if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
   const button = event.target.closest('[data-round]');
   if (!button) return;
-  const target = { ArrowLeft: button.previousElementSibling, ArrowRight: button.nextElementSibling,
-    Home: $('round-rail').firstElementChild, End: $('round-rail').lastElementChild }[event.key];
   if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+    const available = [...$('round-rail').querySelectorAll('button:not(:disabled)')];
+    const index = available.indexOf(button);
+    const target = { ArrowLeft: available[index - 1], ArrowRight: available[index + 1], Home: available[0], End: available.at(-1) }[event.key];
     event.preventDefault();
     event.stopPropagation();
     target?.focus();

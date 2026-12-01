@@ -4,7 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { LIVE_EVENTS } from '../cloudflare/live/events.js';
-import { eventView, fallbackRounds, parseRoundPgn } from '../cloudflare/live/model.js';
+import { eventView, fallbackRounds, gameSummary, parseRoundPgn } from '../cloudflare/live/model.js';
 import { ChessBoard } from '../engine/chess-core.js';
 import { LIVE_ANALYSIS_RATINGS, LIVE_ANALYSIS_VERSION, livePositionKey } from '../engine/live-analysis-position.js';
 
@@ -1072,10 +1072,74 @@ try {
   }
   await multi.close();
 
+  const team = await browser.newContext({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });
+  const teamPage = await team.newPage();
+  teamPage.on('pageerror', error => issues.push(error.message));
+  const withTeams = (game, whiteTeam, blackTeam) => ({ ...game, whiteTeam, blackTeam });
+  const teamGames = [withTeams(firstBoard, 'Hangzhou', 'Shenzhen'),
+    withTeams({ ...secondBoard, id: 'reversed', result: '0-1', board: '3' }, 'Shenzhen', 'Hangzhou'),
+    withTeams(secondBoard, 'Chongqing', 'Shaoxing')];
+  const planned = [{ teams: ['Hangzhou', 'Shenzhen'], role: 'championship', boards: 2 },
+    { teams: ['Chongqing', 'Shaoxing'], role: 'thirdPlace', boards: 1 }];
+  const nextId = 'Final002';
+  const nextTime = Date.now() + 86400000;
+  const teamRounds = [
+    { id: 'Earlier1', name: 'Semifinals | Game 1', status: 'finished', games: [] },
+    { ...roundList[0], name: 'Finals | Game 3', games: teamGames.map(gameSummary), gameCount: 3, matches: planned },
+    { id: nextId, name: 'Finals | Game 4', status: 'scheduled', startsAt: nextTime, games: [], matches: planned },
+    { id: 'Tiebrea1', name: 'Finals | Tiebreak 1', status: 'waiting', startsAt: null, games: [] }
+  ];
+  const teamEvent = { ...channelEvent, title: '甲级联赛', titleEn: 'Division A finals', teamTable: true,
+    activeRound: { name: 'Finals | Game 3' }, nextRound: { name: 'Finals | Game 4', startsAt: nextTime } };
+  const otherEvent = { eventId: 'wcc2026', title: '棋王战', titleEn: 'World Championship', status: 'intermission',
+    nextRound: { name: 'Game 7', number: 7, startsAt: nextTime } };
+  await team.route('**/api/live/channel', route => route.fulfill({ json: { current: teamEvent, events: [otherEvent] } }));
+  await team.route('**/api/live/event?*', route => route.fulfill({ json: {
+    ...teamEvent, enabled: true, teamNames: { Hangzhou: '杭州队', Shenzhen: '深圳队' }, standings: 'https://example.org/standings',
+    activeRoundId: finalRound, nextRoundId: nextId, score: {}, players: [], rounds: teamRounds
+  } }));
+  await team.route('**/api/live/round?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const roundId = params.get('id');
+    const game = teamGames.find(candidate => candidate.id === params.get('game')) || teamGames[0];
+    const snapshot = roundId === finalRound ? { ...game, gameId: game.id, status: gameSummary(game).status,
+      roundStatus: 'live', games: teamGames.map(gameSummary) } : { status: 'scheduled', games: [], moves: [] };
+    return route.fulfill({ json: { ...snapshot, roundId, updatedAt: Date.now() } });
+  });
+  await teamPage.goto(origin + '/zh/');
+  await teamPage.locator('[data-live-cards] a[data-event="wcc2026"]').waitFor();
+  assert.match(await teamPage.locator('[data-live-cards]').innerText(), /甲级联赛.*直播中.*棋王战.*下一场/s);
+  assert.equal(await teamPage.locator('[data-live-cards] time').getAttribute('datetime'), new Date(nextTime).toISOString());
+  assert.equal(await teamPage.evaluate(() => document.documentElement.scrollWidth), 320);
+  await teamPage.locator('[data-live-cards] a[data-event="final-test"]').click();
+  await teamPage.locator('#team-board-list [aria-pressed="true"]').waitFor();
+  const matches = teamPage.locator('#team-matchups .team-match');
+  assert.match(await matches.first().innerText(), /冠军争夺.*2\/2 台完赛.*杭州队.*2–0.*深圳队/s);
+  assert.match(await matches.last().innerText(), /季军争夺.*0\/1 台完赛.*—/s);
+  assert.equal(await teamPage.locator('#channel-events a').count(), 2);
+  await matches.last().click();
+  await teamPage.locator('#team-board-list [data-status="live"][aria-pressed="true"]').waitFor();
+  assert.equal(new URL(teamPage.url()).searchParams.get('game'), secondBoard.id);
+  await teamPage.reload();
+  await teamPage.locator('#team-matchups .team-match[aria-pressed="true"]').filter({ hasText: '季军争夺' }).waitFor();
+  assert.equal(await teamPage.locator('#workbench-game').isVisible(), false);
+  assert.equal(await teamPage.evaluate(() => document.documentElement.scrollWidth), 320);
+  await teamPage.locator('#channel-schedule').click();
+  assert.deepEqual(await teamPage.locator('#channel-rounds > li > details > summary').allTextContents(), ['半决赛', '决赛阶段']);
+  const teamSchedule = teamPage.locator('#channel-schedule-dialog');
+  assert.equal(await teamSchedule.getByRole('button', { name: /如需加赛 · 时间待定/ }).isDisabled(), true);
+  await teamPage.locator('#channel-game-filter').fill('杭州队');
+  assert.equal(await teamPage.locator('#channel-rounds .schedule-match').count(), 2);
+  await teamSchedule.getByRole('button', { name: /第 4 回合/ }).click();
+  await teamPage.locator('#team-round-title').filter({ hasText: '第 4 回合' }).waitFor();
+  assert.equal(new URL(teamPage.url()).searchParams.get('round'), nextId);
+  assert.match(await teamPage.locator('#team-matchups').innerText(), /杭州队.*深圳队.*季军争夺/s);
+  await team.close();
+
   assert.deepEqual(issues, []);
   console.log('390×710 mobile layout', JSON.stringify(phoneLayout));
 } finally {
   await browser.close();
   server.close();
 }
-console.log('PASS live browser: cold link sharing and Maia opt-in, deduplicated trend and legend, poster classification and annotation, touch replay, narrow countdown, engines and PNG.');
+console.log('PASS live browser: team schedule and selection, overlapping events, cold link sharing, analysis, mobile countdown, replay and exports.');

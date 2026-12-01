@@ -1,0 +1,45 @@
+{
+  "eventId": "ccl-2026-finals",
+  "provider": "lichess",
+  "tournamentId": "TemMv6c8",
+  "tournamentSlug": "2026-chinese-chess-league-division-a-finals",
+  "title": "2026 中国国际象棋甲级联赛总决赛",
+  "titleEn": "2026 Chinese Chess League Division A | Finals",
+  "source": "https://lichess.org/broadcast/2026-chinese-chess-league-division-a-finals/TemMv6c8",
+  "timeZone": "Asia/Shanghai",
+  "startsAt": "2026-11-23T14:15:00+08:00",
+  "endsAt": "2026-12-02T23:59:00+08:00",
+  "hideAfter": "2026-12-05T23:59:00+08:00",
+  "retentionDays": 3,
+  "priority": -10,
+  "precompute": false,
+  "teamNames": {
+    "Beijing": "北京队",
+    "China Mobile Shanghai": "中国移动上海队",
+    "Chongqing Jiulongpo": "重庆九龙坡队",
+    "Chongqing Sports Lottery": "重庆体彩队",
+    "Hangzhou Bank": "杭州银行队",
+    "Hangzhou Zhiyun School": "杭州智运学校队",
+    "Jiangsu": "江苏队",
+    "Jiangxi Feimi": "江西费米队",
+    "Shandong Foreign Languages": "山东外国语队",
+    "Shenzhen Pengcheng": "深圳鹏城队",
+    "Tianjin": "天津队",
+    "Zhejiang Shaoxing Yuecheng": "浙江绍兴越城队"
+  },
+  "teamMatchups": [
+    {
+      "role": "championship",
+      "rounds": ["K6jR1zks", "z3Me1x7F", "TpHLHlZZ", "zxiJ4ZHo"],
+      "teams": ["Hangzhou Bank", "Shenzhen Pengcheng"],
+      "boards": 5
+    },
+    {
+      "role": "thirdPlace",
+      "rounds": ["K6jR1zks", "z3Me1x7F", "TpHLHlZZ", "zxiJ4ZHo"],
+      "teams": ["Chongqing Sports Lottery", "Zhejiang Shaoxing Yuecheng"],
+      "boards": 5
+    }
+  ],
+  "preview": true
+}

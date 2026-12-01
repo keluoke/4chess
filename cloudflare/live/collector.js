@@ -1,5 +1,5 @@
 import { LIVE_EVENTS } from './events.js';
-import { activeRound, completeSnapshot, eventView, fallbackRounds, gameStatus, normalizeRounds,
+import { activeRound, broadcastDetails, completeSnapshot, eventView, fallbackRounds, gameStatus, gameSummary, gameTeams, normalizeRounds,
   parseFinishedRounds, parseRoundPgn, roundSource, roundStatus } from './model.js';
 import { authorized, eventIdPattern, expiresAt, validateEvent, visibleEvent } from './catalog.js';
 import { FairPlayGuard } from '../../content/fair-play-guard.js';
@@ -9,6 +9,7 @@ const META_INTERVAL = 60_000;
 const ROUND_INTERVAL = 12_000;
 const CLOSED_INTERVAL = 3_600_000;
 const MAX_BODY = 512 * 1024;
+const MAX_TOURNAMENT_BODY = 1024 * 1024;
 const retrySeconds = until => Math.max(0, Math.ceil((until - Date.now()) / 1000));
 const selectedGame = (snapshot, id) => id ? snapshot?.games.find(game => game.id === id)
   : snapshot?.games.find(game => gameStatus(game) === 'live') || snapshot?.games[0];
@@ -48,7 +49,8 @@ export class LiveCollector {
         const event = this.catalog.get(roundKey.split('/')[0]);
         if (!event) continue;
         try {
-          const games = value.games.every(game => game.id) ? value.games
+          const games = value.games.every(game => game.id) ? value.games.map(game =>
+            Object.hasOwn(game, 'whiteTeam') ? game : { ...game, ...gameTeams(game.pgn) })
             : parseRoundPgn(value.games.map(game => game.pgn).join('\n\n'), event);
           this.snapshots.set(roundKey, { ...value, games });
         } catch { /* A prior snapshot without usable game identity will be fetched again. */ }
@@ -103,9 +105,9 @@ export class LiveCollector {
         let origin = this.upstream;
         try {
           if (event.provider === 'lichess') {
-            const body = await this.readSource('/api/broadcast/' + event.tournamentId, 'application/json');
-            const rounds = normalizeRounds(JSON.parse(body), event);
-            probe = { ok: true, rounds: rounds.length };
+            const data = JSON.parse(await this.readSource('/api/broadcast/' + event.tournamentId, 'application/json'));
+            const rounds = normalizeRounds(data, event);
+            probe = { ok: true, rounds: rounds.length, ...broadcastDetails(data) };
           } else if (event.provider === 'pgn') {
             const url = new URL(event.schedule.find(round => !round.cancelled)?.pgn ?? event.schedule[0].pgn);
             origin = url.origin;
@@ -201,7 +203,7 @@ export class LiveCollector {
     return Math.max(this.sourceRetryAt(origin), this.roundRetryAfter.get(this.roundKey(eventId, round.id)) ?? 0);
   }
 
-  async readSource(path, accept, origin = this.upstream) {
+  async readSource(path, accept, origin = this.upstream, limit = MAX_BODY) {
     const lichess = origin === this.upstream;
     const coolDown = until => {
       if (lichess) this.retryUntil = until;
@@ -233,7 +235,7 @@ export class LiveCollector {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > MAX_BODY) {
+        if (size > limit) {
           await reader.cancel();
           throw new Error('Broadcast response too large');
         }
@@ -289,7 +291,8 @@ export class LiveCollector {
 
   async refreshFinishedRounds(eventId, event, rounds) {
     this.backfillAfter.set(eventId, Date.now() + META_INTERVAL);
-    const pgn = await this.readSource('/api/broadcast/' + event.tournamentId + '.pgn?clocks=true&comments=true', 'application/x-chess-pgn');
+    const pgn = await this.readSource('/api/broadcast/' + event.tournamentId + '.pgn?clocks=true&comments=true',
+      'application/x-chess-pgn', this.upstream, MAX_TOURNAMENT_BODY);
     for (const [id, games] of parseFinishedRounds(pgn, event, rounds)) {
       await this.saveRound(this.roundKey(eventId, id), games);
     }
@@ -303,10 +306,10 @@ export class LiveCollector {
     let retryAt = null;
     let meta = this.meta.get(eventId);
     const fetching = visibleEvent(event, this.lifecycle.get(eventId), now) && !this.finished(eventId, event);
-    if (fetching && event.provider === 'lichess' && (!meta || now - meta.checkedAt >= META_INTERVAL)) {
+    if (fetching && event.provider === 'lichess' && (!meta || !Object.hasOwn(meta, 'teamTable') || now - meta.checkedAt >= META_INTERVAL)) {
       try {
-        const json = await this.readSource('/api/broadcast/' + event.tournamentId, 'application/json');
-        meta = { rounds: normalizeRounds(JSON.parse(json), event), checkedAt: Date.now() };
+        const data = JSON.parse(await this.readSource('/api/broadcast/' + event.tournamentId, 'application/json'));
+        meta = { ...broadcastDetails(data), rounds: normalizeRounds(data, event), checkedAt: Date.now() };
         await this.storage.put('meta:' + eventId, meta);
         this.meta.set(eventId, meta);
       } catch (error) {
@@ -321,9 +324,9 @@ export class LiveCollector {
       const pending = rounds.filter(round => !round.cancelled && !completeSnapshot(snapshots.get(round.id), round) &&
         (round.finished || (event.provider === 'pgn' && now >= event.endsAt && round.startsAt <= now)));
       const active = activeRound(rounds, snapshots, now);
-      const toRefresh = pending[0] || active;
+      const toRefresh = active && !snapshots.get(active.id)?.games.length ? active : pending[0] || active;
       if (toRefresh) {
-        const backfill = event.provider === 'lichess' && pending.length > 1 &&
+        const backfill = toRefresh !== active && event.provider === 'lichess' && pending.length > 1 &&
           now >= (this.backfillAfter.get(eventId) ?? 0) && now >= this.retryUntil;
         try {
           if (backfill) {
@@ -331,21 +334,22 @@ export class LiveCollector {
           } else {
             await this.refreshRound(eventId, event, toRefresh);
           }
-        } catch {
+        } catch (error) {
+          if (backfill && error.message === 'Broadcast response too large') this.backfillAfter.set(eventId, now + CLOSED_INTERVAL);
           retryAt = Math.max(retryAt ?? 0, backfill ? this.sourceRetryAt() : this.roundRetryAt(eventId, toRefresh));
         }
       }
     }
 
     const snapshots = this.forEvent(eventId, rounds);
-    let view = eventView(eventId, event, rounds, snapshots, now, this.lifecycle.get(eventId));
+    let view = eventView(eventId, event, rounds, snapshots, now, this.lifecycle.get(eventId), meta);
     const resultsReady = rounds.filter(round => view.rounds.find(row => row.id === round.id)?.finished)
       .every(round => completeSnapshot(snapshots.get(round.id), round));
     if (retryAt === null && resultsReady && view.status === 'finished' && !this.finished(eventId, event)) {
       const lifecycle = { finishedAt: now };
       await this.storage.put('lifecycle:' + eventId, lifecycle);
       this.lifecycle.set(eventId, lifecycle);
-      view = eventView(eventId, event, rounds, snapshots, now, lifecycle);
+      view = eventView(eventId, event, rounds, snapshots, now, lifecycle, meta);
     }
     return { view, retryAt };
   }
@@ -354,10 +358,14 @@ export class LiveCollector {
     const events = [];
     for (const [id, event] of this.catalog) {
       if (this.retired.has(id) || !visibleEvent(event, this.lifecycle.get(id), now)) continue;
-      const rounds = this.meta.get(id)?.rounds || fallbackRounds(event);
-      const { eventId, title, titleEn, status, startsAt, expiresAt, precompute } =
-        eventView(id, event, rounds, this.forEvent(id, rounds), now, this.lifecycle.get(id));
-      events.push({ eventId, title, titleEn, status, startsAt, expiresAt, precompute, priority: event.priority ?? 0 });
+      const meta = this.meta.get(id);
+      const rounds = meta?.rounds || fallbackRounds(event);
+      const view = eventView(id, event, rounds, this.forEvent(id, rounds), now, this.lifecycle.get(id), meta, false);
+      const { eventId, title, titleEn, status, startsAt, expiresAt, precompute, timeZone, teamTable } = view;
+      const summary = round => round ? { name: round.name, number: round.number, startsAt: round.startsAt } : null;
+      events.push({ eventId, title, titleEn, status, startsAt, expiresAt, precompute, timeZone, teamTable, priority: event.priority ?? 0,
+        activeRound: summary(view.rounds.find(round => round.id === view.activeRoundId)),
+        nextRound: summary(view.rounds.find(round => round.id === view.nextRoundId)) });
     }
     const order = { live: 0, waiting: 1, intermission: 2, finished: 3, scheduled: 4 };
     events.sort((a, b) => order[a.status] - order[b.status] || b.priority - a.priority || a.startsAt - b.startsAt);
@@ -422,8 +430,7 @@ export class LiveCollector {
     return this.response({
       retryAt, status, expiresAt: expiry, body: {
         eventId, roundId, roundName: round.name, status, roundStatus: roundState, gameId: game?.id ?? null,
-        games: (snapshot?.games ?? []).map(({ id, board, white, black, result, moves }) =>
-          ({ id, board, white, black, result, status: gameStatus({ result, moves }) })),
+        games: (snapshot?.games ?? []).map(gameSummary),
         updatedAt: snapshot?.updatedAt ?? null, source: roundSource(event, round),
         white: game?.white ?? null, black: game?.black ?? null, result: game?.result ?? '*',
         initialFen: game?.initialFen ?? null, fen: game?.fen ?? null,

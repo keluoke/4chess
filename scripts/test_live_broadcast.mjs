@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { validateEvent, visibleEvent } from '../cloudflare/live/catalog.js';
 import { LiveCollector } from '../cloudflare/live/collector.js';
 import { LIVE_EVENTS } from '../cloudflare/live/events.js';
-import { parseRoundPgn, eventView, fallbackRounds } from '../cloudflare/live/model.js';
+import { broadcastDetails, completeSnapshot, parseRoundPgn, eventView, fallbackRounds, normalizeRounds } from '../cloudflare/live/model.js';
 import { onRequest as eventApi } from '../functions/api/live/event.js';
 import { onRequest as roundApi } from '../functions/api/live/round.js';
 
@@ -36,6 +38,27 @@ const score = eventView('wcc2026', event, fallbackRounds(event),
   new Map([[round, { games: first }], [second, { games: other }]]), event.startsAt);
 assert.deepEqual(score.score, { '14205483': 2, '46616543': 0 });
 assert.equal(score.activeRoundId, null);
+
+const teamConfig = JSON.parse(readFileSync(new URL('../cloudflare/live/config/ccl-2026-finals.json', import.meta.url)));
+const team = validateEvent(teamConfig);
+const teamMetadata = { tour: { id: team.tournamentId, teamTable: true, info: { standings: 'https://example.org/results' } },
+  rounds: [{ id: 'TpHLHlZZ', name: 'Finals | Game 3', startsAt: team.startsAt, ongoing: true }] };
+const teamRounds = normalizeRounds(teamMetadata, team);
+const teams = parseRoundPgn(pgn('1. e4', '1-0').replace('[Result', '[WhiteTeam "Hangzhou Bank"]\n[BlackTeam "Shenzhen Pengcheng"]\n[Result'), team);
+const teamSnapshot = { games: teams };
+const teamView = eventView(team.eventId, team, teamRounds, new Map([['TpHLHlZZ', teamSnapshot]]),
+  team.startsAt + 1000, null, broadcastDetails(teamMetadata));
+assert.equal(teamRounds[0].expectedBoards, 10);
+assert.equal(completeSnapshot(teamSnapshot, teamRounds[0]), false, 'A single uploaded board does not complete a ten-board round');
+assert.equal(teamView.teamTable, true);
+assert.equal(teamView.standings, 'https://example.org/results');
+assert.equal(teamView.rounds[0].games[0].whiteTeam, 'Hangzhou Bank');
+assert.equal(teamView.rounds[0].matches[1].role, 'thirdPlace');
+assert.equal(visibleEvent(team, null, team.showFrom - 1), false);
+assert.equal(visibleEvent(team, null, team.showFrom), true);
+assert.equal(visibleEvent(team, null, team.hideAfter - 1), true);
+assert.equal(visibleEvent(team, null, team.hideAfter), false);
+assert.throws(() => validateEvent({ ...teamConfig, teamMatchups: [...teamConfig.teamMatchups, teamConfig.teamMatchups[0]] }), /Conflicting/);
 
 let now = event.startsAt - 60_000;
 const originalNow = Date.now;

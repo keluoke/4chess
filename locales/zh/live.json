@@ -169,5 +169,18 @@
   "playedMove": "实战 {move}",
   "downloadGif": "下载整盘 GIF",
   "gifPreparing": "正在生成整盘 GIF…",
-  "gifFailed": "GIF 生成失败，请重试。"
+  "gifFailed": "GIF 生成失败，请重试。",
+  "teamRound1": "第一轮",
+  "teamRound2": "第二轮",
+  "teamSemifinals": "半决赛",
+  "teamFinals": "决赛阶段",
+  "teamSession": "第 {n} 回合",
+  "teamTiebreak": "加赛",
+  "teamIfNeeded": "如需加赛 · 时间待定",
+  "teamChampionship": "冠军争夺",
+  "teamThirdPlace": "季军争夺",
+  "teamRoundScore": "本回合局分",
+  "teamBoardsFinished": "{ready}/{total} 台完赛",
+  "teamStandings": "官方成绩 ↗",
+  "teamFind": "搜索队伍或棋手"
 }

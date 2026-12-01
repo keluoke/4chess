@@ -76,11 +76,42 @@ export function validateEvent(input, pgnOrigins = []) {
       ...(provider === 'pgn' ? { pgn: pgn.href } : {}) };
   });
   if (new Set(schedule.map(round => round.id)).size !== schedule.length) throw new Error('Duplicate round identity');
+  const teamNames = Object.create(null);
+  const names = input.teamNames ?? {};
+  if (typeof names !== 'object' || Array.isArray(names) || Object.keys(names).length > 40) throw new Error('Invalid team names');
+  for (const [key, value] of Object.entries(names)) {
+    if (!key.trim() || key.length > 100 || !text(value, 100)) throw new Error('Invalid team name');
+    teamNames[key] = text(value, 100);
+  }
+  const matchups = input.teamMatchups ?? [];
+  if (!Array.isArray(matchups) || matchups.length > 20) throw new Error('Invalid team matchups');
+  const roundBoards = new Map();
+  const matchKeys = new Set();
+  const teamMatchups = matchups.map(matchup => {
+    const { rounds, teams, boards, role } = matchup ?? {};
+    if (!Array.isArray(rounds) || !rounds.length || rounds.length > 64 ||
+        rounds.some(id => typeof id !== 'string' || !roundIdPattern.test(id)) ||
+        !Array.isArray(teams) || teams.length !== 2 || teams.some(name => typeof name !== 'string' || !name.trim() || name.length > 100) ||
+        teams[0].trim() === teams[1].trim() || !Number.isInteger(boards) || boards < 1 || boards > 20 ||
+        (role != null && !['championship', 'thirdPlace'].includes(role))) throw new Error('Invalid team matchup');
+    const names = teams.map(name => name.trim());
+    const ids = [...new Set(rounds)];
+    for (const id of ids) {
+      const key = JSON.stringify([id, ...[...names].sort()]);
+      const total = (roundBoards.get(id) ?? 0) + boards;
+      if (matchKeys.has(key) || total > 20) throw new Error('Conflicting team matchups');
+      matchKeys.add(key);
+      roundBoards.set(id, total);
+    }
+    return { rounds: ids, teams: names, boards, role: role ?? null };
+  });
   const featured = Number.isSafeInteger(input.priority) ? Math.max(-100, Math.min(100, input.priority)) : 0;
   return {
     eventId, enabled: input.enabled !== false, title, titleEn, startsAt, endsAt, showFrom, finishedAt, hideAfter,
     retentionDays, timeZone, source: sourceUrl.href, provider, priority: featured, schedule, players: [],
     ...(provider === 'lichess' ? { tournamentId, tournamentSlug } : {}),
+    ...(Object.keys(teamNames).length ? { teamNames } : {}),
+    ...(teamMatchups.length ? { teamMatchups } : {}),
     precompute: provider !== 'schedule' && input.precompute === true
   };
 }
