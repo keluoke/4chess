@@ -15,7 +15,7 @@ import { sharedAnalysis } from './shared-analysis.js?v=20261201-channel';
 import { livePositionKey } from '../engine/live-analysis-position.js';
 import { DEFAULT_LOCALE, htmlLangFor, intlLocaleFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
-import { conditionalRound, summarizeMatches, teamRoundParts } from './team-matches.js?v=20261201-team';
+import { conditionalRound, summarizeMatches, teamRoundParts } from './team-matches.js?v=20261201-team-r4';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -322,7 +322,8 @@ function paintChannel() {
       const key = { live: 'channelLive', waiting: 'channelWaiting', finished: 'channelFinished',
         intermission: 'channelUpcoming', scheduled: 'scheduled' }[other.status];
       const round = other.activeRound ?? other.nextRound;
-      const date = !other.activeRound && other.status !== 'finished' ? roundTime(other.nextRound?.startsAt) : '';
+      const nextStart = other.nextRound?.startsAt ?? (other.status === 'scheduled' ? other.startsAt : null);
+      const date = !other.activeRound && other.status !== 'finished' ? roundTime(nextStart) : '';
       const detail = Object.assign(document.createElement('span'), {
         textContent: [key ? t(key) : '', round ? roundLabel(other, round) : '', date].filter(Boolean).join(' · ')
       });

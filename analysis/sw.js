@@ -4,14 +4,14 @@
  * Implements Network-First for entry HTML and Cache-First for static assets.
  */
 
-const CACHE_NAME = '4chess-review-20261201-team';
+const CACHE_NAME = '4chess-review-20261201-team-r4';
 
 // Exact URLs used by the workbench and its local workers. The Pages build validates this list.
 const STATIC_ASSETS = [
   "./",
   "./shared.html",
   "./challenge.html",
-  "./live-entry.js?v=20261201-team",
+  "./live-entry.js?v=20261201-team-r4",
   "./shared-review.js?v=20261130-lang-dock",
   "./review-share.css?v=20261125-poster-focus",
   "./review-share.js?v=20261130-navbar-r2",

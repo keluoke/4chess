@@ -322,7 +322,13 @@ export class LiveCollector {
       const pending = rounds.filter(round => !round.cancelled && !completeSnapshot(snapshots.get(round.id), round) &&
         (round.finished || (event.provider === 'pgn' && now >= event.endsAt && round.startsAt <= now)));
       const active = activeRound(rounds, snapshots, now);
-      const toRefresh = active && !snapshots.get(active.id)?.games.length ? active : pending[0] || active;
+      const activeSnapshot = active ? snapshots.get(active.id) : null;
+      const activeStatus = active ? roundStatus(active, activeSnapshot, now) : null;
+      const activeDue = active && activeStatus !== 'cancelled' &&
+        (activeStatus !== 'scheduled' || active.startsAt - now <= 30_000) &&
+        now >= (this.roundRetryAfter.get(this.roundKey(eventId, active.id)) ?? 0) &&
+        (!activeSnapshot || now - activeSnapshot.checkedAt >= ROUND_INTERVAL);
+      const toRefresh = activeDue ? active : pending[0] || active;
       if (toRefresh) {
         // Team tournament exports can exceed the per-request time and size bounds. Backfill one round at a time.
         const backfill = toRefresh !== active && event.provider === 'lichess' && !meta?.teamTable &&

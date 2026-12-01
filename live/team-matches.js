@@ -1,4 +1,5 @@
-const matchKey = teams => JSON.stringify([...teams].sort());
+const normTeam = name => String(name ?? '').trim().toLowerCase();
+const matchKey = teams => JSON.stringify(teams.map(normTeam).sort());
 
 export function summarizeMatches(games, planned = []) {
   const matches = new Map(planned.map(({ teams, boards, role }) => [matchKey(teams), {
@@ -6,15 +7,18 @@ export function summarizeMatches(games, planned = []) {
   }]));
   for (const game of games) {
     const { whiteTeam, blackTeam, result } = game;
-    if (!whiteTeam || !blackTeam || whiteTeam === blackTeam) continue;
+    const whiteNorm = normTeam(whiteTeam);
+    const blackNorm = normTeam(blackTeam);
+    if (!whiteNorm || !blackNorm || whiteNorm === blackNorm) continue;
     const key = matchKey([whiteTeam, blackTeam]);
     if (!matches.has(key)) matches.set(key, {
-      teams: [whiteTeam, blackTeam], boards: 0, role: null, games: [], scores: [0, 0], finished: 0
+      teams: [whiteTeam.trim(), blackTeam.trim()], boards: 0, role: null, games: [], scores: [0, 0], finished: 0
     });
     const match = matches.get(key);
     match.games.push(game);
     if (!['1-0', '0-1', '1/2-1/2'].includes(result)) continue;
-    const white = match.teams.indexOf(whiteTeam);
+    const white = match.teams.findIndex(team => normTeam(team) === whiteNorm);
+    if (white < 0) continue;
     const whitePoints = { '1-0': 1, '0-1': 0, '1/2-1/2': 0.5 }[result];
     match.scores[white] += whitePoints;
     match.scores[1 - white] += 1 - whitePoints;

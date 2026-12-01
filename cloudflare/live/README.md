@@ -40,7 +40,7 @@ printf 'Authorization: Bearer %s\n' "$(cat "$LIVE_CATALOG_TOKEN_FILE")" |
 
 - `lichess` 使用赛事 ID 发现轮次。可补充 `rounds` 作为赛前日程兜底，并可指定官方 `source`。
 - Lichess 的 `teamTable` 或棋谱的 `WhiteTeam` / `BlackTeam` 会启用团体视图。同一轮内按队伍归组，按已收到的终局结果计算本回合局分。可选 `teamNames` 提供简体中文队名，`teamMatchups` 按官方安排提供预告和预计台数（`rounds`、`teams`、`boards`，可选 `role` 为 `championship` 或 `thirdPlace`）。见 [2026 甲级联赛总决赛配置](config/ccl-2026-finals.json) 和[官方对阵公告](https://www.sport.gov.cn/n20001280/n20067662/n20067613/c30202232/content.html)。按官方信息核对改期，实际收官后可补录 `finishedAt`，含未确定是否举行的加赛时可设硬截止 `hideAfter`。
-- `pgn` 使用核准来源，为每个轮次提供 `id`（8 位字母或数字）、`name`、`startsAt`、`pgn` 和可选的 `expectedBoards`。每轮最多 20 盘标准国际象棋，源响应最大 512 KiB。多台局面应提供稳定的台次和棋手标识。
+- `pgn` 使用核准来源，为每个轮次提供 `id`（8 位字母或数字）、`name`、`startsAt`、`pgn` 和可选的 `expectedBoards`。每轮最多 60 盘标准国际象棋，源响应最大 512 KiB。多台局面应提供稳定的台次和棋手标识。
 - `schedule` 需要 `source` 和 `rounds`，用于赛程与外部转播。无棋谱的赛事可由运营在完赛时填 `finishedAt`。普通 PGN 或 Lichess 赛事也支持人工确认完赛时间。
 
 默认首场前 3 天进入频道，确认完赛后保留 3 天复盘。可配置 `showFrom`、`retentionDays` 和 `hideAfter`。如迟迟未收到可确认的完赛数据，运行时新赛事默认在预计结束后第 10 天下架，可由运营调整。到期后读端返回 410，Durable Object 定时清除该赛事的棋谱、结果快照、计算结果和租约，只保留旧链接到期提示及来源。尚未核实的棋谱和在线/进行中的自定义来源只提供观赛，完赛后再开放分析。

@@ -4,6 +4,7 @@ import { validateEvent, visibleEvent } from '../cloudflare/live/catalog.js';
 import { LiveCollector } from '../cloudflare/live/collector.js';
 import { LIVE_EVENTS } from '../cloudflare/live/events.js';
 import { broadcastDetails, completeSnapshot, parseRoundPgn, eventView, fallbackRounds, normalizeRounds } from '../cloudflare/live/model.js';
+import { summarizeMatches } from '../live/team-matches.js';
 import { onRequest as eventApi } from '../functions/api/live/event.js';
 import { onRequest as roundApi } from '../functions/api/live/round.js';
 
@@ -59,6 +60,23 @@ assert.equal(visibleEvent(team, null, team.showFrom), true);
 assert.equal(visibleEvent(team, null, team.hideAfter - 1), true);
 assert.equal(visibleEvent(team, null, team.hideAfter), false);
 assert.throws(() => validateEvent({ ...teamConfig, teamMatchups: [...teamConfig.teamMatchups, teamConfig.teamMatchups[0]] }), /Conflicting/);
+
+const thirtyBoardPgn = Array.from({ length: 30 }, (_, index) => [
+  '[Event "Regular Round"]', `[Board "${index + 1}"]`,
+  `[White "Player W${index + 1}"]`, `[Black "Player B${index + 1}"]`,
+  '[Result "*"]', '', '1. e4 *'
+].join('\n')).join('\n\n');
+assert.equal(parseRoundPgn(thirtyBoardPgn, team).length, 30);
+assert.throws(() => parseRoundPgn(Array.from({ length: 61 }, (_, index) =>
+  `[Event "Too Big"]\n[Board "${index + 1}"]\n[White "W${index}"]\n[Black "B${index}"]\n[Result "*"]\n\n1. e4 *`
+).join('\n\n'), team), /Too many broadcast games/);
+const grouped = summarizeMatches([
+  { id: 'b1', whiteTeam: 'hangzhou bank ', blackTeam: 'Shenzhen Pengcheng', result: '1-0' },
+  { id: 'b2', whiteTeam: 'SHENZHEN PENGCHENG', blackTeam: 'Hangzhou Bank', result: '1/2-1/2' }
+], [{ teams: ['Hangzhou Bank', 'Shenzhen Pengcheng'], boards: 5, role: 'championship' }]);
+assert.equal(grouped.length, 1, 'Case/whitespace differences must merge into the planned matchup');
+assert.deepEqual(grouped[0].scores, [1.5, 0.5]);
+assert.equal(grouped[0].finished, 2);
 
 let now = event.startsAt - 60_000;
 const originalNow = Date.now;
@@ -191,6 +209,21 @@ try {
   assert.deepEqual(backfilled.score, { '14205483': 2, '46616543': 0 });
   assert.equal(backfilled.scoreIncomplete, false);
   assert.equal(calls.filter(url => url.includes('.pgn?')).length, 1);
+
+  // Active live round due for refresh must take priority over an incomplete historical round.
+  storage.clear();
+  calls = [];
+  now = event.startsAt + 3 * 86_400_000;
+  metadata = fallbackRounds(event).map((item, index) => ({
+    ...item, finished: index === 0, ongoing: index === 1
+  }));
+  storage.set('round:wcc2026/' + second, { games: parseRoundPgn(pgn('1. e4'), event), updatedAt: now - 15_000, checkedAt: now - 15_000 });
+  instance = await collector();
+  answer = pgn('1. e4 e5');
+  await hit('event', 'id=wcc2026');
+  const roundCalls = calls.filter(url => url.includes('/round/'));
+  assert.equal(roundCalls.length, 1);
+  assert.ok(roundCalls[0].includes('/round/' + second + '.pgn'), 'Live active round must refresh before incomplete historical pending[0]');
 } finally {
   Date.now = originalNow;
   globalThis.fetch = originalFetch;

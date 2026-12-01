@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
+import { DEFAULT_LOCALE, intlLocaleFor, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 
 const anchors = [...document.querySelectorAll('[data-live-entry]')];
 const list = document.querySelector('[data-live-list]');
@@ -39,7 +39,7 @@ if ((anchors.length || list) && /^https?:$/.test(location.protocol)) {
       if (next && ['intermission', 'scheduled'].includes(event.status)) {
         const time = document.createElement('time');
         time.dateTime = new Date(next).toISOString();
-        time.textContent = new Intl.DateTimeFormat(zh ? 'zh-CN' : 'en', {
+        time.textContent = new Intl.DateTimeFormat(intlLocaleFor(lang), {
           month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
           ...(zh ? { timeZone: 'Asia/Shanghai' } : { timeZoneName: 'short' })
         }).format(next) + (zh ? '（北京时间）' : '');

@@ -1,6 +1,7 @@
 export const eventIdPattern = /^[a-z0-9][a-z0-9-]{0,47}$/;
 export const roundIdPattern = /^[a-zA-Z0-9]{8}$/;
 export const gameIdPattern = /^[a-zA-Z0-9_-]{1,28}$/;
+export const MAX_ROUND_GAMES = 60;
 export const DAY = 86400000;
 
 function date(value) {
@@ -64,7 +65,7 @@ export function validateEvent(input, pgnOrigins = []) {
     const startsAt = date(round?.startsAt);
     const name = text(round?.name, 80);
     const expectedBoards = round?.expectedBoards;
-    if (expectedBoards != null && (!Number.isSafeInteger(expectedBoards) || expectedBoards < 1 || expectedBoards > 20)) {
+    if (expectedBoards != null && (!Number.isSafeInteger(expectedBoards) || expectedBoards < 1 || expectedBoards > MAX_ROUND_GAMES)) {
       throw new Error('Invalid number of boards');
     }
     const pgn = https(round?.pgn);
@@ -84,7 +85,7 @@ export function validateEvent(input, pgnOrigins = []) {
     teamNames[key] = text(value, 100);
   }
   const matchups = input.teamMatchups ?? [];
-  if (!Array.isArray(matchups) || matchups.length > 20) throw new Error('Invalid team matchups');
+  if (!Array.isArray(matchups) || matchups.length > 30) throw new Error('Invalid team matchups');
   const roundBoards = new Map();
   const matchKeys = new Set();
   const teamMatchups = matchups.map(matchup => {
@@ -92,14 +93,14 @@ export function validateEvent(input, pgnOrigins = []) {
     if (!Array.isArray(rounds) || !rounds.length || rounds.length > 64 ||
         rounds.some(id => typeof id !== 'string' || !roundIdPattern.test(id)) ||
         !Array.isArray(teams) || teams.length !== 2 || teams.some(name => typeof name !== 'string' || !name.trim() || name.length > 100) ||
-        teams[0].trim() === teams[1].trim() || !Number.isInteger(boards) || boards < 1 || boards > 20 ||
+        teams[0].trim().toLowerCase() === teams[1].trim().toLowerCase() || !Number.isInteger(boards) || boards < 1 || boards > MAX_ROUND_GAMES ||
         (role != null && !['championship', 'thirdPlace'].includes(role))) throw new Error('Invalid team matchup');
     const names = teams.map(name => name.trim());
     const ids = [...new Set(rounds)];
     for (const id of ids) {
-      const key = JSON.stringify([id, ...[...names].sort()]);
+      const key = JSON.stringify([id, ...names.map(name => name.toLowerCase()).sort()]);
       const total = (roundBoards.get(id) ?? 0) + boards;
-      if (matchKeys.has(key) || total > 20) throw new Error('Conflicting team matchups');
+      if (matchKeys.has(key) || total > MAX_ROUND_GAMES) throw new Error('Conflicting team matchups');
       matchKeys.add(key);
       roundBoards.set(id, total);
     }

@@ -5,10 +5,11 @@
 ## Current State
 
 - **Status**: `READY`
-- **Last Agent**: `Coco`
-- **Base Commit**: `4878be8` (v1.2.17)
-- **4chess.cc Online**: 甲级联赛总决赛 `ccl-2026-finals` 已发布，首页和直播频道同屏显示甲联与棋王战。生产接口发现 14 个赛程条目，决赛第三回合 10 台及已结束的 9 个历史回合棋谱已可读取。采集 Worker 版本为 `c62c6851-5065-4534-8050-f2b62ab4a5d1`。
+- **Last Agent**: `Gem`
+- **Base Commit**: 本轮评审修复提交（紧接 `327a1a3`，v1.2.17）
+- **4chess.cc Online**: 本地代码、构建与全套单测已通过；待推送 `origin/main` 触发 Pages 部署，并重新部署采集 Worker（本轮涉及 `cloudflare/live/collector.js`、`catalog.js`、`model.js`）。
 - **Next / Open Items**:
+  - 推送 `main` 并核对 Pages 生产部署与采集 Worker 更新（`npx wrangler deploy --config cloudflare/live/wrangler.toml`）。
   - 甲联第四回合在北京时间 12 月 2 日 14:15，未定加赛按条件单列。配置窗口自 11 月 20 日 14:15 起，最迟至 12 月 5 日 23:59；如官方改期，更新[运营配置](../cloudflare/live/config/ccl-2026-finals.json)，实际收官后按官方结果补录 `finishedAt`。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
   - 扩展商店待上传版本：`releases/diverge-extension-v1.2.17.zip`（含 Chess.com 右侧栏停靠/广告覆盖边界修复及 9 语完整支持）。
@@ -16,6 +17,11 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-01 · `Gem` · 修复团体直播评审发现项
+- **Summary**: 修复 `eventSnapshot()` 在历史轮次缺台时抢占活跃直播轮次刷新的问题；将单轮对局与配置台数上限统一放宽至 `MAX_ROUND_GAMES = 60`（保留 512 KiB 响应体上限）；团体对阵归组与冲突检测统一做队名大小写/空格归一化；补齐顶部多赛事条 `scheduled` 无轮次时的开赛时间回退；`analysis/live-entry.js` 日期格式改用 `intlLocaleFor(lang)` 并同步更新 SW 预缓存版本。
+- **Verification**: 本地 `npm test`、`npm run build`（113 条预缓存 URL 校验通过）、`check_i18n.mjs`、`test_live_broadcast.mjs`（含 30 盘/61 盘上限、大小写队名归组与活跃轮优先刷新新增用例）、`test_live_channel.mjs`、`test_live_analysis.mjs` 全部通过。
+- **Commit**: 见本轮提交（`Agent: Gem`）。
 
 ### 2026-12-01 · `Coco` · 甲级联赛总决赛与团体直播
 - **Summary**: 按 Lichess 赛程和 PGN 队伍标签归组，区分冠军与季军对阵、本回合局分和完赛台数，支持按阶段查赛程及按队选台。首页和频道显示各赛事状态与日程，切台后的链接可恢复原对局。甲联仅在单局确认完赛后开放分析。

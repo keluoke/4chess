@@ -1,6 +1,6 @@
 import { ChessBoard } from '../../engine/chess-core.js';
 import { GameAnalyzer } from '../../engine/game-analyzer.js';
-import { expiresAt, visibleEvent } from './catalog.js';
+import { expiresAt, MAX_ROUND_GAMES, visibleEvent } from './catalog.js';
 
 const finishedResults = new Set(['1-0', '0-1', '1/2-1/2']);
 const officialId = /^[a-z\d]{8}$/i;
@@ -109,7 +109,7 @@ export function parseRoundPgn(pgn, event) {
     const unnamed = !tag(game, 'White') || !tag(game, 'Black');
     return !unnamed || tag(game, 'Result') !== '*' || GameAnalyzer.parsePgn(game).length > 0;
   });
-  if (games.length > 20) throw new Error('Too many broadcast games');
+  if (games.length > MAX_ROUND_GAMES) throw new Error('Too many broadcast games');
   const parsed = games.map(game => parseGame(game, event));
   if (new Set(parsed.map(game => game.id)).size !== parsed.length) throw new Error('Ambiguous broadcast game identity');
   return parsed;
