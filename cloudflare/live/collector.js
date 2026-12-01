@@ -9,7 +9,6 @@ const META_INTERVAL = 60_000;
 const ROUND_INTERVAL = 12_000;
 const CLOSED_INTERVAL = 3_600_000;
 const MAX_BODY = 512 * 1024;
-const MAX_TOURNAMENT_BODY = 1024 * 1024;
 const retrySeconds = until => Math.max(0, Math.ceil((until - Date.now()) / 1000));
 const selectedGame = (snapshot, id) => id ? snapshot?.games.find(game => game.id === id)
   : snapshot?.games.find(game => gameStatus(game) === 'live') || snapshot?.games[0];
@@ -203,7 +202,7 @@ export class LiveCollector {
     return Math.max(this.sourceRetryAt(origin), this.roundRetryAfter.get(this.roundKey(eventId, round.id)) ?? 0);
   }
 
-  async readSource(path, accept, origin = this.upstream, limit = MAX_BODY) {
+  async readSource(path, accept, origin = this.upstream) {
     const lichess = origin === this.upstream;
     const coolDown = until => {
       if (lichess) this.retryUntil = until;
@@ -235,7 +234,7 @@ export class LiveCollector {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.byteLength;
-        if (size > limit) {
+        if (size > MAX_BODY) {
           await reader.cancel();
           throw new Error('Broadcast response too large');
         }
@@ -291,8 +290,7 @@ export class LiveCollector {
 
   async refreshFinishedRounds(eventId, event, rounds) {
     this.backfillAfter.set(eventId, Date.now() + META_INTERVAL);
-    const pgn = await this.readSource('/api/broadcast/' + event.tournamentId + '.pgn?clocks=true&comments=true',
-      'application/x-chess-pgn', this.upstream, MAX_TOURNAMENT_BODY);
+    const pgn = await this.readSource('/api/broadcast/' + event.tournamentId + '.pgn?clocks=true&comments=true', 'application/x-chess-pgn');
     for (const [id, games] of parseFinishedRounds(pgn, event, rounds)) {
       await this.saveRound(this.roundKey(eventId, id), games);
     }
@@ -326,7 +324,9 @@ export class LiveCollector {
       const active = activeRound(rounds, snapshots, now);
       const toRefresh = active && !snapshots.get(active.id)?.games.length ? active : pending[0] || active;
       if (toRefresh) {
-        const backfill = toRefresh !== active && event.provider === 'lichess' && pending.length > 1 &&
+        // Team tournament exports can exceed the per-request time and size bounds. Backfill one round at a time.
+        const backfill = toRefresh !== active && event.provider === 'lichess' && !meta?.teamTable &&
+          !event.teamMatchups?.length && pending.length > 1 &&
           now >= (this.backfillAfter.get(eventId) ?? 0) && now >= this.retryUntil;
         try {
           if (backfill) {
@@ -334,8 +334,7 @@ export class LiveCollector {
           } else {
             await this.refreshRound(eventId, event, toRefresh);
           }
-        } catch (error) {
-          if (backfill && error.message === 'Broadcast response too large') this.backfillAfter.set(eventId, now + CLOSED_INTERVAL);
+        } catch {
           retryAt = Math.max(retryAt ?? 0, backfill ? this.sourceRetryAt() : this.roundRetryAt(eventId, toRefresh));
         }
       }

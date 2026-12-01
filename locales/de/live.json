@@ -182,5 +182,6 @@
   "teamRoundScore": "Brettpunkte dieser Runde",
   "teamBoardsFinished": "{ready}/{total} Partien beendet",
   "teamStandings": "Offizielle Rangliste ↗",
-  "teamFind": "Team oder Spieler suchen"
+  "teamFind": "Team oder Spieler suchen",
+  "channelRetry": "Übertragung neu verbinden"
 }

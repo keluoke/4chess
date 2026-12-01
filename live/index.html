@@ -8,7 +8,7 @@
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/analysis/analysis.css?v=20261125-position-poster">
   <link rel="stylesheet" href="/ui/chessboard.css?v=20261025-v115">
-  <link rel="stylesheet" href="./live.css?v=20261201-team">
+  <link rel="stylesheet" href="./live.css?v=20261201-team-r2">
 </head>
 <body class="live-page">
   <header class="event-nav">
@@ -49,7 +49,7 @@
         <button id="channel-follow" type="button" hidden data-copy="backToLive">Back to live</button>
         <button id="channel-schedule" type="button" hidden data-copy="schedule" aria-haspopup="dialog">Schedule &amp; results</button>
         <button id="channel-calendar" type="button" hidden data-copy="calendar">Add to calendar</button>
-        <button id="channel-retry" type="button" hidden data-copy="retry">Retry</button>
+        <button id="channel-retry" type="button" hidden data-copy="channelRetry">Retry broadcast</button>
       </div>
       <p id="gif-status" class="gif-status" role="status" hidden></p>
     </section>
@@ -66,14 +66,6 @@
       <ol id="channel-rounds"></ol>
     </dialog>
     <nav id="round-rail" class="round-rail" aria-label="Schedule and results"></nav>
-    <section id="team-round" class="team-round" hidden aria-labelledby="team-round-title">
-      <header class="team-round-header">
-        <h2 id="team-round-title"></h2>
-        <a id="team-standings" hidden target="_blank" rel="noopener noreferrer" data-copy="teamStandings">Official standings ↗</a>
-      </header>
-      <div id="team-matchups" class="team-matchups"></div>
-      <div id="team-board-list" class="team-board-list" data-label="chooseBoard" role="group" hidden></div>
-    </section>
     <div id="channel-boards" class="channel-boards" hidden>
       <label for="channel-board-select" data-copy="chooseBoard">Board</label>
       <select id="channel-board-select"></select>
@@ -124,59 +116,69 @@
         <p id="live-link-status" class="live-link-status" role="status"></p>
 
       </section>
-      <section class="event-panel" data-label="panelRegion" aria-label="Moves and dual engines">
-        <button type="button" id="new-move" class="update-button" hidden></button>
-        <header class="moves-heading">
-          <h2 data-copy="moves">Moves played</h2>
-          <span id="intuition-tag" class="intuition-tag" hidden></span>
-          <span id="ply-note"></span>
-          <button id="return-game" type="button" data-copy="returnGame" hidden>Return to game</button>
-        </header>
-        <div id="event-moves" class="event-moves"></div>
-        <details id="live-review" class="live-review" hidden>
-          <summary data-copy="reviewHighlights">Review key positions</summary>
-          <p id="review-coverage"></p>
-          <ol id="review-positions"></ol>
-          <div id="review-guess" hidden><span id="review-guess-text"></span>
-            <button id="review-reveal" type="button" data-copy="revealMove">Reveal move</button>
-          </div>
-          <p id="review-answer" role="status" hidden></p>
-        </details>
-        <section class="engine-pane" aria-labelledby="engine-title">
-          <div class="engine-summary">
-            <header>
-              <h2 id="engine-title" data-copy="engines">Compare engines</h2>
-              <span id="mobile-moment-slot"></span>
-              <div class="engine-controls">
-                <button id="show-lines" type="button" data-copy="threeLines" aria-expanded="false" aria-controls="engine-lines" hidden>3 lines</button>
-                <button id="analyze" type="button" data-copy="pause" disabled>Pause engines</button>
-              </div>
-            </header>
-            <div class="engine-downloads">
-              <progress id="sf-progress" max="100" hidden></progress>
-              <progress id="maia-progress" max="100" hidden></progress>
-            </div>
-            <p id="engine-note" role="status"></p>
-            <div class="engine-lines" id="engine-lines" hidden>
-              <div class="live-engine-group sf-group">
-                <h3 class="candidate-heading" id="sf-edition"></h3>
-                <div id="sf-candidates" class="candidate-lines"></div>
-              </div>
-              <div class="live-engine-group maia-group">
-                <h3 class="candidate-heading" id="maia-edition"></h3>
-                <div id="maia-candidates" class="candidate-lines"></div>
-                <button id="load-maia" type="button" hidden></button>
-              </div>
-            </div>
-          </div>
-          <div class="engine-actions" id="trend-desktop-slot">
-            <button id="trend-toggle" type="button" data-label="trend" aria-haspopup="dialog" aria-controls="live-trend" disabled>
-              <span class="toolbar-text" data-copy="trend">Human perspective</span>
-              <svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19h6m-5 3h4m-6-6v-2a6.5 6.5 0 1 1 8 0v2z"/></svg>
-            </button>
-          </div>
+      <div class="event-observer">
+        <section id="team-round" class="team-round" hidden aria-labelledby="team-round-title">
+          <header class="team-round-header">
+            <h2 id="team-round-title"></h2>
+            <a id="team-standings" hidden target="_blank" rel="noopener noreferrer" data-copy="teamStandings">Official standings ↗</a>
+          </header>
+          <div id="team-matchups" class="team-matchups"></div>
+          <div id="team-board-list" class="team-board-list" data-label="chooseBoard" role="group" hidden></div>
         </section>
-      </section>
+        <section class="event-panel" data-label="panelRegion" aria-label="Moves and dual engines">
+          <button type="button" id="new-move" class="update-button" hidden></button>
+          <header class="moves-heading">
+            <h2 data-copy="moves">Moves played</h2>
+            <span id="intuition-tag" class="intuition-tag" hidden></span>
+            <span id="ply-note"></span>
+            <button id="return-game" type="button" data-copy="returnGame" hidden>Return to game</button>
+          </header>
+          <div id="event-moves" class="event-moves"></div>
+          <details id="live-review" class="live-review" hidden>
+            <summary data-copy="reviewHighlights">Review key positions</summary>
+            <p id="review-coverage"></p>
+            <ol id="review-positions"></ol>
+            <div id="review-guess" hidden><span id="review-guess-text"></span>
+              <button id="review-reveal" type="button" data-copy="revealMove">Reveal move</button>
+            </div>
+            <p id="review-answer" role="status" hidden></p>
+          </details>
+          <section class="engine-pane" aria-labelledby="engine-title">
+            <div class="engine-summary">
+              <header>
+                <h2 id="engine-title" data-copy="engines">Compare engines</h2>
+                <span id="mobile-moment-slot"></span>
+                <div class="engine-controls">
+                  <button id="show-lines" type="button" data-copy="threeLines" aria-expanded="false" aria-controls="engine-lines" hidden>3 lines</button>
+                  <button id="analyze" type="button" data-copy="pause" disabled>Pause engines</button>
+                </div>
+              </header>
+              <div class="engine-downloads">
+                <progress id="sf-progress" max="100" hidden></progress>
+                <progress id="maia-progress" max="100" hidden></progress>
+              </div>
+              <p id="engine-note" role="status"></p>
+              <div class="engine-lines" id="engine-lines" hidden>
+                <div class="live-engine-group sf-group">
+                  <h3 class="candidate-heading" id="sf-edition"></h3>
+                  <div id="sf-candidates" class="candidate-lines"></div>
+                </div>
+                <div class="live-engine-group maia-group">
+                  <h3 class="candidate-heading" id="maia-edition"></h3>
+                  <div id="maia-candidates" class="candidate-lines"></div>
+                  <button id="load-maia" type="button" hidden></button>
+                </div>
+              </div>
+            </div>
+            <div class="engine-actions" id="trend-desktop-slot">
+              <button id="trend-toggle" type="button" data-label="trend" aria-haspopup="dialog" aria-controls="live-trend" disabled>
+                <span class="toolbar-text" data-copy="trend">Human perspective</span>
+                <svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19h6m-5 3h4m-6-6v-2a6.5 6.5 0 1 1 8 0v2z"/></svg>
+              </button>
+            </div>
+          </section>
+        </section>
+      </div>
     </div>
     <footer class="event-source" id="event-source">
       <span data-copy="sourceLead">Broadcast by</span>
@@ -243,6 +245,6 @@
     <p id="share-card-copy-status" class="live-link-status" role="status"></p>
     <input id="share-card-link-field" class="live-link-field" type="url" readonly aria-label="Share link" data-label="shareLink" hidden>
   </dialog>
-  <script type="module" src="./live.js?v=20261201-team"></script>
+  <script type="module" src="./live.js?v=20261201-team-r2"></script>
 </body>
 </html>

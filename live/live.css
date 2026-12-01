@@ -67,6 +67,7 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 .live-page button:disabled { opacity: .45; cursor: default; }
 .live-page button:focus-visible, .live-page select:focus-visible, .live-page a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .event-panel { display: flex; flex-direction: column; align-self: start; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.event-observer { min-width: 0; }
 .moves-heading, .engine-pane header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
 .moves-heading, .engine-pane { padding: .7rem .8rem; }
 .live-page h2 { font-size: 1.04rem; line-height: 1.25; margin: 0; }
@@ -159,7 +160,7 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 @media (max-width: 720px) {
   .event-main { padding: 0 0 1rem; }
   .event-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .live-page .board-column, .event-panel, .engine-pane { display: contents; }
+  .live-page .board-column, .event-observer, .event-panel, .engine-pane { display: contents; }
   .event-nav { gap: .25rem; padding-inline: .45rem; }
   .event-nav h1 { font-size: .85rem; min-width: 0; flex: 1 1 auto; }
   .event-nav-link { padding: .15rem .4rem; font-size: .75rem; flex-shrink: 0; }
@@ -303,6 +304,8 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 .team-board-list strong { font-size: .77rem; line-height: 1.22; overflow-wrap: anywhere; }
 .team-board-meta { display: flex; justify-content: space-between; gap: .25rem; color: var(--muted); font-size: .69rem; }
 .team-board-list button[data-status="live"] .team-board-meta span:last-child { color: #226446; }
+.event-layout[data-team-watch="true"] :is(.engine-pane, .evaluation-gauge, #mobile-gauge-score) { display: none; }
+.live-page .event-layout[data-team-watch="true"] .board-with-evaluation { grid-template-columns: minmax(0, 1fr); }
 .channel-boards { display: flex; align-items: center; gap: .65rem; margin: .3rem 0; font-size: .84rem; }
 .channel-boards select { max-width: 100%; min-width: 0; }
 #channel-schedule-dialog { width: min(calc(100% - 1.5rem), 570px); max-height: 82dvh; overflow: auto;
@@ -323,13 +326,18 @@ body.live-page, .live-page :is(button, select, a, .maia-chessboard, #event-moves
 .live-page .event-layout { --event-top: 251px; }
 @media (min-width: 721px) {
   .live-page .event-layout { grid-template-columns: min(60%, clamp(280px, calc(100dvh - var(--event-top, 197px)), 690px)) minmax(0, 1fr); }
+  .event-layout:has(.team-round:not([hidden])) { --event-top: 292px; }
+  .team-round { margin-top: 0; }
+  .team-matchups { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+  .team-board-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.6rem), 1fr)); }
+  .live-page .team-board-list button { min-width: 0; }
 }
 @media (max-width: 720px) {
   .channel-events { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); margin: .3rem .4rem; }
   .channel-events a { padding: .42rem .46rem; }
   .channel-events strong { font-size: .74rem; }
   .channel-events span { font-size: .68rem; }
-  .team-round { margin-inline: .4rem; }
+  .team-round { order: -1; margin-inline: .4rem; }
   .team-matchups { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr)); }
   .live-page .team-match { padding-inline: .42rem; }
   .team-match-names { font-size: .76rem; gap: .25rem; }

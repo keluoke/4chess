@@ -182,5 +182,6 @@
   "teamRoundScore": "Punti di scacchiera del turno",
   "teamBoardsFinished": "{ready}/{total} partite concluse",
   "teamStandings": "Classifica ufficiale ↗",
-  "teamFind": "Cerca squadra o giocatore"
+  "teamFind": "Cerca squadra o giocatore",
+  "channelRetry": "Riconnetti la diretta"
 }

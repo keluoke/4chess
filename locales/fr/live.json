@@ -182,5 +182,6 @@
   "teamRoundScore": "Points de parties de ce tour",
   "teamBoardsFinished": "{ready}/{total} parties terminées",
   "teamStandings": "Classement officiel ↗",
-  "teamFind": "Rechercher une équipe ou un joueur"
+  "teamFind": "Rechercher une équipe ou un joueur",
+  "channelRetry": "Reconnecter la diffusion"
 }

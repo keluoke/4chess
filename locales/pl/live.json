@@ -182,5 +182,6 @@
   "teamRoundScore": "Punkty na szachownicach w tej rundzie",
   "teamBoardsFinished": "{ready}/{total} partii zakończonych",
   "teamStandings": "Oficjalna klasyfikacja ↗",
-  "teamFind": "Znajdź drużynę lub gracza"
+  "teamFind": "Znajdź drużynę lub gracza",
+  "channelRetry": "Połącz ponownie z transmisją"
 }

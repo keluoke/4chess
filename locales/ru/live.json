@@ -182,5 +182,6 @@
   "teamRoundScore": "Очки на досках в этом раунде",
   "teamBoardsFinished": "{ready}/{total} партий завершено",
   "teamStandings": "Официальные результаты ↗",
-  "teamFind": "Найти команду или игрока"
+  "teamFind": "Найти команду или игрока",
+  "channelRetry": "Переподключить трансляцию"
 }

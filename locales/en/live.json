@@ -182,5 +182,6 @@
   "teamRoundScore": "Board points this round",
   "teamBoardsFinished": "{ready}/{total} boards finished",
   "teamStandings": "Official standings ↗",
-  "teamFind": "Find a team or player"
+  "teamFind": "Find a team or player",
+  "channelRetry": "Retry broadcast"
 }

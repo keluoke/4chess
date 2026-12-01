@@ -182,5 +182,6 @@
   "teamRoundScore": "本回合局分",
   "teamBoardsFinished": "{ready}/{total} 台完赛",
   "teamStandings": "官方成绩 ↗",
-  "teamFind": "搜索队伍或棋手"
+  "teamFind": "搜索队伍或棋手",
+  "channelRetry": "重连直播"
 }

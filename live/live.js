@@ -279,12 +279,14 @@ function paintChannel() {
   $('channel-schedule').textContent = t(windowEnded ? 'eventReplay' : 'schedule');
   $('channel-calendar').hidden = !next?.startsAt || Boolean(state.eventProblem || windowEnded || finishedRound);
   $('channel-retry').hidden = !state.channelFailed && !stale && !state.eventProblem && !state.roundProblem;
-  $('channel-retry').textContent = t(state.eventProblem || state.roundProblem ? 'channelHome' : 'retry');
+  $('channel-retry').textContent = t(state.eventProblem || state.roundProblem ? 'channelHome' : 'channelRetry');
   const source = state.expiredSource || event?.source;
   const link = $('channel-source');
   link.hidden = !source || !(state.eventProblem || state.roundProblem || event?.provider === 'schedule' || stale || active && !live);
   if (source) link.href = source;
-  $('event-layout').hidden = !visibleBoard;
+  const layout = $('event-layout');
+  layout.hidden = !visibleBoard;
+  layout.dataset.teamWatch = String(Boolean(event?.teamTable && !reviewable(snapshot)));
   $('event-source').hidden = !visibleBoard;
   const rail = $('round-rail');
   if (rail.hidden && visibleBoard) {
@@ -1616,7 +1618,8 @@ async function pollRound() {
       paintBoard();
       paintControls();
       if (foreground() && !state.roundProblem) {
-        const pause = state.snapshot?.status === 'finished' ? 60000 : state.snapshot?.status === 'scheduled' ? 15000 : 9500;
+        const pause = state.snapshot?.roundStatus === 'live' ? 9500 : state.snapshot?.status === 'finished' ? 60000 :
+          state.snapshot?.status === 'scheduled' ? 15000 : 9500;
         state.roundTimer = setTimeout(pollRound, retryDelay(response, pause));
       }
     }

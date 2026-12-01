@@ -182,5 +182,6 @@
   "teamRoundScore": "Pontos de tabuleiro da rodada",
   "teamBoardsFinished": "{ready}/{total} partidas encerradas",
   "teamStandings": "Classificação oficial ↗",
-  "teamFind": "Buscar equipe ou jogador"
+  "teamFind": "Buscar equipe ou jogador",
+  "channelRetry": "Reconectar a transmissão"
 }
