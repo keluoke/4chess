@@ -7,7 +7,7 @@ import { createAnalysisService } from './analysis.js';
 
 const META_INTERVAL = 60_000;
 const ROUND_INTERVAL = 12_000;
-const CLOSED_INTERVAL = 300_000;
+const CLOSED_INTERVAL = 3_600_000;
 const MAX_BODY = 512 * 1024;
 const selectedGame = (snapshot, id) => id ? snapshot?.games.find(game => game.id === id)
   : snapshot?.games.find(game => gameStatus(game) === 'live') || snapshot?.games[0];
@@ -109,7 +109,10 @@ export class LiveCollector {
             const pgn = await this.readSource(url.pathname, 'application/x-chess-pgn', url.origin);
             probe = { ok: true, boards: parseRoundPgn(pgn, event).length };
           }
-        } catch { probe = { ok: false }; }
+        } catch (error) {
+          const wait = Math.max(0, Math.ceil((this.retryUntil - Date.now()) / 1000));
+          probe = { ok: false, message: error.message, ...(event.provider === 'lichess' && wait ? { retryAfter: wait } : {}) };
+        }
         return Response.json({ eventId: id, preview: true, showFrom: event.showFrom,
           expiresAt: expiresAt(event, this.lifecycle.get(id)), event, ...(probe ? { probe } : {}) });
       }
