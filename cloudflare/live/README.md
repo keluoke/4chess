@@ -1,43 +1,67 @@
 # 4chess.cc 赛事转播
 
-`functions/api/live/` 提供赛事 JSON、单轮 JSON 和 PGN。`LIVE_COLLECTOR` 将所有 Lichess 请求交给同一个 Durable Object。开赛期间按需刷新 PGN，常规刷新间隔至少 12 秒。它保存最后收到的有效快照，并持久化 429 冷却时间。Pages 用各数据中心的短缓存向 Web 与棋谜提供相同数据。
+`/live/` 跟随频道当前赛事。指定 `event`、`round`、`game` 和 `ply` 的链接保留赛事、轮次、单盘和位置。棋王战原有链接和棋谜使用的接口继续支持。频道没有赛事时会显示空状态。
 
 ## 部署
 
-1. 在 4chess.cc 所在的 Cloudflare 账号部署回源 Worker。
+1. 用 `npx wrangler deploy --config cloudflare/live/wrangler.toml` 部署采集 Worker。
+2. Pages 项目 `4chess-review` 生产环境使用 Worker 的 `LiveCollector` Durable Object，绑定名为 `LIVE_COLLECTOR`。预览环境使用独立命名空间。
+3. 在采集 Worker 配置 `LIVE_CATALOG_TOKEN` 和已有的 `LIVE_ANALYSIS_TOKEN`。运营写权限和计算权限分别使用不同 Secret。直连 PGN 的 Worker 变量 `LIVE_PGN_ORIGINS` 接收逗号分隔的已核准 HTTPS 来源。使用 Lichess 和仅赛程模式无需设置该变量。
+4. Pages 部署后验证 `/live/`、`/api/live/channel`、`/api/live/event?id=wcc2026` 以及现有的轮次和分析接口。确认浏览器、首页入口和工作台使用相同频道数据。
 
-   ```sh
-   npx wrangler deploy --config cloudflare/live/wrangler.toml
-   ```
+## 发布赛事
 
-2. 在 Pages 项目 `4chess-review` 的生产环境绑定 Durable Object 命名空间 `LiveCollector`，变量名为 `LIVE_COLLECTOR`，Worker 为 `diverge-live-collector`。配置预览环境时使用独立的预览命名空间。
-3. 部署 `main` 并验证 `/live/`、`/api/live/event?id=wcc2026` 和 `/api/live/round?id=xLgOJ6cb`。开赛后用前一次响应的 ETag 验证未变化时返回 304。读取已发布的 PGN 使用 `format=pgn`。
+把配置保存为本地 JSON。下面是格式示例，日期及 ID 要替换为真实赛事。
 
-## 赛事配置
+```json
+{
+  "eventId": "national-finals",
+  "provider": "lichess",
+  "tournamentId": "A1b2C3d4",
+  "title": "中国国际象棋年终总决赛",
+  "titleEn": "China Chess Year-end Finals",
+  "timeZone": "Asia/Shanghai",
+  "startsAt": "2026-12-25T14:00:00+08:00",
+  "endsAt": "2026-12-27T18:00:00+08:00",
+  "retentionDays": 3,
+  "priority": 10,
+  "precompute": true,
+  "preview": true
+}
+```
 
-在 `events.js` 更新赛事、固定的 Lichess 赛事 ID、赛程兜底和入口截止时间。赛事详情 API 自动刷新已知赛事的轮次列表。页面根据 `enabled` 和 `hideAfter` 隐藏入口，历史快照继续可用。
+```sh
+printf 'Authorization: Bearer %s\n' "$(cat "$LIVE_CATALOG_TOKEN_FILE")" |
+  curl --fail-with-body -sS -H @- -H 'Content-Type: application/json' \
+    --data-binary @event.json https://4chess.cc/api/live/catalog
+```
 
-用户轮询次数与 Lichess 回源次数分别统计。Pages 和棋谜云函数各自承担下游请求量。遇到上游 429 时，至少等待 60 秒才再次回源；旧快照附带 `X-Stale: 1`，冷启动缺少快照时返回 503 和 `Retry-After`。
+先提交 `preview: true` 校验配置与棋谱来源。Lichess 返回可发现的轮次数，直连 PGN 返回首轮可解析的台数。确认来源、时区和开赛时间后，以同一赛事 ID 将 `preview` 改为 `false` 发布。发布后可通过 `/api/live/event?id=<eventId>` 校验。频道入口在展示窗口内生效，当前正在直播的赛事优先，同状态按 `priority` 排序。改期可更新原赛事配置，来源身份改变时使用新赛事 ID。
 
-首步之前，空 PGN 表示等待着法。已发布的着法突然消失时，保留该轮快照。若冷启动缺少多轮已完赛比分，先请求整届 PGN，并按官方 `BroadcastURL` 回填已完赛轮次。
+- `lichess` 使用赛事 ID 发现轮次。可补充 `rounds` 作为赛前日程兜底，并可指定官方 `source`。
+- `pgn` 使用核准来源，为每个轮次提供 `id`（8 位字母或数字）、`name`、`startsAt`、`pgn` 和可选的 `expectedBoards`。每轮最多 20 盘标准国际象棋，源响应最大 512 KiB。多台局面应提供稳定的台次和棋手标识。
+- `schedule` 需要 `source` 和 `rounds`，用于赛程与外部转播。无棋谱的赛事可由运营在完赛时填 `finishedAt`。普通 PGN 或 Lichess 赛事也支持人工确认完赛时间。
 
-## 棋王战云端预计算
+默认首场前 3 天进入频道，确认完赛后保留 3 天复盘。可配置 `showFrom`、`retentionDays` 和 `hideAfter`。如迟迟未收到可确认的完赛数据，运行时新赛事默认在预计结束后第 10 天下架，可由运营调整。到期后读端返回 410，Durable Object 定时清除该赛事的棋谱、结果快照、计算结果和租约，只保留旧链接到期提示及来源。尚未核实的棋谱和在线/进行中的自定义来源只提供观赛，完赛后再开放分析。
 
-读端使用 `GET /api/live/analysis?event=wcc2026&round=xLgOJ6cb&ply=55`。省略 `ply` 读取当前官方末步。已完成的响应包含分析版本、局面身份、实际深度、Stockfish 前三候选及 Maia 79M 六档合法着法概率。待处理返回 202，未启用的轮次返回 404。Web 与小程序代理可以对 200 响应复用 ETag。Web 对照官方主线身份后使用结果，等待时仍可观赛和复制链接。
+## 读取和预计算
 
-Cloudflare Worker 的 `LIVE_ANALYSIS_TOKEN` Secret 启用赛事名单中的 14 局。由受信环境中的计算进程持有同一个凭证，通过 `POST /api/live/analysis-work?event=wcc2026&round=xLgOJ6cb&op=claim` 领取短期租约，再用 `op=publish` 回填。计算端只接收已采集的官方主线。计时和注释更新复用已有分析，棋谱更正时先核对局面身份再接受结果。任务领取优先进行中一局的最新待算局面，再补齐该局与已完赛棋局的历史局面。
+- `GET /api/live/channel` 返回 `current` 和其他窗口内的 `events`。
+- `GET /api/live/event?id=<eventId>` 返回赛程、当前轮、下一轮、状态和已发现台次。
+- `GET /api/live/round?event=<eventId>&id=<roundId>&game=<gameId>` 读取单盘。加 `format=pgn` 导出棋谱。省略 `game` 的 PGN 请求保留整轮下载行为。
+- `GET /api/live/review?event=<eventId>&round=<roundId>&game=<gameId>` 仅对已核实完赛的棋局返回已覆盖的半回合数和关键局面。观众可在分析计算过程中回放及下载。
+- `GET /api/live/analysis?event=<eventId>&round=<roundId>&game=<gameId>&ply=<ply>` 返回当前官方主线身份、实际深度、Stockfish 候选和 Maia 79M 六档概率。棋王战原有接口可省略 `game`。
 
-运行端需要棋谜分析运行环境中的 `sf_pool.py`、`maia_runner.py` 及其 Python 依赖、Stockfish 19 原生可执行文件和 Maia 79M 检查点。把凭证作为运行环境 Secret 注入，也可用 `LIVE_ANALYSIS_TOKEN_FILE` 指定受限权限的凭证文件。以下命令在有权安装运行任务的环境执行。
+采集器串行访问 Lichess，处理 429 冷却、ETag 和短缓存。驱动结果计算的受信环境调用 `/api/live/analysis-work` 领取短期租约并回填，只有棋王战已配置的公开转播轮次保留赛中预计算。其他已启用预计算的赛事按已验证完赛的单盘领取任务。官方主线更正会拒绝旧任务结果。读取分析结果时按赛事、轮次、单盘、主线路径和版本校验。
+
+预计算依赖棋谜分析运行环境中的 `sf_pool.py`、`maia_runner.py`、Stockfish 19 和 Maia 79M 检查点。把凭证注入为 `LIVE_ANALYSIS_TOKEN` 或以文件路径指定 `LIVE_ANALYSIS_TOKEN_FILE`。
 
 ```sh
 PYTHONPATH=/path/to/qimi/server/analysis python3 scripts/live_precompute.py \
-  --stockfish /path/to/stockfish --checkpoint /path/to/maia3-79m.pt \
-  --depth 24
+  --stockfish /path/to/stockfish --checkpoint /path/to/maia3-79m.pt --depth 24
 ```
 
-默认定期刷新赛程并持续领取任务。使用 `--round` 可单独跟进官方某局，使用 `--jobs` 可限制领取数量并在空闲时退出。单局面失败后会独立退避，其他历史局面可继续回填。赛时运行该计算进程才能持续填充结果。
-
-计算优先尝试目标深度。预算内未取得完整的可用候选时，补跑 D18，并按响应里各候选的实际深度展示。
+默认跟随频道内启用预计算的赛事。可用 `--event`、`--round`、`--game` 指定范围，用 `--jobs` 限制数量。进程需要持续运行才能补齐结果。目标深度超出预算时尝试 D18，并按实际深度显示。
 
 ## 验证
 
@@ -45,5 +69,6 @@ PYTHONPATH=/path/to/qimi/server/analysis python3 scripts/live_precompute.py \
 npm run build
 node scripts/test_live_broadcast.mjs
 node scripts/test_live_analysis.mjs
+node scripts/test_live_channel.mjs
 node scripts/test_live_browser.mjs
 ```

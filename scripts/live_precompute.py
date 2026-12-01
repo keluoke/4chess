@@ -1,4 +1,4 @@
-"""Pull signed-in championship jobs from 4chess and run the Qimi engine libraries."""
+"""Pull authorized live broadcast jobs from 4chess and run the Qimi engine libraries."""
 import argparse
 import asyncio
 import json
@@ -23,33 +23,59 @@ HTTP = build_opener(NoRedirect())
 USER_AGENT = "DivergeChess Live Precompute (+https://4chess.cc)"
 
 
-def request_rounds(origin):
-    req = Request(origin + "/api/live/event?id=wcc2026",
-                  headers={"Accept": "application/json", "User-Agent": USER_AGENT})
-    with HTTP.open(req, timeout=10) as response:
-        event = json.load(response)
-    if event.get("eventId") != "wcc2026":
-        raise ValueError("Unexpected broadcast schedule")
-    if not event.get("enabled"):
-        return None, []
-    rounds = [row for row in event["rounds"] if re.fullmatch(r"[a-zA-Z0-9]{8}", row["id"])]
-    active = event.get("activeRoundId")
-    current = [row["id"] for row in rounds if row["id"] == active and row["status"] in ("live", "waiting")]
-    history = [row["id"] for row in reversed(rounds) if row["status"] == "finished"]
-    return next(iter(current), None), current + history
+def read_schedule(origin, path):
+    request = Request(origin + path, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
+    try:
+        with HTTP.open(request, timeout=10) as response:
+            return json.load(response)
+    except HTTPError as error:
+        if error.code in (404, 410):
+            return None
+        raise
 
 
-def request_job(origin, token, round_id, op, data=None):
-    query = urlencode({"event": "wcc2026", "round": round_id, "op": op})
-    req = Request(origin + "/api/live/analysis-work?" + query,
+def request_boards(origin, event_id=None):
+    if event_id:
+        event_ids = [event_id]
+    else:
+        channel = read_schedule(origin, "/api/live/channel")
+        events = [channel.get("current"), *channel.get("events", [])] if channel else []
+        event_ids = [item["eventId"] for item in events if item and item.get("precompute")] if channel else ["wcc2026"]
+
+    waiting, history = [], []
+    for event_id in event_ids:
+        event = read_schedule(origin, "/api/live/event?" + urlencode({"id": event_id}))
+        if not event or event.get("eventId") != event_id or not event.get("enabled"):
+            continue
+        rounds = [row for row in event["rounds"] if re.fullmatch(r"[a-zA-Z0-9]{8}", row["id"])]
+        active = event.get("activeRoundId")
+        if event_id == "wcc2026" and active and any(row["id"] == active for row in rounds):
+            waiting.append((event_id, active, None))
+        for row in reversed(rounds):
+            games = row.get("games", [])
+            if event_id == "wcc2026" and row["status"] == "finished" and row["number"] and row["number"] <= 14:
+                history.append((event_id, row["id"], None))
+                continue
+            for game in games:
+                if game["status"] == "finished":
+                    history.append((event_id, row["id"], game["id"]))
+    return waiting, waiting + history
+
+
+def request_job(origin, token, board, op, data=None):
+    event_id, round_id, game_id = board
+    params = {"event": event_id, "round": round_id, "op": op}
+    if game_id:
+        params["game"] = game_id
+    req = Request(origin + "/api/live/analysis-work?" + urlencode(params),
                   data=json.dumps(data or {}).encode(), method="POST",
-                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/json",
-                           "User-Agent": USER_AGENT})
+                  headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                           "Accept": "application/json", "User-Agent": USER_AGENT})
     try:
         with HTTP.open(req, timeout=18) as response:
             return json.load(response) if response.status == 200 else {}
     except HTTPError as error:
-        if error.code == 409:
+        if error.code in (404, 409, 410):
             return {"status": "stale"}
         raise
 
@@ -172,30 +198,34 @@ async def run(args, token):
         print(json.dumps(await service.analyze(job)))
         return
     claimed = 0
-    rounds = [args.round] if args.round else []
-    active = args.round
+    pinned = [(args.event or "wcc2026", args.round, args.game)] if args.round else []
+    boards = pinned
+    active = pinned
     refresh_at = 0
     check_after = {}
-    print(f"Watching round {active}" if active else "Watching wcc2026 schedule", flush=True)
+    print("Watching " + (args.event or "the live channel"), flush=True)
     while args.jobs == 0 or claimed < args.jobs:
         started = time.monotonic()
         try:
-            if not args.round and started >= refresh_at:
-                next_active, rounds = await asyncio.to_thread(request_rounds, args.origin)
+            if not pinned and started >= refresh_at:
+                next_active, boards = await asyncio.to_thread(request_boards, args.origin, args.event)
                 if next_active != active:
-                    print(f"Active round: {next_active or 'none'}", flush=True)
+                    print(f"Active boards: {next_active}", flush=True)
                 active = next_active
+                check_after = {board: check_after[board] for board in boards if board in check_after}
                 refresh_at = started + 30
             job = None
-            for round_id in rounds:
-                if round_id != active and started < check_after.get(round_id, 0):
+            for board in boards:
+                if board not in active and started < check_after.get(board, 0):
                     continue
-                candidate = await asyncio.to_thread(request_job, args.origin, token, round_id, "claim")
-                if candidate.get("status") == "claimed" and candidate.get("round") == round_id:
+                candidate = await asyncio.to_thread(request_job, args.origin, token, board, "claim")
+                if candidate.get("status") == "claimed" and candidate.get("round") == board[1] and (
+                    not board[2] or candidate.get("gameId") == board[2]
+                ):
                     job = candidate
                     break
-                if candidate.get("status") == "idle" and round_id != active:
-                    check_after[round_id] = started + 300
+                if candidate.get("status") in ("idle", "stale") and board not in active:
+                    check_after[board] = started + 300
             if not job:
                 if args.jobs:
                     break
@@ -204,21 +234,21 @@ async def run(args, token):
             claimed += 1
             try:
                 result = await service.analyze(job)
-                published = await asyncio.to_thread(request_job, args.origin, token, job["round"], "publish",
+                published = await asyncio.to_thread(request_job, args.origin, token, board, "publish",
                                                     {"lease": job["lease"], "result": result})
             except Exception as error:
-                await asyncio.to_thread(request_job, args.origin, token, job["round"], "publish",
+                await asyncio.to_thread(request_job, args.origin, token, board, "publish",
                                         {"lease": job["lease"], "retry": True})
-                print(f"round={job['round']} ply={job['ply']} {type(error).__name__}: {error}", file=sys.stderr, flush=True)
+                print(f"board={board} ply={job['ply']} {type(error).__name__}: {error}", flush=True)
                 continue
             if published.get("status") == "stale":
-                print(f"round={job['round']} ply={job['ply']} lease superseded", flush=True)
+                print(f"board={board} ply={job['ply']} lease superseded", flush=True)
                 continue
-            print(f"round={job['round']} ply={job['ply']} elapsed={time.monotonic() - started:.2f}s", flush=True)
+            print(f"board={board} ply={job['ply']} elapsed={time.monotonic() - started:.2f}s", flush=True)
         except Exception as error:
             if args.jobs:
                 raise
-            print(f"{type(error).__name__}: {error}", file=sys.stderr, flush=True)
+            print(f"{type(error).__name__}: {error}", flush=True)
             await asyncio.sleep(12)
 
 
@@ -231,7 +261,9 @@ if __name__ == "__main__":
     parser.add_argument("--budget", type=int, default=12_000, help="milliseconds per Stockfish search")
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--jobs", type=int, default=0, help="finish after N jobs or on idle, 0 polls continuously")
+    parser.add_argument("--event", help="follow a specific event instead of the channel")
     parser.add_argument("--round", help="claim a specific official round instead of following the event")
+    parser.add_argument("--game", help="pick the game within the specified round")
     parser.add_argument("--fixture", help="read one job JSON locally and print the result")
     args = parser.parse_args()
     token = os.environ.get("LIVE_ANALYSIS_TOKEN")

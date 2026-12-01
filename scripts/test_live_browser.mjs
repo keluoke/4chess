@@ -865,7 +865,88 @@ try {
   await autoPage.locator(`#round-rail button[data-round="${intermissionRounds[0].id}"][aria-current="true"]`).waitFor();
   await autoPage.clock.fastForward(35_000);
   assert.equal(await autoPage.locator('#round-rail button[aria-current="true"]').getAttribute('data-round'), intermissionRounds[0].id, 'Manual round selection stays pinned');
+  phase = 'intermission';
+  await autoPage.reload();
+  await autoPage.locator('#workbench-game').waitFor();
+  await autoPage.setViewportSize({ width: 360, height: 710 });
+  await autoPage.locator('#channel-calendar').waitFor();
+  assert.match(await autoPage.locator('#channel-detail').innerText(), /Game 2/);
+  await autoPage.evaluate(() => scrollTo(0, 0));
+  const nextRoundPosition = await autoPage.locator('#channel-detail').boundingBox();
+  assert.ok(nextRoundPosition.y >= 0 && nextRoundPosition.y + nextRoundPosition.height < 200,
+    JSON.stringify(nextRoundPosition));
+  const navPly = await autoPage.locator('#ply-note').innerText();
+  await autoPage.locator('#round-rail button[aria-current="true"]').focus();
+  await autoPage.keyboard.press('ArrowLeft');
+  assert.equal(await autoPage.locator('#ply-note').innerText(), navPly, 'Schedule keyboard navigation stays in the rail');
+  await autoPage.locator('#previous').click();
+  const replayPly = await autoPage.locator('#ply-note').innerText();
+  phase = 'live';
+  await autoPage.clock.fastForward(35000);
+  await autoPage.locator('#channel-follow').waitFor();
+  assert.equal(await autoPage.locator('#ply-note').innerText(), replayPly, 'A new round cannot interrupt replay');
+  await autoPage.locator('#channel-follow').click();
+  await autoPage.locator('#round-rail button[data-round="' + intermissionRounds[1].id + '"][aria-current="true"]').waitFor();
+
+  await autoPage.goto(origin + '/live/?event=wcc2026&lang=en&round=Missing1&ply=2');
+  await autoPage.getByText('This game or round is unavailable', { exact: true }).waitFor();
+  assert.equal(await autoPage.locator('#event-layout').isVisible(), false);
   await autoCtx.close();
+
+  const multi = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const multiPage = await multi.newPage();
+  multiPage.on('pageerror', error => issues.push(error.message));
+  const finalId = 'final-test';
+  const finalRound = 'Final001';
+  const firstBoard = parseRoundPgn(pgn('1. e4 e5', '1-0').replace('[Result "*"]', '[Result "1-0"]').replace(/\*$/, '1-0'), event)[0];
+  const secondBoard = parseRoundPgn(pgn('1. d4 d5').replace(/Sindarov|Gukesh/g, name => name + ' Two')
+    .replace(/14205483|46616543/g, id => '3' + id), event)[0];
+  firstBoard.board = '1';
+  secondBoard.board = '2';
+  const gameList = [{ ...firstBoard, status: 'finished' }, { ...secondBoard, status: 'live' }];
+  const roundList = [{
+    id: finalRound, name: 'Final', status: 'live', startsAt: current.startsAt, result: '*', gameCount: 2, games: gameList
+  }];
+  const channelEvent = { eventId: finalId, title: '年度总决赛', titleEn: 'Year-end finals', status: 'live', provider: 'pgn', precompute: true };
+  await multi.route('**/api/live/channel', route => route.fulfill({ json: { current: channelEvent, events: [] } }));
+  await multi.route('**/api/live/event?*', route => route.fulfill({ json: {
+    ...channelEvent, enabled: true, score: {}, players: [], activeRoundId: finalRound, rounds: roundList
+  } }));
+  await multi.route('**/api/live/round?*', route => {
+    const game = new URL(route.request().url()).searchParams.get('game') === firstBoard.id ? firstBoard : secondBoard;
+    return route.fulfill({ json: {
+      ...game, gameId: game.id, status: game === firstBoard ? 'finished' : 'live', roundStatus: 'live',
+      roundId: finalRound, games: gameList, updatedAt: Date.now()
+    } });
+  });
+  await multi.route('**/api/live/analysis?*', route => route.fulfill({ status: 404 }));
+  await multi.route('**/api/live/review?*', async route => route.fulfill({ json: {
+    round: finalRound, gameId: firstBoard.id, length: firstBoard.moves.length, covered: 2,
+    revision: await livePositionKey(firstBoard.initialFen, firstBoard.moves, firstBoard.moves.length),
+    moments: [{ ply: 1, moveNumber: 1, turn: 'w', san: 'e4', kind: 'turning_point', best: 'd2d4', depth: 24,
+      maia: { uci: 'e2e4', chance: .56, elo: 2600 } }]
+  } }));
+  await mockEngines(multi);
+  await multiPage.goto(origin + '/live/?lang=en');
+  await multiPage.getByRole('heading', { name: 'Year-end finals' }).waitFor();
+  await multiPage.locator('#channel-board-select').waitFor();
+  assert.equal(await multiPage.locator('#channel-board-select').inputValue(), secondBoard.id);
+  assert.equal(await multiPage.locator('#workbench-game').isVisible(), false);
+  assert.equal(await multiPage.locator('#analyze').isDisabled(), true);
+  assert.equal(await multiPage.evaluate(() => window.positionRequests?.length || 0), 0);
+  await multiPage.locator('#channel-board-select').selectOption(firstBoard.id);
+  await multiPage.getByRole('button', { name: '1. · Turning point · SF D24' }).click();
+  assert.equal(await multiPage.locator('#ply-note').innerText(), '0 / 2');
+  await multiPage.locator('#review-reveal').click();
+  assert.match(await multiPage.locator('#review-answer').innerText(), /Played e4.*Stockfish D24 · d4.*Maia 2600 · e4 \(56%\)/);
+  const workbenchHref = await multiPage.locator('#workbench-game').getAttribute('href');
+  const importInfo = new URLSearchParams(workbenchHref.split('#')[1]);
+  assert.equal(importInfo.get('ply'), '1');
+  assert.equal(new URLSearchParams(importInfo.get('broadcast')).get('game'), firstBoard.id);
+  await multiPage.locator('#channel-schedule').click();
+  await multiPage.locator('#channel-game-filter').fill('Gukesh Two');
+  assert.equal(await multiPage.locator('#channel-rounds li ul button').count(), 1);
+  await multi.close();
 
   assert.deepEqual(issues, []);
   console.log('390×710 mobile layout', JSON.stringify(phoneLayout));

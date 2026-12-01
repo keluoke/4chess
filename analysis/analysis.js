@@ -40,7 +40,7 @@ import { normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
 
-const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'checkupSource', 'overview'];
+const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'checkupSource', 'overview', 'ply', 'broadcast'];
 const STUDIO_SESSION = 'divergeStudioSession';
 
 const POSITION_TOGGLES = [
@@ -1132,7 +1132,15 @@ class AnalysisStudioApp {
     const fen = value('fen');
     const sourceUrl = value('url') || (text && /^https?(?::|%3a)/i.test(text) ? text : null);
     const empty = value('empty') === '1';
-    const external = { orientation, elo, fallbackElo, checkupSource, landAtEnd: true, openOverview: value('overview') === '1' };
+    const ply = value('ply');
+    const broadcast = new URLSearchParams(value('broadcast') || '');
+    const round = broadcast.get('round');
+    const event = broadcast.get('event');
+    const canReturn = /^[a-z0-9][a-z0-9-]{0,47}$/.test(event ?? '') && /^[a-z\d]{8}$/i.test(round ?? '');
+    const external = { orientation, elo, fallbackElo, checkupSource, landAtEnd: true, openOverview: value('overview') === '1',
+      startPly: /^\d{1,4}$/.test(ply ?? '') ? Number(ply) : null,
+      broadcast: canReturn ? broadcast.toString() : null };
+
     try {
       if (fen) {
         if (this.startNewSession({ ...external, fen, positionInput: true, autoReview: false })) return;
@@ -1256,7 +1264,9 @@ class AnalysisStudioApp {
     fallbackElo = null,
     ratingMatch = null,
     landAtEnd = false,
-    focusMove = null
+    focusMove = null,
+    startPly = null,
+    broadcast = null
   } = {}) {
     if (this.scanSourceLocked) return false;
     const positionOnly = !!fen && !pgn && !moves?.length;
@@ -1356,12 +1366,18 @@ class AnalysisStudioApp {
     this.sessionOrientation = this.hasAnalysisInput ? this.boardUI.orientation : null;
     this.sessionFallbackElo = fallbackElo;
     this.sessionInput = this.hasAnalysisInput ? {
-      pgn, fen, white, black, result, checkupSource, publicGameUrl, landAtEnd,
+      pgn, fen, white, black, result, checkupSource, publicGameUrl, landAtEnd, startPly, broadcast,
       ...(focusMove ? { focusMove, autoReview: false } : {}),
       positionInput: positionOnly,
       moves: !pgn && !positionOnly ? parsedMoves.map(({ element, ...move }) => move) : null,
       startFen: !pgn && !positionOnly ? parsedMoves.startFen : null
     } : null;
+    const returnLink = document.getElementById('return-broadcast');
+    if (returnLink) {
+      returnLink.hidden = !broadcast || !pgn || !conclusion.ok;
+      if (!returnLink.hidden) returnLink.href = '/live/?' + broadcast;
+      else returnLink.removeAttribute('href');
+    }
     document.body.classList.toggle('empty-study', !this.hasAnalysisInput);
     document.getElementById('empty-study-intro').hidden = this.hasAnalysisInput;
     if (this.hasAnalysisInput && !this.workspaceEntered) {
@@ -1441,7 +1457,8 @@ class AnalysisStudioApp {
       : String(this.moves.length);
 
     this.renderMoveList();
-    const initialPly = focusMove?.ply ?? (landAtEnd && conclusion.ok && !positions.isPartial ? positions.length - 1 : 0);
+    const initialPly = focusMove?.ply ?? (Number.isSafeInteger(startPly) && startPly >= 0 && conclusion.ok && !positions.isPartial
+      ? Math.min(startPly, positions.length - 1) : null) ?? (landAtEnd && conclusion.ok && !positions.isPartial ? positions.length - 1 : 0);
     this.goToPly(initialPly, { before: !!focusMove, silent: true });
     this.rememberSession();
     this.syncGameLink();

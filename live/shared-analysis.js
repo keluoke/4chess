@@ -12,12 +12,13 @@ function evaluation({ cp, mate }) {
 
 export async function sharedAnalysis(event, snapshot, ply, position) {
   const query = new URLSearchParams({ event, round: snapshot.roundId, ply });
+  if (snapshot.gameId && (event !== 'wcc2026' || snapshot.games?.length > 1)) query.set('game', snapshot.gameId);
   try {
     const response = await fetch('/api/live/analysis?' + query, { signal: AbortSignal.timeout(2500) });
     if (response.status === 404) return null;
     if (response.status !== 200) return { pending: true };
     const data = await response.json();
-    if (data.round !== snapshot.roundId || data.version !== LIVE_ANALYSIS_VERSION || data.ply !== ply ||
+    if ((query.has('game') && data.gameId !== snapshot.gameId) || data.round !== snapshot.roundId || data.version !== LIVE_ANALYSIS_VERSION || data.ply !== ply ||
         data.fen !== position.fen || data.key !== await livePositionKey(snapshot.initialFen, snapshot.moves, ply)) return { pending: true };
     const result = data.result;
     if (result.terminal) return { display: { terminal: true, cloud: true,

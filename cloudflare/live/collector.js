@@ -1,52 +1,201 @@
 import { LIVE_EVENTS } from './events.js';
-import { activeRound, completeSnapshot, eventView, fallbackRounds, normalizeRounds, parseFinishedRounds, parseRoundPgn, roundStatus } from './model.js';
+import { activeRound, completeSnapshot, eventView, fallbackRounds, gameStatus, normalizeRounds,
+  parseFinishedRounds, parseRoundPgn, roundSource, roundStatus } from './model.js';
+import { authorized, eventIdPattern, expiresAt, validateEvent, visibleEvent } from './catalog.js';
+import { FairPlayGuard } from '../../content/fair-play-guard.js';
 import { createAnalysisService } from './analysis.js';
 
 const META_INTERVAL = 60_000;
 const ROUND_INTERVAL = 12_000;
 const CLOSED_INTERVAL = 300_000;
 const MAX_BODY = 512 * 1024;
-const snapshotGame = snapshot => snapshot?.games.findLast(game => game.moves.length || game.result !== '*') || snapshot?.games[0];
+const selectedGame = (snapshot, id) => id ? snapshot?.games.find(game => game.id === id)
+  : snapshot?.games.find(game => gameStatus(game) === 'live') || snapshot?.games[0];
+const isVerified = game => !!game?.moves.length && FairPlayGuard.verifyConcludedGame(game.pgn).ok;
 
 export class LiveCollector {
   constructor(ctx, env) {
     this.storage = ctx.storage;
+    this.catalog = new Map(Object.entries(LIVE_EVENTS));
+    this.lifecycle = new Map();
+    this.retired = new Map();
     this.snapshots = new Map();
     this.meta = new Map();
     this.backfillAfter = new Map();
     this.roundRetryAfter = new Map();
     this.retryUntil = 0;
+    this.sourceRetryUntil = new Map();
     this.upstream = env.LICHESS_TEST_ORIGIN || 'https://lichess.org';
+    this.catalogToken = env.LIVE_CATALOG_TOKEN;
+    this.pgnOrigins = (env.LIVE_PGN_ORIGINS || '').split(',').map(origin => origin.trim()).filter(Boolean);
     this.pending = Promise.resolve();
     this.inflight = new Map();
     ctx.blockConcurrencyWhile(async () => {
       this.retryUntil = await this.storage.get('retryUntil') || 0;
-      for (const [key, value] of await this.storage.list({ prefix: 'meta:' })) {
-        if (key.startsWith('meta:')) this.meta.set(key.slice(5), value);
+      for (const [prefix, map] of [
+        ['catalog:', this.catalog], ['retired:', this.retired], ['lifecycle:', this.lifecycle], ['meta:', this.meta],
+        ['source-retry:', this.sourceRetryUntil]
+      ]) {
+        for (const [key, value] of await this.storage.list({ prefix })) {
+          if (key.startsWith(prefix)) map.set(key.slice(prefix.length), value);
+        }
       }
+      for (const [id, item] of this.retired) if (item.purged) this.catalog.delete(id);
       for (const [key, value] of await this.storage.list({ prefix: 'round:' })) {
-        if (key.startsWith('round:')) this.snapshots.set(key.slice(6), value);
+        if (!key.startsWith('round:')) continue;
+        const roundKey = key.slice(6);
+        const event = this.catalog.get(roundKey.split('/')[0]);
+        if (!event) continue;
+        try {
+          const games = value.games.every(game => game.id) ? value.games
+            : parseRoundPgn(value.games.map(game => game.pgn).join('\n\n'), event);
+          this.snapshots.set(roundKey, { ...value, games });
+        } catch { /* A prior snapshot without usable game identity will be fetched again. */ }
       }
     });
-    const getGame = (event, round) => snapshotGame(this.snapshots.get(this.roundKey(event, round)));
+    const getGame = (event, round, id) => selectedGame(this.snapshots.get(this.roundKey(event, round)), id);
     this.analysis = createAnalysisService({
-      storage: this.storage, secret: env.LIVE_ANALYSIS_TOKEN, getGame,
-      ensureGame: async (eventId, id) => {
-        const event = LIVE_EVENTS[eventId];
+      storage: this.storage, secret: env.LIVE_ANALYSIS_TOKEN,
+      getGame, isVerified,
+      ensureGame: async (eventId, id, gameId) => {
+        const event = this.catalog.get(eventId);
         const round = (this.meta.get(eventId)?.rounds || fallbackRounds(event)).find(round => round.id === id);
-        if (round && event.enabled && Date.now() < event.hideAfter) {
+        if (round && !this.finished(eventId, event)) {
           try { await this.refreshRound(eventId, event, round); }
-          catch { /* Pending jobs can still use the last accepted official snapshot. */ }
+          catch { /* Use the last accepted official snapshot. */ }
         }
-        return getGame(eventId, id);
+        return getGame(eventId, id, gameId);
       }
     });
   }
 
-  async readSource(path, accept) {
-    if (Date.now() < this.retryUntil) throw new Error('Broadcast source cooling down');
+  finished(eventId, event) {
+    return event.finishedAt ?? this.lifecycle.get(eventId)?.finishedAt;
+  }
+
+  async manageCatalog(request) {
+    if (!await authorized(request.headers.get('Authorization'), this.catalogToken)) {
+      return Response.json({ error: 'Authorization required' }, { status: 401 });
+    }
     try {
-      const response = await fetch(this.upstream + path, {
+      if (Number(request.headers.get('Content-Length')) > 65536) throw new Error('Event configuration is too large');
+      const body = await request.text();
+      if (body.length > 65536) throw new Error('Event configuration is too large');
+      const input = JSON.parse(body);
+      let event = validateEvent(input, this.pgnOrigins);
+      const id = event.eventId;
+      const previous = this.catalog.get(id);
+      if (this.retired.has(id)) throw new Error('This event identity has expired');
+      if (!previous && this.catalog.size >= 8) throw new Error('Too many configured events');
+      if (previous && (previous.provider !== event.provider || previous.tournamentId !== event.tournamentId ||
+          previous.schedule?.some(old => {
+            const updated = event.schedule.find(round => round.id === old.id);
+            return updated && updated.pgn !== old.pgn;
+          }))) throw new Error('Use a new event ID for a different data source');
+      if (previous?.winPoints) {
+        event = { ...event, roundIds: previous.roundIds, offsets: previous.offsets,
+          schedule: input.rounds?.length ? event.schedule : undefined,
+          players: previous.players, winPoints: previous.winPoints, precompute: previous.precompute };
+      }
+      if (input.preview === true) {
+        let probe;
+        try {
+          if (event.provider === 'lichess') {
+            const body = await this.readSource('/api/broadcast/' + event.tournamentId, 'application/json');
+            const rounds = normalizeRounds(JSON.parse(body), event);
+            probe = { ok: true, rounds: rounds.length };
+          } else if (event.provider === 'pgn') {
+            const url = new URL(event.schedule.find(round => !round.cancelled)?.pgn ?? event.schedule[0].pgn);
+            const pgn = await this.readSource(url.pathname, 'application/x-chess-pgn', url.origin);
+            probe = { ok: true, boards: parseRoundPgn(pgn, event).length };
+          }
+        } catch { probe = { ok: false }; }
+        return Response.json({ eventId: id, preview: true, showFrom: event.showFrom,
+          expiresAt: expiresAt(event, this.lifecycle.get(id)), event, ...(probe ? { probe } : {}) });
+      }
+      await this.storage.put('catalog:' + id, event);
+      this.catalog.set(id, event);
+      if (previous) {
+        await this.storage.delete('meta:' + id);
+        this.meta.delete(id);
+      }
+      await this.scheduleAlarm();
+      return Response.json({ eventId: id, preview: false,
+        showFrom: event.showFrom, expiresAt: expiresAt(event, this.lifecycle.get(id)), event });
+    } catch (error) {
+      return Response.json({ error: error.message }, { status: 400 });
+    }
+  }
+
+  async retire(eventId, event) {
+    // Keep only enough to resolve old links. Write this before deleting any snapshots.
+    const tombstone = { source: event.source, title: event.title, titleEn: event.titleEn };
+    await this.storage.put('retired:' + eventId, tombstone);
+    this.retired.set(eventId, tombstone);
+    for (const prefix of ['round:' + eventId + '/', 'analysis:' + eventId + '/', 'analysis-lease:' + eventId + '/', 'analysis-retry:' + eventId + '/',
+      ...(eventId === 'wcc2026' ? event.roundIds.flatMap(id =>
+        ['analysis:' + id + ':', 'analysis-retry:' + id + ':', 'analysis-lease:' + id]) : [])]) {
+      // Durable Object delete accepts at most 128 keys at a time.
+      for (;;) {
+        const keys = [...(await this.storage.list({ prefix, limit: 128 })).keys()].filter(key => key.startsWith(prefix));
+        if (!keys.length) break;
+        await this.storage.delete(keys);
+      }
+    }
+    // Preserve catalog identity until deletion can be retried after a restart.
+    await this.storage.put('retired:' + eventId, { ...tombstone, purged: true });
+    this.retired.set(eventId, { ...tombstone, purged: true });
+    for (const prefix of ['catalog:', 'meta:', 'lifecycle:']) await this.storage.delete(prefix + eventId);
+    this.catalog.delete(eventId);
+    this.meta.delete(eventId);
+    this.lifecycle.delete(eventId);
+    this.backfillAfter.delete(eventId);
+    for (const map of [this.snapshots, this.roundRetryAfter]) {
+      for (const key of map.keys()) if (key.startsWith(eventId + '/')) map.delete(key);
+    }
+  }
+
+  async scheduleAlarm() {
+    if (!this.storage.setAlarm) return;
+    const now = Date.now();
+    const deadlines = [...this.catalog].flatMap(([id, event]) => {
+      if (this.retired.has(id)) return [now + 300000];
+      const expiry = expiresAt(event, this.lifecycle.get(id));
+      if (!event.enabled || this.finished(id, event)) return expiry ? [expiry] : [];
+      if (event.showFrom > now) return [event.showFrom];
+      return [Math.min(now + 300000, expiry ?? Infinity)];
+    });
+    if (!deadlines.length) return;
+    const next = Math.max(now + 1000, Math.min(...deadlines));
+    const current = await this.storage.getAlarm();
+    if (!current || current > next) await this.storage.setAlarm(next);
+  }
+
+  async alarm() {
+    return this.serialize(async () => {
+      for (const [id, event] of this.catalog) {
+        const now = Date.now();
+        if (this.retired.has(id) || now >= (expiresAt(event, this.lifecycle.get(id)) ?? Infinity)) {
+          await this.retire(id, event);
+        } else if (visibleEvent(event, this.lifecycle.get(id), now) && !this.finished(id, event) &&
+                   event.provider !== 'schedule') {
+          await this.eventSnapshot(id, event, now);
+        }
+      }
+      await this.scheduleAlarm();
+    });
+  }
+
+  async readSource(path, accept, origin = this.upstream) {
+    const lichess = origin === this.upstream;
+    const retryAt = () => lichess ? this.retryUntil : this.sourceRetryUntil.get(origin) ?? 0;
+    const coolDown = until => {
+      if (lichess) this.retryUntil = until;
+      else this.sourceRetryUntil.set(origin, until);
+    };
+    if (Date.now() < retryAt()) throw new Error('Broadcast source cooling down');
+    try {
+      const response = await fetch(origin + path, {
         headers: { Accept: accept, 'User-Agent': 'DivergeChess Live (+https://4chess.cc)' },
         signal: AbortSignal.timeout(6000),
         redirect: 'manual'
@@ -54,8 +203,8 @@ export class LiveCollector {
       if (response.status === 429) {
         const header = response.headers.get('Retry-After');
         const retryAfter = /^\d+$/.test(header || '') ? Date.now() + Number(header) * 1000 : Date.parse(header);
-        this.retryUntil = Math.max(Date.now() + 60_000, retryAfter || 0);
-        await this.storage.put('retryUntil', this.retryUntil);
+        coolDown(Math.max(Date.now() + 60_000, retryAfter || 0));
+        await this.storage.put(lichess ? 'retryUntil' : 'source-retry:' + origin, retryAt());
       }
       if (!response.ok) {
         await response.body?.cancel();
@@ -78,7 +227,7 @@ export class LiveCollector {
       }
       return body + decoder.decode();
     } catch (error) {
-      this.retryUntil = Math.max(this.retryUntil, Date.now() + ROUND_INTERVAL);
+      coolDown(Math.max(retryAt(), Date.now() + ROUND_INTERVAL));
       throw error;
     }
   }
@@ -92,16 +241,21 @@ export class LiveCollector {
     const old = this.snapshots.get(key);
     const now = Date.now();
     const status = roundStatus(round, old, now);
-    if (status === 'scheduled' && round.startsAt - now > 30_000) return false;
+    if (event.provider === 'schedule' || status === 'cancelled' ||
+        (status === 'scheduled' && round.startsAt - now > 30_000)) return false;
     if (now < (this.roundRetryAfter.get(key) ?? 0)) throw new Error('Round PGN cooling down');
-    const interval = status === 'finished' && completeSnapshot(old) ? CLOSED_INTERVAL : ROUND_INTERVAL;
+    const interval = status === 'finished' && completeSnapshot(old, round) ? CLOSED_INTERVAL : ROUND_INTERVAL;
     if (old && now - old.checkedAt < interval) return false;
 
-    const pgn = await this.readSource('/api/broadcast/round/' + round.id + '.pgn?clocks=true&comments=true', 'application/x-chess-pgn');
+    const external = round.pgn ? new URL(round.pgn) : null;
+    if (external && !this.pgnOrigins.includes(external.origin)) throw new Error('PGN source is not configured');
+    const pgn = await this.readSource(external?.pathname ?? '/api/broadcast/round/' + round.id + '.pgn?clocks=true&comments=true',
+      'application/x-chess-pgn', external?.origin);
     let games;
     try {
       games = parseRoundPgn(pgn, event);
-      if ((completeSnapshot(old) || old?.games.some(game => game.moves.length)) && games.every(game => !game.moves.length && game.result === '*')) {
+      if (old?.games.some(game => (game.moves.length || game.result !== '*') &&
+        !games.some(next => next.id === game.id && (next.moves.length || next.result !== '*')))) {
         throw new Error('Broadcast dropped its published moves');
       }
     } catch (error) {
@@ -131,23 +285,11 @@ export class LiveCollector {
     return new Map(rounds.map(({ id }) => [id, this.snapshots.get(this.roundKey(eventId, id))]));
   }
 
-  async dispatch(url, request) {
-    const eventId = url.searchParams.get('event');
-    if (!Object.hasOwn(LIVE_EVENTS, eventId)) return new Response(null, { status: 404 });
-    const event = LIVE_EVENTS[eventId];
-    const wantsEvent = url.pathname === '/event';
-    const roundId = url.searchParams.get('round');
-    if (['/analysis', '/analysis-work', '/analysis-result'].includes(url.pathname)) {
-      return this.analysis(request, url, eventId, roundId);
-    }
-    const now = Date.now();
+  async eventSnapshot(eventId, event, now) {
     let stale = false;
     let meta = this.meta.get(eventId);
-    const known = meta?.rounds || fallbackRounds(event);
-    if (!wantsEvent && !known.some(round => round.id === roundId)) return new Response(null, { status: 404 });
-
-    // Keep all Lichess traffic serialized, including metadata discovery and score backfill.
-    if (event.enabled && (!meta || (wantsEvent && now - meta.checkedAt >= META_INTERVAL))) {
+    const fetching = visibleEvent(event, this.lifecycle.get(eventId), now) && !this.finished(eventId, event);
+    if (fetching && event.provider === 'lichess' && (!meta || now - meta.checkedAt >= META_INTERVAL)) {
       try {
         const json = await this.readSource('/api/broadcast/' + event.tournamentId, 'application/json');
         meta = { rounds: normalizeRounds(JSON.parse(json), event), checkedAt: Date.now() };
@@ -155,21 +297,20 @@ export class LiveCollector {
         this.meta.set(eventId, meta);
       } catch (error) {
         stale = true;
-        if (Date.now() >= this.retryUntil) this.retryUntil = Date.now() + ROUND_INTERVAL;
         if (!meta && error.message !== 'Broadcast source cooling down') console.warn('Broadcast metadata unavailable:', error.message);
       }
     }
 
     const rounds = meta?.rounds || fallbackRounds(event);
-    const snapshots = this.forEvent(eventId, rounds);
-    if (wantsEvent) {
-      const pending = rounds.filter(round => round.finished && !completeSnapshot(snapshots.get(round.id)));
+    if (fetching && event.provider !== 'schedule') {
+      const snapshots = this.forEvent(eventId, rounds);
+      const pending = rounds.filter(round => !round.cancelled && !completeSnapshot(snapshots.get(round.id), round) &&
+        (round.finished || (event.provider === 'pgn' && now >= event.endsAt && round.startsAt <= now)));
       const active = activeRound(rounds, snapshots, now);
       const toRefresh = pending[0] || active;
-      // On a rest day, finished rounds can still be backfilled for the match score.
-      if (event.enabled && toRefresh && now < event.hideAfter) {
+      if (toRefresh) {
         try {
-          if (pending.length > 1 && now >= (this.backfillAfter.get(eventId) ?? 0) && now >= this.retryUntil) {
+          if (event.provider === 'lichess' && pending.length > 1 && now >= (this.backfillAfter.get(eventId) ?? 0) && now >= this.retryUntil) {
             await this.refreshFinishedRounds(eventId, event, pending);
           } else {
             await this.refreshRound(eventId, event, toRefresh);
@@ -178,31 +319,96 @@ export class LiveCollector {
           stale = true;
         }
       }
-      return this.response({ body: eventView(eventId, event, rounds, this.forEvent(eventId, rounds), now), stale });
     }
 
-    const round = rounds.find(item => item.id === roundId);
+    const snapshots = this.forEvent(eventId, rounds);
+    let view = eventView(eventId, event, rounds, snapshots, now, this.lifecycle.get(eventId));
+    const resultsReady = rounds.filter(round => view.rounds.find(row => row.id === round.id)?.finished)
+      .every(round => completeSnapshot(snapshots.get(round.id), round));
+    if (!stale && resultsReady && view.status === 'finished' && !this.finished(eventId, event)) {
+      const lifecycle = { finishedAt: now };
+      await this.storage.put('lifecycle:' + eventId, lifecycle);
+      this.lifecycle.set(eventId, lifecycle);
+      view = eventView(eventId, event, rounds, snapshots, now, lifecycle);
+    }
+    return { view, stale };
+  }
+
+  async channel(now) {
+    const events = [];
+    for (const [id, event] of this.catalog) {
+      if (this.retired.has(id) || !visibleEvent(event, this.lifecycle.get(id), now)) continue;
+      const rounds = this.meta.get(id)?.rounds || fallbackRounds(event);
+      const { eventId, title, titleEn, status, startsAt, expiresAt, precompute } =
+        eventView(id, event, rounds, this.forEvent(id, rounds), now, this.lifecycle.get(id));
+      events.push({ eventId, title, titleEn, status, startsAt, expiresAt, precompute, priority: event.priority ?? 0 });
+    }
+    const order = { live: 0, waiting: 1, intermission: 2, finished: 3, scheduled: 4 };
+    events.sort((a, b) => order[a.status] - order[b.status] || b.priority - a.priority || a.startsAt - b.startsAt);
+    const [current, ...others] = events;
+    return this.response({ body: { current: current ?? null, events: others },
+      expiresAt: Math.min(...events.map(event => event.expiresAt ?? Infinity), Infinity) });
+  }
+
+  async dispatch(url, request) {
+    const now = Date.now();
+    if (url.pathname === '/catalog' && request.method === 'POST') return this.manageCatalog(request);
+    if (url.pathname === '/channel') {
+      await this.scheduleAlarm();
+      return this.channel(now);
+    }
+    const eventId = url.searchParams.get('event');
+    if (!eventIdPattern.test(eventId ?? '')) return new Response(null, { status: 404 });
+    const event = this.catalog.get(eventId);
+    const expiry = event ? expiresAt(event, this.lifecycle.get(eventId)) : null;
+    if (this.retired.has(eventId) || (expiry && now >= expiry)) {
+      if (event) await this.scheduleAlarm();
+      return Response.json({ error: 'Broadcast has expired', source: this.retired.get(eventId)?.source ?? event?.source }, { status: 410 });
+    }
+    if (!event || !event.enabled) return new Response(null, { status: 404 });
+    await this.scheduleAlarm();
+    const roundId = url.searchParams.get('round');
+    const gameId = url.searchParams.get('game');
+    const isVisible = visibleEvent(event, this.lifecycle.get(eventId), now);
+    if (url.pathname === '/event') {
+      const { view, stale } = await this.eventSnapshot(eventId, event, now);
+      return this.response({ body: view, stale, expiresAt: view.expiresAt });
+    }
+
+    const known = this.meta.get(eventId)?.rounds || fallbackRounds(event);
+    let round = known.find(item => item.id === roundId);
+    if (!round && isVisible && event.provider === 'lichess' && !event.roundIds) {
+      await this.eventSnapshot(eventId, event, now);
+      round = this.meta.get(eventId)?.rounds.find(item => item.id === roundId);
+    }
     if (!round) return new Response(null, { status: 404 });
-    if (event.enabled && now < event.hideAfter) {
-      try {
-        await this.refreshRound(eventId, event, round);
-      } catch {
-        stale = true;
-      }
+    if (['/analysis', '/analysis-work', '/analysis-result', '/review'].includes(url.pathname)) {
+      return isVisible ? this.analysis(request, url, eventId, roundId, gameId, event, expiry)
+        : new Response(null, { status: 404 });
     }
-    const snapshot = this.snapshots.get(this.roundKey(eventId, roundId));
-    const status = roundStatus(round, snapshot, now);
-    if (!snapshot && stale && status !== 'scheduled') return this.response({ stale }, 503);
+
+    const key = this.roundKey(eventId, roundId);
+    let stale = false;
+    if (isVisible && (!this.finished(eventId, event) || !completeSnapshot(this.snapshots.get(key), round))) {
+      try { await this.refreshRound(eventId, event, round); }
+      catch { stale = true; }
+    }
+    const snapshot = this.snapshots.get(key);
+    const roundState = roundStatus(round, snapshot, now);
+    if (!snapshot && stale) return this.response({ stale }, 503);
+    const game = selectedGame(snapshot, gameId);
+    if (gameId && !game) return new Response(null, { status: 404 });
+    const status = game && snapshot.games.length > 1 && roundState !== 'cancelled' ? gameStatus(game) : roundState;
     if (url.searchParams.get('format') === 'pgn') {
-      if (!snapshot && stale) return this.response({ stale, status }, 503);
-      return this.response({ stale, status, pgn: snapshot?.games.map(game => game.pgn).join('\n\n') ?? '' });
+      const pgn = gameId ? (game?.pgn ?? '') : snapshot?.games.map(game => game.pgn).join('\n\n') ?? '';
+      return this.response({ stale, status, pgn, expiresAt: expiry });
     }
-    const game = snapshotGame(snapshot);
     return this.response({
-      stale, status, body: {
-        eventId, roundId, roundName: round.name, status,
-        updatedAt: snapshot?.updatedAt ?? null,
-        source: round.source ?? 'https://lichess.org/broadcast/' + event.tournamentSlug + '/-/' + round.id,
+      stale, status, expiresAt: expiry, body: {
+        eventId, roundId, roundName: round.name, status, roundStatus: roundState, gameId: game?.id ?? null,
+        games: (snapshot?.games ?? []).map(({ id, board, white, black, result, moves }) =>
+          ({ id, board, white, black, result, status: gameStatus({ result, moves }) })),
+        updatedAt: snapshot?.updatedAt ?? null, source: roundSource(event, round),
         white: game?.white ?? null, black: game?.black ?? null, result: game?.result ?? '*',
         initialFen: game?.initialFen ?? null, fen: game?.fen ?? null,
         moves: game?.moves ?? [], pgn: game?.pgn ?? ''
@@ -217,18 +423,21 @@ export class LiveCollector {
     }, { status });
   }
 
+  serialize(operation) {
+    const response = this.pending.then(operation);
+    this.pending = response.catch(() => {});
+    return response;
+  }
+
   fetch(request) {
     const url = new URL(request.url);
-    if (request.method !== 'GET') {
-      const response = this.pending.then(() => this.dispatch(url, request));
-      this.pending = response.catch(() => {});
-      return response;
-    }
+    if (request.method !== 'GET') return this.serialize(() => this.dispatch(url, request));
     let response = this.inflight.get(url.href);
     if (!response) {
-      response = this.pending.then(() => this.dispatch(url, request));
+      response = this.serialize(() => this.dispatch(url, request));
       this.inflight.set(url.href, response);
-      this.pending = response.catch(() => {}).finally(() => this.inflight.delete(url.href));
+      const remove = () => this.inflight.delete(url.href);
+      void response.then(remove, remove);
     }
     return response.then(result => result.clone());
   }

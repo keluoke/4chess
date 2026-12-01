@@ -928,5 +928,6 @@
   "sacrificePiece_b": "bishop",
   "sacrificePiece_n": "knight",
   "sacrificePiece_piece": "piece",
-  "navMore": "More"
+  "navMore": "More",
+  "returnBroadcast": "Return to broadcast"
 }

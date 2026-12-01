@@ -11,13 +11,15 @@ import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { ModelCache } from '../engine/model-cache.js';
 import { modelCacheKeys } from '../engine/model-loader.js?v=20261124-mobile';
 import { canvasPng, copyPng, copyShareLink, downloadPng } from '../analysis/share-export.js?v=20261124-divergence-cards';
-import { sharedAnalysis } from './shared-analysis.js?v=20261130-ux-r2';
+import { sharedAnalysis } from './shared-analysis.js?v=20261201-channel';
+import { livePositionKey } from '../engine/live-analysis-position.js';
 import { DEFAULT_LOCALE, htmlLangFor, intlLocaleFor, normalizeLocale, populateLanguageSelect, resolveLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const eventId = params.get('event') || 'wcc2026';
+const explicitEvent = params.get('event') || (params.has('round') ? 'wcc2026' : null);
+let eventId = explicitEvent;
 const urlLang = normalizeLocale(params.get('lang'));
 let savedLang = getSavedPreferences().maia3_lang;
 if (!savedLang) {
@@ -47,7 +49,8 @@ const maiaSizes = { '5m': '28 MiB', '23m': '104 MiB', '79m': '159 MiB' };
 const trendSamples = new Map();
 
 const state = {
-  event: null, round: params.get('round'), followEvent: !params.get('round'), snapshot: null, cursor: 0, follow: initialPly === null,
+  event: null, round: params.get('round'), game: params.get('game'), followEvent: !params.get('round'),
+  snapshot: null, cursor: 0, follow: initialPly === null, channel: null, eventEpoch: 0,
   initialPly, initialVariation: params.get('line'), initialBase: params.get('base'),
   branch: null, unseen: false, stale: false, roundKey: 0,
   engines: null, engineEnabled: analysisAllowed(), requestedKey: '', analysis: null, analyzing: false, requestVersion: 0,
@@ -55,6 +58,9 @@ const state = {
   settings: { maiaVariant: mobileDownloads ? '5m' : '23m', maiaMode: mobileDownloads ? 'off' : 'download',
     stockfishVariant: 'lite', depth: 18, elo: 2600, sfArrows: true, maiaArrows: true }
 };
+const reviewable = snapshot => snapshot?.status === 'finished' && snapshot.moves.length > 0 &&
+  FairPlayGuard.verifyConcludedGame(snapshot.pgn).ok;
+const positionAnalysisAllowed = () => analysisAllowed() && (eventId === 'wcc2026' || reviewable(state.snapshot));
 const board = new BoardUI($('event-board'), {
   orientation: params.get('orientation') === 'black' ? 'black' : 'white',
   brilliantArrows: true,
@@ -62,7 +68,7 @@ const board = new BoardUI($('event-board'), {
   onMove(move, fen) {
     state.boardFen = fen;
     state.boardMove = move.uci;
-    if (!state.snapshot || !analysisAllowed()) {
+    if (!state.snapshot || !positionAnalysisAllowed()) {
       paintBoard();
       return;
     }
@@ -89,7 +95,7 @@ function extendBranch(branch, move, fen) {
 function restoreVariation(line, base, ply) {
   const moves = line.split('.');
   const startingFen = fenAt(ply);
-  if (!analysisAllowed() || base !== startingFen || moves.length > MAX_SHARED_VARIATION) return null;
+  if (!positionAnalysisAllowed() || base !== startingFen || moves.length > MAX_SHARED_VARIATION) return null;
   const trial = new ChessBoard(startingFen);
   let branch = null;
   for (const uci of moves) {
@@ -153,19 +159,221 @@ function arrangeMoment() {
 
 const RESULTS = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½' };
 const currentRound = () => state.event?.rounds.find(round => round.id === state.round);
-const selectRound = id => {
+const selectRound = (id, game = null) => {
   state.followEvent = false;
   state.initialPly = null;
   state.initialVariation = null;
-  chooseRound(id);
+  chooseRound(id, game);
 };
-const roundName = round => round.number ? t('game').replace('{n}', round.number) : round.name;
+const roundName = round => eventId === 'wcc2026' && round.number ? t('game').replace('{n}', round.number) : round.name;
 
-function roundTime(timestamp) {
-  return timestamp ? new Intl.DateTimeFormat(intlLocaleFor(lang), {
-    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-  }).format(timestamp) : '';
+function roundTime(timestamp, withZone = false) {
+  if (!timestamp) return '';
+  const timeZone = lang === 'zh' ? 'Asia/Shanghai' : Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const text = new Intl.DateTimeFormat(intlLocaleFor(lang), {
+    weekday: withZone ? 'short' : undefined, month: 'numeric', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone,
+    timeZoneName: withZone && lang !== 'zh' ? 'short' : undefined
+  }).format(timestamp);
+  return withZone && lang === 'zh' ? text + '（北京时间）' : text;
 }
+
+function downloadText(text, type, filename) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function showNextOnCalendar() {
+  const next = nextRoundOf(state.event);
+  if (!next?.startsAt) return;
+  const iso = value => new Date(value).toISOString().replace(/[-:]|\.\d+/g, '');
+  const title = [eventTitle(state.event), roundName(next)].join(' · ').replace(/[\r\n]+/g, ' ')
+    .replace(/[\\,;]/g, character => '\\' + character);
+  const url = new URL('/live/', location.origin);
+  url.search = new URLSearchParams({ event: eventId, round: next.id, lang });
+  downloadText(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Diverge//Chess Live//EN', 'BEGIN:VEVENT',
+    'UID:' + eventId + '-' + next.id + '@4chess.cc', 'DTSTAMP:' + iso(Date.now()), 'DTSTART:' + iso(next.startsAt),
+    'SUMMARY:' + title, 'URL:' + url.href, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'),
+  'text/calendar;charset=utf-8', eventId + '-' + next.id + '.ics');
+}
+
+const nextRoundOf = event => event?.rounds.find(round => round.id === event.nextRoundId)
+  || event?.rounds.find(round => round.status === 'scheduled');
+const eventTitle = event => lang === 'zh' ? event.title : event.titleEn;
+const activeRoundOf = event => event?.rounds.find(round => round.id === event.activeRoundId)
+  || event?.rounds.find(round => round.status === 'live');
+const userIsExploring = () => state.round && (!state.follow || state.branch || board.gesture || board.selectedSq ||
+  board.promotionPicker || document.querySelector('dialog[open]'));
+
+function paintChannel() {
+  const event = state.event;
+  const snapshot = state.snapshot;
+  const current = activeRoundOf(event);
+  const next = nextRoundOf(event);
+  const windowEnded = event?.status === 'finished';
+  const live = current?.status === 'live' || (snapshot?.status === 'live' && state.round === current?.id);
+  const active = Boolean(current && !windowEnded);
+  const watching = active && state.round === current.id && state.followEvent && state.follow;
+  const visibleBoard = Boolean(event && !state.eventProblem && !state.roundProblem &&
+    event.provider !== 'schedule' && (event.rounds.length || snapshot));
+  const selectedReview = visibleBoard && reviewable(snapshot) && analysisAllowed();
+  const empty = state.channel && !state.channel.current && !eventId;
+  const agenda = event?.provider === 'schedule' && !windowEnded;
+  const statusKey = state.eventProblem || state.roundProblem || (empty ? 'channelEmpty' :
+    !event ? (state.channelFailed || state.eventStale ? 'unavailable' : 'loading') :
+    windowEnded ? 'channelFinished' : live ? 'channelLive' : active || event.status === 'waiting' ? 'channelWaiting' :
+    next || Date.now() < event.startsAt ? 'channelUpcoming' : 'channelTbd');
+  const details = [];
+  if (active) details.push(roundName(current));
+  if (!windowEnded && next) details.push(t('nextRoundAt').replace('{round}', roundName(next)).replace('{time}', roundTime(next.startsAt, true)));
+  if (!windowEnded && !next && event && Date.now() < event.startsAt) details.push(roundTime(event.startsAt, true));
+  if (windowEnded && event.expiresAt) details.push(t('replayUntil').replace('{time}', roundTime(event.expiresAt, true)));
+  if (active && !watching && snapshot?.moves.length) details.push(t('viewingReplay'));
+  const stale = state.stale || state.eventStale || (state.channelStale && !event);
+  if (stale && visibleBoard) details.push(snapshot?.updatedAt
+    ? t('lastReceived').replace('{time}', roundTime(snapshot.updatedAt, true)) : t('waitingMove'));
+  else if (active && live && snapshot?.updatedAt) details.push(
+    t('lastUpdate').replace('{time}', roundTime(snapshot.updatedAt, true)));
+  if (agenda) details.push(t('scheduleOnly'));
+  const title = $('channel-title');
+  const titleText = t(statusKey);
+  if (title.textContent !== titleText) title.textContent = titleText;
+  $('channel-panel').dataset.state = stale ? 'stale' : live ? 'live' : '';
+  $('channel-panel').dataset.watching = String(live && state.round === current?.id && !state.roundProblem && !stale);
+  $('channel-detail').hidden = !details.length || Boolean(state.eventProblem || state.roundProblem);
+  const detail = details.join(' · ');
+  if ($('channel-detail').textContent !== detail) $('channel-detail').textContent = detail;
+  $('channel-follow').hidden = Boolean(state.eventProblem || !active || watching || event.provider === 'schedule');
+  $('channel-review').hidden = !selectedReview;
+  $('channel-schedule').hidden = !event?.rounds.length || Boolean(state.eventProblem);
+  $('channel-schedule').textContent = t(windowEnded ? 'eventReplay' : 'schedule');
+  $('channel-calendar').hidden = !next?.startsAt || Boolean(state.eventProblem || windowEnded);
+  paintChannelCountdown(next);
+  $('channel-retry').hidden = !state.channelFailed && !stale && !state.eventProblem && !state.roundProblem;
+  $('channel-retry').textContent = t(state.eventProblem || state.roundProblem ? 'channelHome' : 'retry');
+  const source = state.expiredSource || event?.source;
+  const link = $('channel-source');
+  link.hidden = !source || !(state.eventProblem || state.roundProblem || event?.provider === 'schedule' || stale || active && !live);
+  if (source) link.href = source;
+  $('event-layout').hidden = !visibleBoard;
+  $('event-source').hidden = !visibleBoard;
+  const rail = $('round-rail');
+  if (rail.hidden && visibleBoard) {
+    rail.hidden = false;
+    state.railRound = null;
+    if (event) paintEvent();
+  } else rail.hidden = !visibleBoard;
+  const games = snapshot?.games ?? [];
+  const selector = $('channel-board-select');
+  $('channel-boards').hidden = !visibleBoard || games.length < 2;
+  const gamesKey = JSON.stringify([lang, games, snapshot?.gameId]);
+  if (state.gamesKey !== gamesKey) {
+    state.gamesKey = gamesKey;
+    selector.replaceChildren(...games.map(game => new Option(
+      [game.board ? t('boardNumber').replace('{n}', game.board) : '', playerName(game.white) + ' – ' + playerName(game.black),
+        RESULTS[game.result] || t(game.status)].filter(Boolean).join(' · '), game.id, false, game.id === snapshot.gameId)));
+  }
+  const alternatives = [state.channel?.current, ...(state.channel?.events ?? [])].filter(other => other && other.eventId !== eventId);
+  const eventList = $('channel-events');
+  eventList.hidden = !alternatives.length;
+  const eventsKey = JSON.stringify([lang, alternatives]);
+  if (state.eventsKey !== eventsKey) {
+    state.eventsKey = eventsKey;
+    eventList.replaceChildren(...alternatives.map(other => {
+      const anchor = document.createElement('a');
+      anchor.href = '/live/?' + new URLSearchParams({ event: other.eventId, lang });
+      anchor.textContent = eventTitle(other);
+      return anchor;
+    }));
+  }
+}
+
+function paintSchedule() {
+  const { event } = state;
+  if (!event) return;
+  const ended = event.status === 'finished';
+  const filter = $('channel-game-filter');
+  const searching = event.rounds.some(round => round.gameCount > 1);
+  filter.hidden = !searching;
+  filter.placeholder = t('findPlayer');
+  filter.setAttribute('aria-label', filter.placeholder);
+  const term = filter.value.trim().toLocaleLowerCase(intlLocaleFor(lang));
+  $('channel-schedule-title').textContent = t(ended ? 'eventReplay' : 'schedule');
+  $('channel-schedule-calendar').hidden = ended || !event.rounds.some(round => round.status === 'scheduled' && round.startsAt);
+  const score = $('channel-final-score');
+  score.hidden = !(ended && event.players.length === 2 && !event.scoreIncomplete);
+  if (!score.hidden) score.textContent = event.players.map(player => playerName(player) + ' ' + event.score[player.id]).join(' – ');
+
+  const select = (round, game) => {
+    $('channel-schedule-dialog').close();
+    selectRound(round.id, game);
+  };
+  const playerLabel = game => playerName(game.white) + ' – ' + playerName(game.black);
+  const items = event.rounds.flatMap(round => {
+    const names = game => [game.white.name, game.white.nameEn, game.black.name, game.black.nameEn].join(' ').toLocaleLowerCase();
+    const games = (round.games ?? []).filter(game => !term || names(game).includes(term));
+    if (term && !games.length) return [];
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    const date = roundTime(round.startsAt, true);
+    const session = round.status === 'scheduled' && round.startsAt ? date : RESULTS[round.result] || t(round.status);
+    button.textContent = [roundName(round), session, round.gameCount > 1 ? t('boardCount').replace('{n}', round.gameCount) : '',
+      round.gameCount === 1 && games[0] && eventId !== 'wcc2026' ? playerLabel(games[0]) : ''].filter(Boolean).join(' · ');
+    if (event.provider === 'schedule') button.disabled = true;
+    button.onclick = () => select(round.id, null);
+    item.append(button);
+    if (round.gameCount > 1 && games.length) {
+      const boards = document.createElement('ul');
+      for (const game of games) {
+        const row = document.createElement('li');
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.textContent = [game.board ? t('boardNumber').replace('{n}', game.board) : '', playerLabel(game),
+          RESULTS[game.result] || t(game.status)].filter(Boolean).join(' · ');
+        open.onclick = () => select(round.id, game.id);
+        row.append(open);
+        boards.append(row);
+      }
+      item.append(boards);
+    }
+    return [item];
+  });
+  $('channel-rounds').replaceChildren(...items);
+}
+$('channel-game-filter').oninput = paintSchedule;
+$('channel-schedule').onclick = () => {
+  $('channel-game-filter').value = '';
+  paintSchedule();
+  $('channel-schedule-dialog').showModal();
+};
+$('channel-schedule-calendar').onclick = showNextOnCalendar;
+$('channel-calendar').onclick = showNextOnCalendar;
+$('channel-follow').onclick = () => {
+  state.followEvent = true;
+  state.roundProblem = null;
+  const round = activeRoundOf(state.event);
+  if (round && round.id !== state.round) chooseRound(round.id);
+  else jump(state.snapshot?.moves.length || 0, true);
+};
+$('channel-retry').onclick = () => {
+  if (state.eventProblem || state.roundProblem) {
+    location.assign('/live/?' + new URLSearchParams({ lang }));
+    return;
+  }
+  clearTimeout(state.roundTimer);
+  clearTimeout(state.eventTimer);
+  clearTimeout(state.channelTimer);
+  void pollEvent();
+  void pollRound();
+  void pollChannel();
+};
+$('channel-board-select').onchange = event => selectRound(state.round, event.target.value);
+$('channel-review').onclick = () => $('live-review-title').focus();
+
 
 function paintRoundRail(rounds) {
   const rail = $('round-rail');
@@ -180,9 +388,9 @@ function paintRoundRail(rounds) {
       button.dataset.round = round.id;
       button.dataset.status = round.status;
       const name = document.createElement('span');
-      name.textContent = round.number ? 'G' + round.number : round.name;
+      name.textContent = eventId === 'wcc2026' && round.number ? 'G' + round.number : round.name;
       const detail = document.createElement('strong');
-      detail.textContent = RESULTS[round.result] || (round.status === 'live' ? 'LIVE' : round.status === 'scheduled' ? roundTime(round.startsAt) : '') || t(round.status);
+      detail.textContent = RESULTS[round.result] || (round.status === 'live' ? t('live') : round.status === 'scheduled' ? roundTime(round.startsAt) : '') || t(round.status);
       button.setAttribute('aria-label', `${roundName(round)} · ${detail.textContent}`);
       button.append(name, detail);
       return button;
@@ -209,6 +417,22 @@ function roundPlayers(round) {
   return [state.snapshot?.white ?? expected[0], state.snapshot?.black ?? expected[1]];
 }
 
+function remainingTime(seconds) {
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(part => String(part).padStart(2, '0')).join(':');
+}
+
+function paintChannelCountdown(next = nextRoundOf(state.event)) {
+  const countdown = $('channel-countdown');
+  const seconds = Math.ceil(((next?.startsAt ?? 0) - Date.now()) / 1000);
+  countdown.hidden = seconds > 86400 || seconds <= 0 || state.event?.status === 'finished' ||
+    Boolean(state.eventProblem || state.roundProblem);
+  if (countdown.hidden) return;
+  const label = t('countdown').replace('{time}', remainingTime(seconds));
+  if (countdown.textContent !== label) countdown.textContent = label;
+  countdown.dateTime = new Date(next.startsAt).toISOString();
+}
+
 function paintCountdown() {
   const round = currentRound();
   const status = state.snapshot?.status ?? round?.status;
@@ -216,10 +440,8 @@ function paintCountdown() {
   let countingDown = false;
   if (status === 'scheduled' && round?.startsAt) {
     const remaining = Math.ceil((round.startsAt - Date.now()) / 1000);
-    const time = [Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60]
-      .map(part => String(part).padStart(2, '0')).join(':');
     countingDown = remaining > 0;
-    notice = countingDown ? t('countdown').replace('{time}', time) : t('waiting');
+    notice = countingDown ? t('countdown').replace('{time}', remainingTime(remaining)) : t('waiting');
   }
   const countdown = $('round-countdown');
   countdown.parentElement.dataset.countingDown = String(countingDown);
@@ -243,11 +465,15 @@ function paintRoundHeading() {
 }
 
 function paintEvent() {
-  const shortTitle = t(compactLayout.matches ? 'mobileTitle' : 'title');
+  const shortTitle = eventId === 'wcc2026' ? t(compactLayout.matches ? 'mobileTitle' : 'title') : t('channelName');
   $('title').textContent = shortTitle;
   const event = state.event;
-  if (!event) return;
-  const title = lang === 'zh' ? event.title : event.titleEn;
+  if (!event) {
+    document.title = shortTitle + ' · Diverge';
+    $('match-score').replaceChildren();
+    return;
+  }
+  const title = eventTitle(event);
   $('title').textContent = eventId === 'wcc2026' ? shortTitle : title;
   $('title').title = title;
   document.title = title + ' · Diverge';
@@ -261,9 +487,10 @@ function paintEvent() {
   const result = Object.assign(document.createElement('strong'), { textContent: amounts.join(' – ') });
   score.setAttribute('aria-label', [t('score'), names[0]?.textContent, result.textContent, names[1]?.textContent].filter(Boolean).join(' '));
   if (names.length === 2) score.replaceChildren(names[0], short[0], result, names[1], short[1]);
+  else score.replaceChildren();
 
   paintRoundRail(event.rounds.map(round => {
-    const snapshot = round.id === state.round ? state.snapshot : null;
+    const snapshot = round.id === state.round && (state.snapshot?.games?.length ?? 0) < 2 ? state.snapshot : null;
     return snapshot && ['live', 'finished'].includes(snapshot.status) && round.status !== 'cancelled'
       ? { ...round, status: snapshot.status, result: RESULTS[snapshot.result] ? snapshot.result : round.result } : round;
   }));
@@ -309,6 +536,7 @@ function paintClocks() {
 
 function paintMoves() {
   const stack = $('event-moves');
+  stack.dataset.guessing = String(!!state.reviewGuess);
   const previous = stack.scrollTop;
   const previousLeft = stack.scrollLeft;
   stack.dataset.placeholder = t('waitingMove');
@@ -350,12 +578,12 @@ function paintControls() {
   const length = state.snapshot?.moves.length || 0;
   const round = currentRound();
   const status = $('event-status');
-  const finished = (state.snapshot?.status || round?.status) === 'finished';
-  const showStale = state.stale && !finished;
+  const showStale = state.stale && Boolean(state.snapshot?.moves.length || round?.status === 'live' || round?.status === 'waiting');
   status.dataset.state = showStale ? 'stale' : '';
-  status.textContent = t(showStale ? (state.snapshot || state.event ? 'stale' : 'unavailable')
+  status.textContent = t(showStale ? (state.snapshot?.moves.length ? 'stale' : 'unavailable')
     : state.snapshot?.status || round?.status || 'loading');
-  $('source').href = state.snapshot?.source || round?.source || state.event?.source || $('source').href;
+  const source = state.snapshot?.source || round?.source || state.event?.source;
+  if (source) $('source').href = source;
   $('ply-note').textContent = state.branch ? t('branch')
     : length ? state.cursor + t('of') + length : t('waitingMove');
   $('ply-note').dataset.following = String(state.follow);
@@ -371,6 +599,7 @@ function paintControls() {
   $('copy-live-link').disabled = $('moment').disabled = !canSharePosition(round);
   paintRoundHeading();
   paintWorkbenchLink();
+  paintChannel();
   paintAnalysis();
 }
 
@@ -401,14 +630,86 @@ function paintSoundToggle() {
 function paintWorkbenchLink() {
   const link = $('workbench-game');
   const snapshot = state.snapshot;
-  const pgn = snapshot?.status === 'finished' && FairPlayGuard.verifyConcludedGame(snapshot.pgn).ok ? snapshot.pgn : null;
-  link.hidden = !pgn || !analysisAllowed();
-  if (link.hidden) {
+  const ready = reviewable(snapshot) && analysisAllowed();
+  $('live-review').hidden = link.hidden = $('review-pgn').hidden = !ready;
+  if (!ready) {
     link.removeAttribute('href');
     return;
   }
-  link.href = '/analysis/#' + new URLSearchParams({ pgn, orientation: board.orientation, lang });
+  const returnLink = new URL(liveLinks(false).link);
+  link.href = '/analysis/#' + new URLSearchParams({
+    pgn: snapshot.pgn, orientation: board.orientation, lang, ply: String(state.cursor), broadcast: returnLink.search, overview: '1'
+  });
   link.textContent = t('reviewGame');
+  const query = new URLSearchParams({ event: eventId, id: state.round, format: 'pgn' });
+  if (snapshot.gameId) query.set('game', snapshot.gameId);
+  $('review-pgn').href = '/api/live/round?' + query;
+  $('review-pgn').download = [eventId, state.round, snapshot.gameId].filter(Boolean).join('-') + '.pgn';
+  const { review } = state;
+  $('review-coverage').textContent = review?.covered
+    ? t('reviewCoverage').replace('{ready}', review.covered).replace('{total}', review.length)
+    : t(state.event?.precompute ? 'reviewPending' : 'reviewReady');
+  const key = JSON.stringify([lang, review?.moments]);
+  if (state.reviewPaintKey !== key) {
+    state.reviewPaintKey = key;
+    $('review-positions').replaceChildren(...(review?.moments ?? []).map(moment => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = [String(moment.moveNumber) + (moment.turn === 'b' ? '…' : '.'), t(moment.kind), 'SF D' + moment.depth].join(' · ');
+      button.onclick = () => {
+        state.reviewGuess = moment;
+        jump(moment.ply - 1, false, false, true);
+        $('event-board').scrollIntoView({ block: 'nearest' });
+      };
+      item.append(button);
+      return item;
+    }));
+  }
+  $('review-guess').hidden = !state.reviewGuess;
+  if (state.reviewGuess) $('review-guess-text').textContent = t(state.branch ? 'guessMade' : 'guessMove');
+  const answer = $('review-answer');
+  answer.hidden = !state.reviewRevealed;
+  if (!answer.hidden) {
+    const moment = state.reviewRevealed;
+    const choices = new ChessBoard(fenAt(moment.ply - 1)).getLegalMoves();
+    const name = uci => choices.find(move => move.uci === uci)?.san || uci;
+    const parts = [t('playedMove').replace('{move}', moment.san), 'Stockfish D' + moment.depth + ' · ' + name(moment.best)];
+    if (moment.maia) {
+      const rate = Intl.NumberFormat(intlLocaleFor(lang), { style: 'percent', maximumFractionDigits: 1 }).format(moment.maia.chance);
+      parts.push('Maia ' + moment.maia.elo + ' · ' + name(moment.maia.uci) + ' (' + rate + ')');
+    }
+    answer.textContent = parts.join(' · ');
+  }
+}
+
+$('review-reveal').onclick = () => {
+  const moment = state.reviewGuess;
+  if (moment) {
+    jump(moment.ply);
+    state.reviewRevealed = moment;
+    paintWorkbenchLink();
+  }
+};
+
+async function loadReview(snapshot, key) {
+  if (!reviewable(snapshot) || !snapshot.gameId || !analysisAllowed() || !state.event?.precompute || state.reviewBusy) return;
+  const revision = await livePositionKey(snapshot.initialFen, snapshot.moves, snapshot.moves.length);
+  if (key !== state.roundKey || state.snapshot !== snapshot || (state.review?.revision === revision && state.review.covered >= snapshot.moves.length)) return;
+  const owner = Symbol();
+  state.reviewBusy = owner;
+  const query = new URLSearchParams({ event: eventId, round: snapshot.roundId, game: snapshot.gameId });
+  try {
+    const response = await fetch('/api/live/review?' + query, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return;
+    const result = await response.json();
+    if (key === state.roundKey && state.snapshot === snapshot && result.round === snapshot.roundId &&
+        result.gameId === snapshot.gameId && result.revision === revision) {
+      state.review = result;
+      paintWorkbenchLink();
+    }
+  } catch { /* Keep replay controls available during a partial analysis. */ }
+  finally { if (state.reviewBusy === owner) state.reviewBusy = null; }
 }
 
 function paint() {
@@ -546,7 +847,7 @@ function paintEvaluation(result) {
 }
 
 function paintAnalysis() {
-  const allowed = analysisAllowed();
+  const allowed = positionAnalysisAllowed() && !state.reviewGuess;
   const result = allowed && state.engineEnabled ? state.analysis : null;
   $('trend-toggle').disabled = !allowed || !state.snapshot;
   $('trend-toggle').title = t(result?.trend ? 'trend' : 'perspectiveDisabled');
@@ -706,7 +1007,7 @@ function applyPreferences() {
 }
 
 async function analyzeMove() {
-  if (!state.snapshot || !state.preferencesReady || !state.engineEnabled || !analysisAllowed() || !foreground()) return;
+  if (!state.snapshot || !state.preferencesReady || !state.engineEnabled || !positionAnalysisAllowed() || state.reviewGuess || !foreground()) return;
   const { cursor, branch } = state;
   if (!branch && !state.snapshot.initialFen) return;
   const move = branch ? null : state.snapshot.moves[cursor - 1];
@@ -731,12 +1032,12 @@ async function analyzeMove() {
   }
   state.analyzing = true;
   paintAnalysis();
-  const inactive = () => state.requestVersion !== version || !foreground() || !analysisAllowed();
+  const inactive = () => state.requestVersion !== version || !foreground() || !positionAnalysisAllowed() || state.reviewGuess;
   let sharedReady = false;
   let cacheFallback = false;
   const obsolete = () => inactive() || sharedReady;
   try {
-    if (!branch && state.localAnalysisRound !== state.round && eventId === 'wcc2026') {
+    if (!branch && state.localAnalysisRound !== state.round && (eventId === 'wcc2026' || state.event?.precompute)) {
       const cached = await sharedAnalysis(eventId, state.snapshot, cursor, position);
       if (obsolete()) return;
       if (cached?.display) {
@@ -836,7 +1137,9 @@ async function analyzeMove() {
   }
 }
 
-function jump(ply, follow = false, replay = false) {
+function jump(ply, follow = false, replay = false, keepGuess = false) {
+  if (!keepGuess) state.reviewGuess = null;
+  state.reviewRevealed = null;
   const previous = state.cursor;
   const fromBranch = Boolean(state.branch);
   if (!replay) stopPlayback();
@@ -870,12 +1173,16 @@ function togglePlayback() {
   paintPlayback();
 }
 
-function chooseRound(round) {
-  if (round === state.round && state.snapshot) return;
+function chooseRound(round, game = null) {
+  if (round === state.round && game === state.game && state.snapshot) return;
   stopPlayback();
   state.roundAbort?.abort();
   state.roundKey++;
   state.round = round;
+  state.game = game;
+  state.roundProblem = null;
+  state.stale = false;
+  state.review = state.reviewBusy = state.reviewGuess = state.reviewRevealed = null;
   state.snapshot = null;
   state.roundTag = null;
   state.follow = true;
@@ -885,7 +1192,7 @@ function chooseRound(round) {
   cancelAnalysis();
   clearTimeout(state.roundTimer);
   paint();
-  if (foreground()) void pollRound();
+  if (foreground() && round && state.event?.provider !== 'schedule') void pollRound();
 }
 
 function retryDelay(response, normal) {
@@ -893,52 +1200,111 @@ function retryDelay(response, normal) {
   return Math.max(normal, Number.isFinite(retry) && retry > 0 ? Math.min(retry, 120) * 1000 : 0) + Math.random() * 1200;
 }
 
+function switchEvent(id) {
+  if (eventId === id) return;
+  eventId = id;
+  state.eventEpoch++;
+  state.eventController?.abort();
+  state.eventBusy = false;
+  state.event = state.eventTag = state.eventProblem = state.expiredSource = null;
+  state.eventStale = false;
+  clearTimeout(state.eventTimer);
+  chooseRound(null);
+  if (id) void pollEvent();
+}
+
+async function pollChannel() {
+  if (state.channelBusy || !foreground()) return;
+  state.channelBusy = true;
+  let response;
+  try {
+    const headers = state.channelTag ? { 'If-None-Match': state.channelTag } : {};
+    response = await fetch('/api/live/channel', { headers, cache: 'no-cache', signal: AbortSignal.timeout(6000) });
+    if (response.status === 404 && !state.channel && !explicitEvent) {
+      // Older Pages deployments have no channel endpoint.
+      switchEvent('wcc2026');
+    } else if (response.ok) {
+      state.channelTag = response.headers.get('ETag');
+      state.channel = await response.json();
+    } else if (response.status !== 304) throw new Error('Channel unavailable');
+    state.channelStale = response.headers.get('X-Stale') === '1';
+    state.channelFailed = false;
+    if (!explicitEvent && state.channel && !state.channelStale) {
+      const id = state.channel.current?.eventId ?? null;
+      if (id !== eventId && (!eventId || !state.event || (!userIsExploring() && state.followEvent) ||
+          (state.event.expiresAt && state.event.expiresAt <= Date.now()))) switchEvent(id);
+    }
+  } catch { state.channelFailed = true; }
+  finally {
+    state.channelBusy = false;
+    paintChannel();
+    if (foreground()) state.channelTimer = setTimeout(pollChannel, retryDelay(response, 45000));
+  }
+}
+
 async function pollEvent() {
-  if (state.eventBusy || !foreground()) return;
+  if (!eventId || state.eventBusy || !foreground()) return;
   state.eventBusy = true;
+  const epoch = state.eventEpoch;
+  const controller = new AbortController();
+  state.eventController = controller;
+  const timeout = setTimeout(() => controller.abort(), 7500);
   let response;
   try {
     const headers = state.eventTag ? { 'If-None-Match': state.eventTag } : {};
     response = await fetch('/api/live/event?' + new URLSearchParams({ id: eventId }), {
-      headers, cache: 'no-cache', signal: AbortSignal.timeout(7500)
+      headers, cache: 'no-cache', signal: controller.signal
     });
+    if (epoch !== state.eventEpoch) return;
+    if (response.status === 404 || response.status === 410) {
+      const expired = response.status === 410;
+      state.expiredSource = expired ? (await response.json()).source : null;
+      if (epoch !== state.eventEpoch) return;
+      chooseRound(null);
+      state.event = null;
+      state.eventProblem = expired ? 'channelExpired' : 'eventMissing';
+      paint();
+      if (!explicitEvent) void pollChannel();
+      return;
+    }
     if (response.ok) {
-      state.event = await response.json();
+      const event = await response.json();
+      if (epoch !== state.eventEpoch) return;
+      state.event = event;
       state.eventTag = response.headers.get('ETag');
-      const rounds = state.event.rounds;
-      const liveId = (state.event.activeRoundId && rounds.some(round => round.id === state.event.activeRoundId) && state.event.activeRoundId)
-        || rounds.find(round => round.status === 'live')?.id
-        || null;
+      const rounds = event.rounds;
+      const nextLive = activeRoundOf(event)?.id ?? null;
       if (!rounds.some(round => round.id === state.round)) {
-        if (state.round) {
-          state.initialPly = null;
-          state.initialVariation = null;
+        if (state.round && !state.followEvent) {
+          state.roundProblem = 'roundMissing';
+        } else if (event.provider !== 'schedule') {
+          const target = nextLive || rounds.findLast(round => round.status === 'finished')?.id
+            || event.nextRoundId || rounds.find(round => round.status === 'scheduled')?.id;
+          if (target) chooseRound(target);
         }
-        chooseRound(
-          liveId
-          || rounds.findLast(round => round.status === 'finished')?.id
-          || rounds.find(round => round.status === 'scheduled')?.id
-          || rounds.at(-1)?.id
-        );
-      } else if (state.followEvent && liveId && liveId !== state.round) {
-        chooseRound(liveId);
-      } else if (!state.snapshot && state.roundBusy !== state.roundKey) {
+      } else if (state.followEvent && nextLive && nextLive !== state.round && !userIsExploring()) {
+        chooseRound(nextLive);
+      } else if (!state.roundProblem && !state.snapshot && state.roundBusy !== state.roundKey) {
         void pollRound();
       }
       paintEvent();
     } else if (response.status !== 304) throw new Error('Event HTTP ' + response.status);
-    if (!state.snapshot) state.stale = response.headers.get('X-Stale') === '1';
+    state.eventStale = response.headers.get('X-Stale') === '1';
   } catch {
-    if (!state.snapshot) state.stale = true;
+    if (epoch === state.eventEpoch) state.eventStale = true;
   } finally {
-    state.eventBusy = false;
-    paintControls();
-    if (foreground()) state.eventTimer = setTimeout(pollEvent, retryDelay(response, 30000));
+    clearTimeout(timeout);
+    if (epoch === state.eventEpoch) {
+      state.eventBusy = false;
+      paintControls();
+      if (foreground() && !state.eventProblem) state.eventTimer = setTimeout(pollEvent, retryDelay(response, 30000));
+    }
   }
 }
 
 async function pollRound() {
-  if (!state.round || state.roundBusy === state.roundKey || !foreground()) return;
+  if (!state.round || state.roundProblem || state.event?.provider === 'schedule' ||
+      state.roundBusy === state.roundKey || !foreground()) return;
   const key = state.roundKey;
   state.roundBusy = key;
   const controller = new AbortController();
@@ -947,12 +1313,22 @@ async function pollRound() {
   let response;
   try {
     const query = new URLSearchParams({ event: eventId, id: state.round });
+    if (state.game) query.set('game', state.game);
     const headers = state.roundTag ? { 'If-None-Match': state.roundTag } : {};
     response = await fetch('/api/live/round?' + query, { headers, cache: 'no-cache', signal: controller.signal });
     if (key !== state.roundKey) return;
     state.stale = response.headers.get('X-Stale') === '1';
     if (response.status === 304) {
       paintBoard();
+      if (state.snapshot) void loadReview(state.snapshot, key);
+      return;
+    }
+    if (response.status === 404 && state.game) {
+      state.roundProblem = 'roundMissing';
+      return;
+    }
+    if (response.status === 410) {
+      void pollEvent();
       return;
     }
     if (!response.ok) throw new Error('Round HTTP ' + response.status);
@@ -960,13 +1336,18 @@ async function pollRound() {
     if (key !== state.roundKey || next.roundId !== state.round) return;
     state.roundTag = response.headers.get('ETag');
     const old = state.snapshot;
-    const mainlineChanged = old && (old.moves.length !== next.moves.length ||
+    if (!state.game && next.games?.length > 1) {
+      state.game = next.gameId;
+      state.roundTag = null;
+    }
+    const mainlineChanged = old && (old.gameId !== next.gameId || old.initialFen !== next.initialFen || old.moves.length !== next.moves.length ||
       next.moves.some((move, i) => old.moves[i]?.uci !== move.uci));
     if (state.follow && mainlineChanged && (board.gesture || board.selectedSq || board.promotionPicker
       || $('live-trend').open || $('share-card-dialog').open)) {
       state.follow = false;
     }
     state.snapshot = next;
+    if (mainlineChanged) state.review = state.reviewGuess = state.reviewRevealed = null;
     if (state.initialPly !== null) {
       state.cursor = Math.min(state.initialPly, next.moves.length);
       if (state.initialVariation !== null) {
@@ -989,6 +1370,7 @@ async function pollRound() {
     // A correction can replace the occupied mainline position. Keep a trial branch separate.
     paint();
     void analyzeMove();
+    void loadReview(next, key);
   } catch {
     if (key === state.roundKey) state.stale = true;
   } finally {
@@ -997,7 +1379,7 @@ async function pollRound() {
       state.roundBusy = null;
       paintBoard();
       paintControls();
-      if (foreground()) {
+      if (foreground() && !state.roundProblem) {
         const pause = state.snapshot?.status === 'finished' ? 60000 : state.snapshot?.status === 'scheduled' ? 15000 : 9500;
         state.roundTimer = setTimeout(pollRound, retryDelay(response, pause));
       }
@@ -1015,7 +1397,11 @@ $('round-rail').onkeydown = event => {
   if (!button) return;
   const target = { ArrowLeft: button.previousElementSibling, ArrowRight: button.nextElementSibling,
     Home: $('round-rail').firstElementChild, End: $('round-rail').lastElementChild }[event.key];
-  if (target) { event.preventDefault(); target.focus(); }
+  if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+    event.preventDefault();
+    event.stopPropagation();
+    target?.focus();
+  }
 };
 $('event-moves').onclick = event => {
   const ply = event.target.closest('[data-ply]')?.dataset.ply;
@@ -1039,7 +1425,7 @@ $('show-lines').onclick = () => {
   $('show-lines').setAttribute('aria-expanded', String(expanded));
 };
 window.addEventListener('keydown', event => {
-  if (document.querySelector('dialog[open]')) return;
+  if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
   if (board.promotionPicker) {
     if (event.key === 'Escape') { event.preventDefault(); board.closePromotion(); }
     return;
@@ -1204,12 +1590,13 @@ function canSharePosition(round) {
   return Boolean(round && state.snapshot && state.boardFen && analysisAllowed());
 }
 
-function liveLinks() {
+function liveLinks(includeBranch = true) {
   const query = new URLSearchParams({
     event: eventId, round: state.round, lang, ply: String(state.cursor), orientation: board.orientation
   });
+  if (state.game) query.set('game', state.game);
   const baseLink = 'https://4chess.cc/live/?' + query;
-  if (state.branch) {
+  if (includeBranch && state.branch) {
     if (state.branch.line.length > MAX_SHARED_VARIATION) return null;
     query.set('line', state.branch.line.join('.'));
     query.set('base', state.branch.baseFen);
@@ -1360,7 +1747,7 @@ $('moment').onclick = () => {
     fen: state.boardFen, orientation: board.orientation, lang, branch: Boolean(branch),
     event: [lang === 'zh' ? state.event?.title : state.event?.titleEn, roundName(round)].filter(Boolean).join(' · '),
     headline, players: players.filter(Boolean).join(' vs '), ...links,
-    filename: ['diverge-wcc', round.id, String(ply), branch && 'variation', 'poster'].filter(Boolean).join('-') + '.png'
+    filename: [eventId === 'wcc2026' ? 'diverge-wcc' : 'diverge-' + eventId, round.id, String(ply), branch && 'variation', 'poster'].filter(Boolean).join('-') + '.png'
   };
   $('share-card-link-field').hidden = true;
   $('share-card-qr-note').hidden = links.qrLink === links.link;
@@ -1404,12 +1791,14 @@ $('btn-share-card-link').onclick = async () => {
 };
 
 document.addEventListener('visibilitychange', () => {
+  clearTimeout(state.channelTimer);
   clearTimeout(state.eventTimer);
   clearTimeout(state.roundTimer);
   clearTimeout(state.sharedTimer);
   if (foreground()) {
     paintClocks();
     paintCountdown();
+    void pollChannel();
     void pollEvent();
     void pollRound();
     if (state.sharedRetry) void state.sharedRetry();
@@ -1440,6 +1829,8 @@ arrangeMoment();
 setInterval(() => {
   if (!foreground()) return;
   paintCountdown();
+  paintChannelCountdown();
   paintClocks();
 }, 1000);
-void pollEvent();
+if (explicitEvent) void pollEvent();
+void pollChannel();

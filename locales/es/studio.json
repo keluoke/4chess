@@ -928,5 +928,6 @@
   "sacrificePiece_b": "alfil",
   "sacrificePiece_n": "caballo",
   "sacrificePiece_piece": "pieza",
-  "navMore": "Más"
+  "navMore": "Más",
+  "returnBroadcast": "Volver a la retransmisión"
 }

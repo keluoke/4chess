@@ -1,19 +1,11 @@
 import { ChessBoard } from '../../engine/chess-core.js';
 import { expectedScore, positiveIntuition, qualifiesTrap } from '../../engine/review-policy.js';
 import { LIVE_ANALYSIS_RATINGS, LIVE_ANALYSIS_VERSION, livePositionKey } from '../../engine/live-analysis-position.js';
-import { LIVE_EVENTS } from './events.js';
+import { authorized } from './catalog.js';
 
 const MAX_PLIES = 600;
 const LEASE_MS = 180_000;
 const RETRY_MS = 60_000;
-
-const textEncoder = new TextEncoder();
-async function authorize(header, secret) {
-  if (!secret || !header?.startsWith('Bearer ')) return false;
-  const [expected, supplied] = await Promise.all([secret, header.slice(7)].map(value =>
-    crypto.subtle.digest('SHA-256', textEncoder.encode(value)).then(digest => new Uint8Array(digest))));
-  return expected.reduce((diff, byte, index) => diff | (byte ^ supplied[index]), 0) === 0;
-}
 
 const fenAt = (game, ply) => ply ? game.moves[ply - 1]?.fen : game.initialFen;
 const resultKey = (round, key) => 'analysis:' + round + ':' + key;
@@ -79,17 +71,57 @@ function sanitize(value, game, ply) {
   return { lines, policies, engine: value.engine, model: value.model, moment };
 }
 
-export function createAnalysisService({ storage, secret, getGame, ensureGame }) {
+export function createAnalysisService({ storage, secret, getGame, ensureGame, isVerified }) {
   async function identity(round, game, ply) {
     const key = await livePositionKey(game.initialFen, game.moves, ply);
     return { round, ply, key, fen: fenAt(game, ply) };
   }
 
-  return async function handle(request, url, event, round) {
-    if (!secret || event !== 'wcc2026' || !LIVE_EVENTS.wcc2026.roundIds.includes(round)) {
+  return async function handle(request, url, event, round, gameId, config, expiresAt) {
+    const game = getGame(event, round, gameId);
+    const legacy = event === 'wcc2026' && config.roundIds.includes(round);
+    const scope = legacy ? round : [event, round, game?.id].join('/');
+    if (url.pathname === '/review') {
+      if (!isVerified(game) || (!gameId && !legacy)) return new Response(null, { status: 404 });
+      const last = Math.min(game.moves.length, MAX_PLIES);
+      const positions = await Promise.all(Array.from({ length: last + 1 }, (_, ply) => identity(round, game, ply)));
+      const results = new Map();
+      for (let i = 0; i < positions.length; i += 100) {
+        const keys = positions.slice(i, i + 100).map(position => resultKey(scope, position.key));
+        const found = await storage.get(keys);
+        for (const [key, value] of found ?? []) results.set(key, value);
+      }
+      const values = positions.map(position => results.get(resultKey(scope, position.key)));
+      const moments = game.moves.slice(0, last).map((move, i) => {
+        const before = values[i]?.lines?.[0], after = values[i + 1]?.lines?.[0];
+        const moment = values[i + 1]?.moment;
+        if (!before || !after || before.cp == null || after.cp == null) return null;
+        // Published scores use White's perspective; attribute the swing to the player who moved.
+        const sign = move.turn === 'b' ? -1 : 1;
+        const loss = (expectedScore(before.cp * sign) - expectedScore(after.cp * sign)) * 100;
+        if (!moment && (loss < 12 || before.depth < 18 || after.depth < 18)) return null;
+        const elo = moment?.elo ?? 2600;
+        const policies = Object.entries(values[i]?.policies?.[elo] ?? {});
+        const maia = policies.reduce((best, entry) => !best || entry[1] > best[1] ? entry : best, null);
+        return { ply: i + 1, san: move.san, moveNumber: move.moveNumber, turn: move.turn,
+          kind: moment?.kind ?? 'turning_point', loss: Math.round(loss), best: before.uci,
+          depth: Math.min(before.depth, after.depth),
+          maia: maia ? { uci: maia[0], chance: maia[1], elo } : null };
+      }).filter(Boolean).sort((a, b) => b.loss - a.loss || a.ply - b.ply);
+      const selected = [];
+      for (const moment of moments) {
+        if (selected.some(prior => Math.abs(prior.ply - moment.ply) < 3)) continue;
+        selected.push(moment);
+        if (selected.length === 5) break;
+      }
+      return Response.json({ round, gameId: game.id, version: LIVE_ANALYSIS_VERSION, result: game.result,
+        length: game.moves.length, covered: values.slice(1).filter(Boolean).length, expiresAt,
+        revision: positions.at(-1).key, moments: selected.sort((a, b) => a.ply - b.ply) });
+    }
+    if (!secret || !config.precompute || (!legacy && (!gameId || !isVerified(game))) ||
+        (legacy && gameId && !game)) {
       return new Response(null, { status: 404 });
     }
-    const game = getGame(event, round);
     if (url.pathname === '/analysis') {
       const requestedPly = url.searchParams.get('ply');
       const ply = requestedPly === null ? game?.moves.length : Number(requestedPly);
@@ -97,29 +129,29 @@ export function createAnalysisService({ storage, secret, getGame, ensureGame }) 
         return Response.json({ status: 'pending', round }, { status: 202 });
       }
       const position = await identity(round, game, ply);
-      const result = await storage.get(resultKey(round, position.key));
-      return Response.json(result ? { ...position, status: 'ready', version: LIVE_ANALYSIS_VERSION, result }
+      const result = await storage.get(resultKey(scope, position.key));
+      return Response.json(result ? { ...position, gameId: game.id, expiresAt, status: 'ready', version: LIVE_ANALYSIS_VERSION, result }
         : { ...position, status: 'pending' }, { status: result ? 200 : 202 });
     }
-    if (request.method !== 'POST' || !await authorize(request.headers.get('Authorization'), secret)) {
+    if (request.method !== 'POST' || !await authorized(request.headers.get('Authorization'), secret)) {
       return new Response(null, { status: 401 });
     }
 
-    const leaseKey = 'analysis-lease:' + round;
+    const leaseKey = 'analysis-lease:' + scope;
     const lease = await storage.get(leaseKey);
     const now = Date.now();
     if (url.pathname === '/analysis-work') {
       if (lease && lease.until > now) return Response.json({ status: 'busy' });
-      const available = await ensureGame(event, round);
+      const available = await ensureGame(event, round, gameId);
       if (!available) return Response.json({ status: 'idle' });
       for (let ply = Math.min(available.moves.length, MAX_PLIES); ply >= 0; ply--) {
         const position = await identity(round, available, ply);
-        if (await storage.get(resultKey(round, position.key))) continue;
-        const retry = await storage.get(retryKey(round, position.key));
+        if (await storage.get(resultKey(scope, position.key))) continue;
+        const retry = await storage.get(retryKey(scope, position.key));
         if (retry?.until > now) continue;
         const id = crypto.randomUUID();
         await storage.put(leaseKey, { ...position, id, until: now + LEASE_MS });
-        return Response.json({ status: 'claimed', ...position, lease: id, version: LIVE_ANALYSIS_VERSION,
+        return Response.json({ status: 'claimed', ...position, lease: id, gameId: available.id, version: LIVE_ANALYSIS_VERSION,
           initialFen: available.initialFen, moves: available.moves.slice(0, ply).map(move => move.uci) });
       }
       return Response.json({ status: 'idle' });
@@ -136,7 +168,7 @@ export function createAnalysisService({ storage, secret, getGame, ensureGame }) 
       return new Response(null, { status: 409 });
     }
     if (value.retry === true) {
-      const key = retryKey(round, lease.key);
+      const key = retryKey(scope, lease.key);
       const prior = await storage.get(key);
       const attempts = Math.min((prior?.attempts ?? 0) + 1, 5);
       await storage.put(key, { attempts, until: now + RETRY_MS * 2 ** (attempts - 1) });
@@ -145,8 +177,8 @@ export function createAnalysisService({ storage, secret, getGame, ensureGame }) 
     }
     const result = sanitize(value.result, game, lease.ply);
     if (!result) return new Response(null, { status: 422 });
-    await storage.put(resultKey(round, lease.key), result);
-    await storage.delete(retryKey(round, lease.key));
+    await storage.put(resultKey(scope, lease.key), result);
+    await storage.delete(retryKey(scope, lease.key));
     await storage.delete(leaseKey);
     return new Response(null, { status: 204 });
   };

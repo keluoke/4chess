@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import { onRequest as lichessProxy } from '../functions/api/lichess.js';
 import { fetchRecentGamesPage } from '../analysis/checkup-archives.js';
 import { gameOutcomeForPlayer, resolveRecentGamesTarget } from '../analysis/recent-games.js';
@@ -102,6 +103,7 @@ console.log('--- 2. Testing fetchRecentGamesPage (Lichess pagination & FairPlay 
 
 console.log('--- 3. Testing fetchRecentGamesPage (Chess.com lazy monthly archive pagination) ---');
 {
+  const frozenClock = mock.method(Date, 'now', () => Date.UTC(2026, 10, 15));
   const fetchedArchives = [];
   const fetchImpl = async (url) => {
     const s = String(url);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { ChessBoard } from '../engine/chess-core.js';
 import { LIVE_ANALYSIS_RATINGS } from '../engine/live-analysis-position.js';
 import { createAnalysisService } from '../cloudflare/live/analysis.js';
+import { LIVE_EVENTS } from '../cloudflare/live/events.js';
 import { serveAnalysis } from '../cloudflare/live/http.js';
 
 const stored = new Map();
@@ -28,7 +29,9 @@ const env = { LIVE_COLLECTOR: {
   get: () => ({ fetch: (url, init) => {
     const request = new Request(url, init);
     const route = new URL(url);
-    return handler(request, route, route.searchParams.get('event'), route.searchParams.get('round'));
+    const event = route.searchParams.get('event'), roundId = route.searchParams.get('round');
+    if (!LIVE_EVENTS[event]?.roundIds.includes(roundId)) return new Response(null, { status: 404 });
+    return handler(request, route, event, roundId, null, LIVE_EVENTS[event]);
   } })
 } };
 const route = (path, init) => ({ env, request: new Request('https://4chess.cc/api/live/' + path, init),

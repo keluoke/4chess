@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Follow the 2026 World Chess Championship live on 4chess.cc with Stockfish 19 and Maia-3.">
-  <title>2026 World Championship · Diverge</title>
+  <meta name="description" content="Follow live chess broadcasts, find the next round and replay completed games on 4chess.cc.">
+  <title>Chess Live · Diverge</title>
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/analysis/analysis.css?v=20261125-position-poster">
   <link rel="stylesheet" href="/ui/chessboard.css?v=20261025-v115">
-  <link rel="stylesheet" href="./live.css?v=20261130-i18n-r2">
+  <link rel="stylesheet" href="./live.css?v=20261201-channel">
 </head>
 <body class="live-page">
   <header class="event-nav">
     <a class="event-brand" href="/">Diverge</a>
-    <h1 id="title">2026 World Championship</h1>
+    <h1 id="title">Chess Live</h1>
     <a id="nav-studio" class="event-nav-link" href="/analysis/" data-copy="studioLink">Studio</a>
     <div class="match-score" id="match-score" role="group" data-label="score" aria-label="Match score"></div>
     <button type="button" class="btn-header btn-settings" id="btn-settings" aria-label="Settings" data-label="settings" aria-haspopup="dialog">
@@ -32,8 +32,39 @@
     </select>
   </header>
   <main class="event-main">
+    <section id="channel-panel" class="channel-panel" aria-labelledby="channel-title">
+      <div class="channel-copy">
+        <h2 id="channel-title" role="status">Loading schedule…</h2>
+        <p id="channel-detail" hidden></p>
+        <time id="channel-countdown" hidden></time>
+        <a id="channel-source" hidden target="_blank" rel="noopener noreferrer" data-copy="openSource">Open broadcast source</a>
+      </div>
+      <div class="channel-actions">
+        <button id="channel-follow" type="button" hidden data-copy="backToLive">Back to live</button>
+        <button id="channel-review" type="button" hidden data-copy="reviewHighlights">Review key positions</button>
+        <button id="channel-schedule" type="button" hidden data-copy="schedule" aria-haspopup="dialog">Schedule &amp; results</button>
+        <button id="channel-calendar" type="button" hidden data-copy="calendar">Add to calendar</button>
+        <button id="channel-retry" type="button" hidden data-copy="retry">Retry</button>
+      </div>
+      <nav id="channel-events" class="channel-events" hidden data-label="otherEvents"></nav>
+    </section>
+    <dialog id="channel-schedule-dialog" aria-labelledby="channel-schedule-title">
+      <header><h2 id="channel-schedule-title" data-copy="schedule">Schedule &amp; results</h2>
+        <form method="dialog"><button type="submit" data-copy="close">Close</button></form>
+      </header>
+      <p id="channel-final-score" hidden></p>
+      <div class="channel-schedule-tools">
+        <input id="channel-game-filter" type="search" data-placeholder="findPlayer" hidden>
+        <button id="channel-schedule-calendar" type="button" hidden data-copy="calendar">Add to calendar</button>
+      </div>
+      <ol id="channel-rounds"></ol>
+    </dialog>
     <nav id="round-rail" class="round-rail" aria-label="Schedule and results"></nav>
-    <div class="event-layout">
+    <div id="channel-boards" class="channel-boards" hidden>
+      <label for="channel-board-select" data-copy="chooseBoard">Board</label>
+      <select id="channel-board-select"></select>
+    </div>
+    <div class="event-layout" id="event-layout">
       <section class="board-column" data-label="boardRegion" aria-label="Broadcast chessboard">
         <header class="round-strip">
           <h2 id="round-title" hidden></h2>
@@ -77,7 +108,7 @@
         </div>
         <input id="live-link-field" class="live-link-field" type="url" readonly aria-label="Share link" data-label="shareLink" hidden>
         <p id="live-link-status" class="live-link-status" role="status"></p>
-        <a id="workbench-game" class="workbench-game" target="_blank" rel="noopener" hidden></a>
+
       </section>
       <section class="event-panel" data-label="panelRegion" aria-label="Moves and dual engines">
         <button type="button" id="new-move" class="update-button" hidden></button>
@@ -88,6 +119,21 @@
           <button id="return-game" type="button" data-copy="returnGame" hidden>Return to game</button>
         </header>
         <div id="event-moves" class="event-moves"></div>
+        <section id="live-review" class="live-review" aria-labelledby="live-review-title" hidden>
+          <header>
+            <h2 id="live-review-title" tabindex="-1" data-copy="reviewHighlights">Review key positions</h2>
+            <div class="live-review-actions">
+              <a id="workbench-game" class="workbench-game" target="_blank" rel="noopener" hidden></a>
+              <a id="review-pgn" download data-copy="downloadPgn" hidden>Download PGN</a>
+            </div>
+          </header>
+          <p id="review-coverage"></p>
+          <ol id="review-positions"></ol>
+          <div id="review-guess" hidden><span id="review-guess-text"></span>
+            <button id="review-reveal" type="button" data-copy="revealMove">Reveal move</button>
+          </div>
+          <p id="review-answer" role="status" hidden></p>
+        </section>
         <section class="engine-pane" aria-labelledby="engine-title">
           <div class="engine-summary">
             <header>
@@ -124,9 +170,9 @@
         </section>
       </section>
     </div>
-    <footer class="event-source">
+    <footer class="event-source" id="event-source">
       <span data-copy="sourceLead">Broadcast by</span>
-      <a id="source" href="https://lichess.org/broadcast/fide-world-chess-championship-2026/game-1/xLgOJ6cb" target="_blank" rel="noopener noreferrer">Lichess Broadcast</a>
+      <a id="source" target="_blank" rel="noopener noreferrer" data-copy="openSource">Open broadcast source</a>
       <span data-copy="delay">Moves and clock readings may be delayed.</span>
     </footer>
   </main>
@@ -189,6 +235,6 @@
     <p id="share-card-copy-status" class="live-link-status" role="status"></p>
     <input id="share-card-link-field" class="live-link-field" type="url" readonly aria-label="Share link" data-label="shareLink" hidden>
   </dialog>
-  <script type="module" src="./live.js?v=20261130-lang-dock"></script>
+  <script type="module" src="./live.js?v=20261201-channel"></script>
 </body>
 </html>
