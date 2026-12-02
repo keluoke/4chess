@@ -6,16 +6,22 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Coco`
-- **Base Commit**: `12eafe2`（v1.2.17，包含 `9922daa`）
-- **4chess.cc Online**: Cloudflare Pages 已发布 `12eafe2`，采集 Worker 为 `0e91eacb-a06b-40e7-b6ce-67eeddd07104`。生产配置预检接受 60 台并拒绝 61 台，甲联第三回合 10 台完赛棋谱可读，两场首页入口均可用。
+- **Base Commit**: `0f93c47`（v1.2.17）
+- **4chess.cc Online**: 采集 Worker 为 `64e518d2-4fd9-4c6c-ab38-7651b1b6db14`。甲联共享目录已发布 `finished` 状态，保留 10 个完赛回合。Lichess 记录的最后完赛时间为北京时间 12 月 1 日 19:25:38.110，生产 API 给出的到期时间为 12 月 4 日 19:25:38.110。
 - **Next / Open Items**:
-  - 甲联第四回合在北京时间 12 月 2 日 14:15，未定加赛按条件单列。配置窗口自 11 月 20 日 14:15 起，最迟至 12 月 5 日 23:59；如官方改期，更新[运营配置](../cloudflare/live/config/ccl-2026-finals.json)，实际收官后按官方结果补录 `finishedAt`。
+  - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
   - 扩展商店待上传版本：`releases/diverge-extension-v1.2.17.zip`（含 Chess.com 右侧栏停靠/广告覆盖边界修复及 9 语完整支持）。
 
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-02 · `Coco` · 甲联提前收官及回看窗口
+- **Summary**: 按[新华社赛果](https://www.xinhuanet.com/sports/20261202/c8aa26ad49d645328caeea25fe06bb86/c.html)和[Lichess 完赛时间](https://lichess.org/api/broadcast/TemMv6c8)更新原赛事。手工确认完赛保留已发现的轮次，清完赛事数据后再标记清理完成。
+- **Commit**: `0f93c47`。
+- **Verification**: `npm test`、网站构建、直播 Chromium 回归通过。生产 API 核验完赛状态、截止时刻和已采集台次，模拟时钟覆盖截止瞬间的目录消失、410 和清理中断后的续跑。
+- **Delivery**: [Pages 与 CI 检查](https://github.com/keluoke/4chess/commit/0f93c47/checks)。
 
 ### 2026-12-01 · `Coco` · 复核并交付团体直播修复
 - **Summary**: 当前轮到刷新窗口仍优先采集，定时任务继续补历史，轮换处理缺失或读取失败的历史轮次。团体赛归组、配置冲突检测及中文别名共用队名归一化。补齐 60/61 台、历史故障隔离、预告开赛时间和本地化日期回归。
@@ -45,9 +51,3 @@
 - **Commit**: `25af15a` 为评审修复，本交接提交同时包含移动首页空入口修复。
 - **Verification**: `npm test`、构建、Chromium 直播及回放回归、20 台预计算轮转通过。生产环境接受 HTTP/1.1 分块配置预检并发现 14 轮。线上手机视口验证切轮刷新保留选择、关键局面焦点和语言入口。外部 PGN 的 429、海报归属和多台调度在受控源上验证。
 - **Delivery**: `25af15a` 对应 [Pages 生产部署](https://b2e8b034.4chess-review.pages.dev) 和 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46604149610)。预计算 LaunchAgent 已重启并加载轮转逻辑。
-
-### 2026-12-01 · `Coco` · 直播频道与完赛复盘
-- **Summary**: 首页、工作台和直播统一使用频道数据。首屏显示下一场时间，回看中保留当前局面。赛事配置支持预览、发布、多台和赛后到期清理。完赛页支持关键局面试走、PGN 下载和回到原步数的工作台跳转。
-- **Commit**: `bb49070` 实现频道、配置与复盘，`02bca0a` 校准离线缓存版本并提高回源可诊断性。
-- **Verification**: 本地 `npm test`、网站构建、直播专项浏览器和第二场多台赛事测试通过。生产桌面和 360px Chromium 验证第七局北京时间 12 月 2 日 22:00、日历下载和第六局 50/50 个半回合分析。工作台打开于原步数和黑方视角。生产预检发现 14 轮，当次配置仅用于预检。工作台冷启动后离线刷新通过。到期清理和多台流程通过模拟时间和数据源验证。
-- **Delivery**: `02bca0a` 对应 [Pages 生产部署](https://1883112e.4chess-review.pages.dev) 和 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46558140872)。
