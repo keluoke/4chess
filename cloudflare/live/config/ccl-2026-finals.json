@@ -9,6 +9,7 @@
   "timeZone": "Asia/Shanghai",
   "startsAt": "2026-11-23T14:15:00+08:00",
   "endsAt": "2026-12-02T23:59:00+08:00",
+  "finishedAt": "2026-12-01T19:25:38.110+08:00",
   "hideAfter": "2026-12-05T23:59:00+08:00",
   "retentionDays": 3,
   "priority": -10,

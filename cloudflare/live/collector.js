@@ -128,7 +128,7 @@ export class LiveCollector {
       }
       await this.storage.put('catalog:' + id, event);
       this.catalog.set(id, event);
-      if (previous) {
+      if (previous && !this.finished(id, event)) {
         await this.storage.delete('meta:' + id);
         this.meta.delete(id);
       }
@@ -155,10 +155,10 @@ export class LiveCollector {
         await this.storage.delete(keys);
       }
     }
-    // Preserve catalog identity until deletion can be retried after a restart.
+    // Keep the tombstone readable during cleanup. Mark it complete after removing all event data.
+    for (const prefix of ['meta:', 'lifecycle:', 'catalog:']) await this.storage.delete(prefix + eventId);
     await this.storage.put('retired:' + eventId, { ...tombstone, purged: true });
     this.retired.set(eventId, { ...tombstone, purged: true });
-    for (const prefix of ['catalog:', 'meta:', 'lifecycle:']) await this.storage.delete(prefix + eventId);
     this.catalog.delete(eventId);
     this.meta.delete(eventId);
     this.lifecycle.delete(eventId);
@@ -305,8 +305,10 @@ export class LiveCollector {
   async eventSnapshot(eventId, event, now, { includeArchive = false } = {}) {
     let retryAt = null;
     let meta = this.meta.get(eventId);
-    const fetching = visibleEvent(event, this.lifecycle.get(eventId), now) && !this.finished(eventId, event);
-    if (fetching && event.provider === 'lichess' && (!meta || !Object.hasOwn(meta, 'teamTable') || now - meta.checkedAt >= META_INTERVAL)) {
+    const visible = visibleEvent(event, this.lifecycle.get(eventId), now);
+    const fetching = visible && !this.finished(eventId, event);
+    if (visible && event.provider === 'lichess' && (!meta || fetching &&
+        (!Object.hasOwn(meta, 'teamTable') || now - meta.checkedAt >= META_INTERVAL))) {
       try {
         const data = JSON.parse(await this.readSource('/api/broadcast/' + event.tournamentId, 'application/json'));
         meta = { ...broadcastDetails(data), rounds: normalizeRounds(data, event), checkedAt: Date.now() };

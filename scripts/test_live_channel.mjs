@@ -201,6 +201,57 @@ try {
   assert.ok(db.has('analysis:another-event/Another1/board:result'));
   collector = await restart();
   assert.equal((await hit(eventQuery)).status, 410);
+
+  // An official early finish keeps the discovered rounds and their replays, including across a restart.
+  const early = { eventId: 'early-finish', title: 'Team finals', provider: 'lichess', tournamentId: 'Tour0001',
+    startsAt: now, endsAt: now + DAY, retentionDays: 3 };
+  const earlyQuery = 'event?id=' + early.eventId;
+  const earlyRound = 'round?event=' + early.eventId + '&id=Final003';
+  globalThis.fetch = async url => {
+    calls++;
+    if (url === 'https://lichess.org/api/broadcast/Tour0001') {
+      return Response.json({ tour: { id: early.tournamentId, teamTable: true },
+        rounds: [{ id: 'Final003', name: 'Finals | Game 3', finished: true, startsAt: early.startsAt }] });
+    }
+    assert.match(url, /^https:\/\/lichess\.org\/api\/broadcast\/round\/Final003\.pgn\?/);
+    return new Response(first + '\n\n' + resultSecond);
+  };
+  assert.equal((await publish(early)).status, 200);
+  now += 3600000;
+  const beforeFinish = await (await hit(earlyQuery)).json();
+  assert.equal(beforeFinish.status, 'intermission');
+  assert.equal(beforeFinish.nextRoundId, null);
+  assert.equal(beforeFinish.rounds[0].gameCount, 2);
+  const closedAt = now - 60000;
+  const readCount = calls;
+  assert.equal((await publish({ ...early, finishedAt: closedAt })).status, 200);
+  collector = await restart();
+  const afterFinish = await (await hit(earlyQuery)).json();
+  assert.equal((await channel()).current.status, 'finished');
+  assert.equal(afterFinish.status, 'finished');
+  assert.equal(afterFinish.finishedAt, closedAt);
+  assert.equal(afterFinish.expiresAt, closedAt + 3 * DAY);
+  assert.equal(afterFinish.rounds[0].gameCount, 2);
+  assert.match(await (await hit(earlyRound + '&format=pgn')).text(), /White Two/);
+  assert.equal(calls, readCount, 'An early finish can reuse the captured metadata and PGN');
+  now = afterFinish.expiresAt;
+  assert.equal((await channel()).current, null);
+  assert.equal((await hit(earlyRound)).status, 410);
+  const deleteKey = storage.delete;
+  storage.delete = async key => {
+    if (key === 'catalog:early-finish') throw new Error('Interrupted cleanup');
+    return deleteKey(key);
+  };
+  try {
+    await assert.rejects(collector.alarm(), /Interrupted cleanup/);
+    assert.equal(db.get('retired:early-finish').purged, undefined);
+  } finally {
+    storage.delete = deleteKey;
+  }
+  collector = await restart();
+  await collector.alarm();
+  assert.equal(db.get('retired:early-finish').purged, true);
+  assert.ok([...db.keys()].every(key => !key.includes('early-finish') || key === 'retired:early-finish'));
   console.log('PASS live channel: configuration, visibility, selection, verified post-game analysis, expiry and isolated purge.');
 } finally {
   Date.now = clock;

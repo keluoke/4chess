@@ -45,6 +45,8 @@ printf 'Authorization: Bearer %s\n' "$(cat "$LIVE_CATALOG_TOKEN_FILE")" |
 
 默认首场前 3 天进入频道，确认完赛后保留 3 天复盘。可配置 `showFrom`、`retentionDays` 和 `hideAfter`。如迟迟未收到可确认的完赛数据，运行时新赛事默认在预计结束后第 10 天下架，可由运营调整。到期后读端返回 410，Durable Object 定时清除该赛事的棋谱、结果快照、计算结果和租约，只保留旧链接到期提示及来源。尚未核实的棋谱和在线/进行中的自定义来源只提供观赛，完赛后再开放分析。
 
+赛事提前收官时，核对官方结果和完赛时间，更新原赛事 ID 的 `finishedAt`。已采集的轮次和棋谱继续供回看，截止时间按 `finishedAt + retentionDays` 与 `hideAfter` 中较早的一项计算。
+
 ## 读取和预计算
 
 - `GET /api/live/channel` 返回 `current` 和其他窗口内的 `events`，含各赛事状态、当前轮和下一轮摘要。首页和频道的赛事入口读取同一目录。

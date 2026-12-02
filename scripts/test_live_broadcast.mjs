@@ -40,7 +40,7 @@ const score = eventView('wcc2026', event, fallbackRounds(event),
 assert.deepEqual(score.score, { '14205483': 2, '46616543': 0 });
 assert.equal(score.activeRoundId, null);
 
-const teamConfig = JSON.parse(readFileSync(new URL('../cloudflare/live/config/ccl-2026-finals.json', import.meta.url)));
+const teamConfig = { ...JSON.parse(readFileSync(new URL('../cloudflare/live/config/ccl-2026-finals.json', import.meta.url))), finishedAt: null };
 const team = validateEvent(teamConfig);
 const teamMetadata = { tour: { id: team.tournamentId, teamTable: true, info: { standings: 'https://example.org/results' } },
   rounds: [{ id: 'TpHLHlZZ', name: 'Finals | Game 3', startsAt: team.startsAt, ongoing: true }] };
