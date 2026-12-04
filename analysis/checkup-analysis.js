@@ -1,8 +1,8 @@
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r2';
-import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r2';
-import { StockfishInBrowser, StockfishPool } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r2';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r3';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r3';
+import { StockfishInBrowser, StockfishPool } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r3';
 import { readPgnTags } from '../engine/chess-notation.js?v=20261120-import';
 import { expectedScore, isLessLikelyChoice, positiveIntuition } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { buildTrapRecord, normalizeAlias } from './study-store.js?v=20261124-checkup-cards-r2';

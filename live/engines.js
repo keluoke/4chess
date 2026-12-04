@@ -1,9 +1,9 @@
 import { ChessBoard } from '../engine/chess-core.js';
-import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r2';
-import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r2';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r3';
+import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r3';
 import { engineLines, legalVariation, whiteEvaluation } from '../engine/position-lines.js';
 import { errorSeverity, expectedScore, positiveIntuition, qualifiesTrap } from '../engine/review-policy.js';
-import { maiaTrendSeries } from '../analysis/maia-elo-trend.js?v=20261204-perf-r2';
+import { maiaTrendSeries } from '../analysis/maia-elo-trend.js?v=20261204-perf-r3';
 
 const VERIFIED_MIN_DEPTH = 18;
 const usable = (result, depth) => Number.isFinite(result?.scoreCp)

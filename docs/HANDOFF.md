@@ -6,7 +6,7 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Ant`
-- **Base Commit**: `fa60dae`（上轮 WebGPU 加速已合并，本轮完成 Coco 评审 P1/P2 修复与第二轮全栈性能优化）
+- **Base Commit**: `f4cd35c`（本轮完成 `f4cd35c` 评审的 5 项 P1/P2 修复与 5M/23M 批处理吞吐恢复）
 - **4chess.cc Online**: 采集 Worker 为 `64e518d2-4fd9-4c6c-ab38-7651b1b6db14`。甲联共享目录已发布 `finished` 状态，保留 10 个完赛回合。Lichess 记录的最后完赛时间为北京时间 12 月 1 日 19:25:38.110，生产 API 给出的到期时间为 12 月 4 日 19:25:38.110。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
@@ -16,6 +16,16 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-04 · `Ant` · 修复 `f4cd35c` 评审 5 项 P1/P2 与 5M/23M 批处理吞吐恢复（`20261204-perf-r3`）
+- **Summary**:
+  1. **P1 · 扩展浮窗主线程 `predict` 返回空**：`engine/maia-engine.js` 的 `_inFlight` 合并逻辑在创建 `entry` 时直接初始化 `waiters = 1`，避免 `!this.worker` 主线程路径异步启动时被 `entry.waiters <= 0` 误判取消。
+  2. **P1 · GPU 空闲丢失后单局预测失败**：`engine/maia-inbrowser.js` 抽取 `_ensureBackendReady()`，让 `predict()` 与 `predictBatch()` 共用 `this._webgpu?.lost` 自动恢复入口。
+  3. **P2 · `StockfishPool` 误回收活跃搜索 Worker**：`engine/stockfish-inbrowser.js` 新增 `_activeLeases` 租约计数与 `release()`，并在定时器到期时复查 `isSearching`/`activeRequest`/`queue`，仅在 `release()` 归零后启动 60 秒空闲倒计时；`engine/game-analyzer.js` 在 `finally` 中成对释放租约。
+  4. **P2 · 无 GPU 时 WASM 批处理阻塞前台切棋**：`engine/maia-worker.js` 在非 WebGPU 块间通过 `MessageChannel` 宏任务让出事件循环，确保前台与取消消息即时插入；同时按模型规格分级选择批大小（WebGPU：`dim_vit<=256` 12、`<=512` 9、79M 4），`engine/maia-webgpu.js` 收紧 `SHADER_GEMV` 阈值避免 5M `gab_weight` 过度派发。
+  5. **P2 · 同盘 `ChessBoard` 对象复用混淆不同历史**：`engine/maia-inbrowser.js` 改用 `chessBoard.getFen()`（移除易变 `_cachedFen`）并为 `ChessBoard[]` / 字符串 / `{ fen }` 历史生成完整 `histKey`。
+  6. **缓存版本升级**：全量更新至 `?v=20261204-perf-r3`（`CACHE_NAME = '4chess-review-20261204-perf-r3'`）。
+- **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（`lockMs=3.7ms`）及 `node scripts/test_perf_benchmark.mjs` 全部通过。新增回归全部命中：主线程无 Worker `MaiaEngine.predict` 返回 20 候选且并发合并为 1 次推理；同盘不同 `ChessBoard[]` 历史 `predictBatch` 差异 `7.05e-4`、与单局偏差 `0.00e+0`；空闲 `device.destroy()` + `await device.lost` 后首调 `predict()` 自动切至 `wasm-simd`；`StockfishPool({ idleMs: 80 })` 活跃搜索不被回收、`release()` 后 150ms 回收；强制 WASM Worker 24 盘后台批处理下前台抢占 `43.4ms` 先于批处理完成；Chrome WebGPU 9 异盘热跑 `5M=17.0ms`、`23M=30.6ms`、`79M=100.9ms`（`maxProbDiff <= 3.11e-8`）。
 
 ### 2026-12-04 · `Ant` · Coco 评审 P1/P2 修复与第二轮全栈性能优化（调度抢占 + GPU 丢设备恢复 + 64×64/GEMV/QKV/合法着法内核 + 确定性复盘池）
 - **Summary**:
@@ -41,14 +51,3 @@
 - **Commit**: `12eafe2`，保留 Gem 原提交 `9922daa`，两者均在远端 `main`。
 - **Verification**: `npm test`、网站构建、直播 Chromium 回归和预计算测试通过。生产验证 60/61 台配置预检、首页赛事入口、1440/320px 团体对阵、下一轮时间及完赛报告与下载入口。刷新调度由受控时间和数据源覆盖。
 - **Delivery**: [Pages 生产检查](https://github.com/keluoke/4chess/commit/12eafe2/checks) 和 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46656149781)。
-
-### 2026-12-01 · `Gem` · 修复团体直播评审发现项
-- **Summary**: 修复 `eventSnapshot()` 在历史轮次缺台时抢占活跃直播轮次刷新的问题；将单轮对局与配置台数上限统一放宽至 `MAX_ROUND_GAMES = 60`（保留 512 KiB 响应体上限）；团体对阵归组与冲突检测统一做队名大小写/空格归一化；补齐顶部多赛事条 `scheduled` 无轮次时的开赛时间回退；`analysis/live-entry.js` 日期格式改用 `intlLocaleFor(lang)` 并同步更新 SW 预缓存版本。
-- **Verification**: 本地 `npm test`、`npm run build`（113 条预缓存 URL 校验通过）、`check_i18n.mjs`、`test_live_broadcast.mjs`（含 30 盘/61 盘上限、大小写队名归组与活跃轮优先刷新新增用例）、`test_live_channel.mjs`、`test_live_analysis.mjs` 全部通过。
-- **Commit**: `9922daa`（`Agent: Gem`）。
-
-### 2026-12-01 · `Coco` · 甲级联赛总决赛与团体直播
-- **Summary**: 按 Lichess 赛程和 PGN 队伍标签归组，区分冠军与季军对阵、本回合局分和完赛台数，支持按阶段查赛程及按队选台。首页和频道显示各赛事状态与日程，切台后的链接可恢复原对局。甲联仅在单局确认完赛后开放分析。
-- **Commit**: `0ba7646` 发布团体赛事功能与可复用配置，`e34487a` 优化对阵布局和历史回合采集，`4878be8` 校准移动棋盘与回放工具栏。
-- **Verification**: `npm test`、网站构建、直播浏览器回归、预计算测试通过。线上核对中英文首页、1440/390/320px 视口、两场入口、甲联切台和刷新、第四回合计划、官方成绩入口及棋王战第七局倒计时。赛事窗口和配对反色计分通过自动化验证。
-- **Delivery**: [功能提交 Pages 检查](https://github.com/keluoke/4chess/commit/4878be8/checks) 与 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46617036607)。

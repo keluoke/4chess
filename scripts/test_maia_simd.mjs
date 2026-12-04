@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { ChessBoard } from '../engine/chess-core.js';
+import { MaiaEngine } from '../engine/maia-engine.js';
 import { MaiaInBrowserEngine } from '../engine/maia-inbrowser.js';
 
 function mulberry32(seed) {
@@ -201,3 +202,55 @@ const wasmMs = (performance.now() - tWasm0) / iters;
 const speedup = jsMs / wasmMs;
 console.log(`PASS benchmark [5M 8-block]: JS=${jsMs.toFixed(1)}ms/pos, WASM-SIMD=${wasmMs.toFixed(1)}ms/pos, speedup=${speedup.toFixed(2)}x`);
 assert(speedup >= 2.0, `Expected >= 2.0x WASM SIMD speedup, got ${speedup.toFixed(2)}x`);
+
+// P2 #5: Same current ChessBoard with two distinct ChessBoard[] histories in predictBatch
+const curA = new ChessBoard('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1');
+const histA = [
+  new ChessBoard('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'),
+];
+const histB = [
+  new ChessBoard('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'),
+  new ChessBoard('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2'),
+  new ChessBoard('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3'),
+];
+const [batchH1, batchH2] = await wasm.predictBatch([
+  { chessBoard: curA, targetElo: 1900, history: histA },
+  { chessBoard: curA, targetElo: 1900, history: histB },
+]);
+const singleH1 = await wasm.predict(curA, 1900, null, histA);
+const singleH2 = await wasm.predict(curA, 1900, null, histB);
+const mapH1 = new Map(singleH1.moves.map(m => [m.uci, m.rawProb]));
+const mapH2 = new Map(singleH2.moves.map(m => [m.uci, m.rawProb]));
+let diffBatchVsSingle = 0;
+let diffBetweenHist = 0;
+for (const m of batchH1.moves) diffBatchVsSingle = Math.max(diffBatchVsSingle, Math.abs(m.rawProb - mapH1.get(m.uci)));
+for (const m of batchH2.moves) diffBatchVsSingle = Math.max(diffBatchVsSingle, Math.abs(m.rawProb - mapH2.get(m.uci)));
+const bH2Map = new Map(batchH2.moves.map(m => [m.uci, m.rawProb]));
+for (const m of batchH1.moves) diffBetweenHist = Math.max(diffBetweenHist, Math.abs(m.rawProb - bH2Map.get(m.uci)));
+assert(diffBatchVsSingle < 1e-6, `P2 #5 ChessBoard history batch parity failed: ${diffBatchVsSingle}`);
+assert(diffBetweenHist > 1e-4, `P2 #5 Distinct ChessBoard[] histories must yield distinct probabilities, got diff=${diffBetweenHist}`);
+console.log(`PASS P2 #5 ChessBoard history batch differentiation: parityDiff=${diffBatchVsSingle.toExponential(2)}, histDiff=${diffBetweenHist.toExponential(2)}`);
+
+// P1 #1: Main-thread MaiaEngine.predict without Worker (extension overlay fallback)
+const mainEngine = new MaiaEngine('5m');
+mainEngine.worker = null;
+mainEngine.maiaInBrowser = wasm;
+mainEngine.isReady = true;
+let predictCallCount = 0;
+const origInBrowserPredict = wasm.predict.bind(wasm);
+wasm.predict = async (...args) => {
+  predictCallCount++;
+  return origInBrowserPredict(...args);
+};
+const testFen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
+const singleOverlay = await mainEngine.predict(testFen, 1900);
+assert(singleOverlay && singleOverlay.moves.length === 20, `P1 #1 single main-thread predict must return 20 moves, got ${singleOverlay?.moves?.length}`);
+mainEngine.lruCache.clear();
+const [c1, c2] = await Promise.all([
+  mainEngine.predict(testFen, 1900),
+  mainEngine.predict(testFen, 1900),
+]);
+assert(c1?.moves?.length === 20 && c2?.moves?.length === 20, 'P1 #1 coalesced main-thread predict must return 20 moves to both callers');
+assert.equal(predictCallCount, 2, `Expected 2 total inferences (1 single + 1 coalesced pair), got ${predictCallCount}`);
+mainEngine.dispose();
+console.log('PASS P1 #1 Main-thread MaiaEngine.predict (no Worker) + in-flight coalescing');

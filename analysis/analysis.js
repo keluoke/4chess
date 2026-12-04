@@ -1,13 +1,13 @@
 import { initWorkbenchLayout } from './workbench-layout.js?v=20261124-intuition-labels';
 import { animateStudy, cancelMotion, transitionLayout } from './workbench-motion.js?v=20261103-jade';
-import { IntuitionReview } from './intuition-review.js?v=20261204-perf-r2';
+import { IntuitionReview } from './intuition-review.js?v=20261204-perf-r3';
 import { ReviewExplorer } from './review-explorer.js?v=20261130-ux-brilliant';
 import { ReviewOverview } from './review-overview.js?v=20261130-ux-brilliant';
 import { ReviewCommentary } from './review-commentary.js?v=20261124-intuition-labels';
 import { ConsequencePlayer } from './consequence-player.js?v=20261124-intuition-labels';
 import { MistakeBank } from './mistake-bank.js?v=20261124-intuition-labels';
 import { resolvePerspective } from './study-store.js?v=20261124-checkup-cards-r2';
-import { IntuitionCheckup } from './checkup-runner.js?v=20261204-perf-r2';
+import { IntuitionCheckup } from './checkup-runner.js?v=20261204-perf-r3';
 import { checkupGameContext } from './checkup-archives.js?v=20261130-ux-r2';
 import { StudyProfileControls, inferProfileSide } from './study-profile-controls.js?v=20261130-navbar-r2';
 import { CheckupReminders } from './checkup-reminders.js?v=20261125-checkup-polish';
@@ -25,13 +25,13 @@ import { authorizeScan, setScanAvailability, showScanLock } from './scan-authori
  */
 
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
-import { StockfishInBrowser, StockfishPool } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r2';
-import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r2';
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r2';
+import { StockfishInBrowser, StockfishPool } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r3';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r3';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r3';
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
 import { EvalChart } from './eval-chart.js?v=20261130-ux-brilliant';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
-import { PositionAnalysis } from './position-analysis.js?v=20261204-perf-r2';
+import { PositionAnalysis } from './position-analysis.js?v=20261204-perf-r3';
 import { STOCKFISH_VARIANTS, MAIA_VARIANTS } from '../engine/engine-variants.js?v=20261025-v115';
 import { soundEffects } from './sound-effects.js?v=20261025-v115';
 import { boardShortcut, bindBoardWheel, playNavigationSound } from './board-controls.js?v=20261130-navbar-r2';

@@ -4,7 +4,7 @@
  * Implements Network-First for entry HTML and Cache-First for static assets.
  */
 
-const CACHE_NAME = '4chess-review-20261204-perf-r2';
+const CACHE_NAME = '4chess-review-20261204-perf-r3';
 
 // Exact URLs used by the workbench and its local workers. The Pages build validates this list.
 const STATIC_ASSETS = [
@@ -28,7 +28,7 @@ const STATIC_ASSETS = [
   "../ui/fonts/InterVariable.woff2?v=4.1",
   "./workbench.css?v=20261130-navbar-r2",
   "../ui/theme.js?v=20261130-i18n-r2",
-  "./analysis.js?v=20261204-perf-r2",
+  "./analysis.js?v=20261204-perf-r3",
   "./recent-games.js?v=20261130-i18n-r2",
   "./board-controls.js?v=20261130-navbar-r2",
   "../ui/studio-controls.svg",
@@ -38,9 +38,9 @@ const STATIC_ASSETS = [
   "./study-store.js?v=20261124-checkup-cards-r2",
   "./consequence-player.js?v=20261124-intuition-labels",
   "./mistake-bank.js?v=20261124-intuition-labels",
-  "./checkup-runner.js?v=20261204-perf-r2",
+  "./checkup-runner.js?v=20261204-perf-r3",
   "./checkup-archives.js?v=20261130-ux-r2",
-  "./checkup-analysis.js?v=20261204-perf-r2",
+  "./checkup-analysis.js?v=20261204-perf-r3",
   "./checkup-insights.js?v=20261130-ux-r2",
   "./checkup-fit.js?v=20261124-checkup-cards-r2",
   "./checkup-fit-view.js?v=20261130-ux-r2",
@@ -60,10 +60,10 @@ const STATIC_ASSETS = [
   "./chess-pieces.js",
   "./eval-chart.js?v=20261130-ux-brilliant",
   "./i18n.js?v=20261130-lang-dock",
-  "./intuition-review.js?v=20261204-perf-r2",
-  "./maia-elo-trend.js?v=20261204-perf-r2",
+  "./intuition-review.js?v=20261204-perf-r3",
+  "./maia-elo-trend.js?v=20261204-perf-r3",
   "./maia-trend-geometry.js",
-  "./position-analysis.js?v=20261204-perf-r2",
+  "./position-analysis.js?v=20261204-perf-r3",
   "./review-explorer.js?v=20261130-ux-brilliant",
   "./review-practice.js?v=20261125-trend-lines",
   "./review-overview.js?v=20261130-ux-brilliant",
@@ -81,12 +81,12 @@ const STATIC_ASSETS = [
   "../engine/engine-preferences.js?v=20261130-i18n-r2",
   "../engine/engine-variants.js",
   "../engine/engine-variants.js?v=20261025-v115",
-  "../engine/game-analyzer.js?v=20261204-perf-r2",
-  "../engine/maia-engine.js?v=20261204-perf-r2",
-  "../engine/maia-inbrowser.js?v=20261204-perf-r2",
-  "../engine/maia-webgpu.js?v=20261204-perf-r2",
-  "../engine/maia-worker.js?v=20261204-perf-r2",
-  "../engine/maia-gemm.wasm?v=20261204-perf-r2",
+  "../engine/game-analyzer.js?v=20261204-perf-r3",
+  "../engine/maia-engine.js?v=20261204-perf-r3",
+  "../engine/maia-inbrowser.js?v=20261204-perf-r3",
+  "../engine/maia-webgpu.js?v=20261204-perf-r3",
+  "../engine/maia-worker.js?v=20261204-perf-r3",
+  "../engine/maia-gemm.wasm?v=20261204-perf-r3",
   "../engine/model-cache.js",
   "../engine/model-cache-client.js?v=20261124-mobile",
   "../engine/model-loader.js?v=20261124-mobile",
@@ -94,7 +94,7 @@ const STATIC_ASSETS = [
   "../engine/opening-book.js",
   "../engine/position-lines.js",
   "../engine/review-policy.js?v=20261130-ux-brilliant",
-  "../engine/stockfish-inbrowser.js?v=20261204-perf-r2",
+  "../engine/stockfish-inbrowser.js?v=20261204-perf-r3",
   "../engine/stockfish-sandbox.html?v=20261124-checkup-cards-r2",
   "../engine/stockfish-sandbox.js?v=20261124-checkup-cards-r2",
   "../engine/stockfish-standard-web.js",

@@ -12,12 +12,31 @@
 
 import { setModelCachePort } from './model-cache-client.js?v=20261124-mobile';
 import { ChessBoard } from './chess-core.js';
-import { MaiaInBrowserEngine } from './maia-inbrowser.js?v=20261204-perf-r2';
+import { MaiaInBrowserEngine } from './maia-inbrowser.js?v=20261204-perf-r3';
 
 const engine = new MaiaInBrowserEngine();
 engine.onBackendChange = (backend) => {
   self.postMessage({ type: 'backend_change', backend });
 };
+
+const yieldChannel = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
+let yieldWaiters = [];
+if (yieldChannel) {
+  yieldChannel.port1.onmessage = () => {
+    const waiters = yieldWaiters;
+    yieldWaiters = [];
+    for (const w of waiters) w();
+  };
+}
+function yieldToEventLoop() {
+  if (yieldChannel) {
+    return new Promise((resolve) => {
+      yieldWaiters.push(resolve);
+      if (yieldWaiters.length === 1) yieldChannel.port2.postMessage(null);
+    });
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 const taskQueue = [];
 const cancelledIds = new Set();
@@ -150,7 +169,12 @@ async function runPredictBatchTask(task) {
     task.boardCache = new Map();
   }
 
-  const chunkSize = task.priority <= 1 ? 16 : (engine.backend === 'webgpu' ? 4 : 2);
+  const dimVit = engine.meta?.dim_vit || 256;
+  const chunkSize = task.priority <= 1
+    ? 16
+    : (engine.backend === 'webgpu'
+      ? (dimVit <= 256 ? 12 : (dimVit <= 512 ? 9 : 4))
+      : (dimVit <= 256 ? 2 : 1));
 
   try {
     while (task.cursor < task.items.length) {
@@ -210,6 +234,9 @@ async function runPredictBatchTask(task) {
       }
 
       task.cursor = end;
+      if (task.cursor < task.items.length && engine.backend !== 'webgpu') {
+        await yieldToEventLoop();
+      }
     }
 
     if (isCancelled()) {
@@ -278,6 +305,9 @@ self.onmessage = async (e) => {
 
     case 'loadModel': {
       try {
+        if (data?.disableWebGpu) {
+          engine._useWebGpu = false;
+        }
         await engine.loadModel(data?.url, (prog) => {
           self.postMessage({ type: 'progress', data: prog });
         }, data?.expected, { cacheOnly: data?.cacheOnly });

@@ -740,6 +740,7 @@ export class StockfishPool {
     this.idleMs = idleMs;
     this.helpers = [];
     this._idleTimer = null;
+    this._activeLeases = 0;
   }
 
   _touchIdleTimer() {
@@ -747,9 +748,14 @@ export class StockfishPool {
       clearTimeout(this._idleTimer);
       this._idleTimer = null;
     }
+    if (this._activeLeases > 0) return;
     if (this.idleMs > 0 && this.helpers.length > 0) {
       this._idleTimer = setTimeout(() => {
         this._idleTimer = null;
+        if (this._activeLeases > 0 || this.helpers.some(h => h?.isSearching || h?.activeRequest || (h?.queue?.length > 0))) {
+          this._touchIdleTimer();
+          return;
+        }
         this.disposeAll();
       }, this.idleMs);
       if (typeof this._idleTimer.unref === 'function') this._idleTimer.unref();
@@ -761,6 +767,7 @@ export class StockfishPool {
       clearTimeout(this._idleTimer);
       this._idleTimer = null;
     }
+    this._activeLeases++;
     const targetTotal = Math.min(this.maxWorkers, Math.max(1, count));
     const neededHelpers = Math.max(0, targetTotal - (primaryEngine ? 1 : 0));
     while (this.helpers.length < neededHelpers) {
@@ -769,15 +776,23 @@ export class StockfishPool {
     const selected = this.helpers.slice(0, neededHelpers);
     const all = primaryEngine ? [primaryEngine, ...selected] : selected;
     await Promise.allSettled(all.map(w => (w.isReady ? Promise.resolve(true) : w.initialize())));
-    this._touchIdleTimer();
     return all.filter(w => w?.isReady);
+  }
+
+  release() {
+    this._activeLeases = Math.max(0, this._activeLeases - 1);
+    if (this._activeLeases === 0) {
+      this._touchIdleTimer();
+    }
   }
 
   stopAll() {
     for (const helper of this.helpers) {
       try { helper.stop?.(); } catch {}
     }
-    this._touchIdleTimer();
+    if (this._activeLeases === 0) {
+      this._touchIdleTimer();
+    }
   }
 
   disposeAll() {
@@ -785,6 +800,7 @@ export class StockfishPool {
       clearTimeout(this._idleTimer);
       this._idleTimer = null;
     }
+    this._activeLeases = 0;
     for (const helper of this.helpers) {
       try { helper.reset?.(); } catch {}
     }

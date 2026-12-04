@@ -793,6 +793,7 @@ export class GameAnalyzer {
       }
     }
 
+    let acquiredPoolLeases = 0;
     try {
       if (!moves || moves.length === 0) {
         throw analyzerError('NO_MOVES', 'No analyzable moves detected');
@@ -857,6 +858,7 @@ export class GameAnalyzer {
             if (!this.stockfish || !this.stockfish.isReady) {
               throw analyzerError('ENGINE_NOT_READY', 'Stockfish WebAssembly engine initialization timed out or is not ready');
             }
+            acquiredPoolLeases++;
             readyWorkers = await workerPool.acquire(workerCount, this.stockfish);
             this._helperWorkers = readyWorkers.filter(w => w !== this.stockfish);
           } else {
@@ -1398,6 +1400,7 @@ export class GameAnalyzer {
       if (step4Workers.length <= 1 && workerPool && concurrency > 1 && candidateList.length > 1 && !waitForTurn) {
         if (!this.stockfish?.isReady) await this.stockfish?.initialize?.();
         if (!invalid() && this.stockfish?.isReady) {
+          acquiredPoolLeases++;
           step4Workers = await workerPool.acquire(Math.min(concurrency, candidateList.length), this.stockfish);
           this._helperWorkers = step4Workers.filter(w => w !== this.stockfish);
         }
@@ -1668,6 +1671,9 @@ export class GameAnalyzer {
 
       return (this._currentRunId === runId) ? result : null;
     } finally {
+      for (let l = 0; l < acquiredPoolLeases; l++) {
+        try { workerPool?.release?.(); } catch {}
+      }
       this._helperWorkers = [];
       if (this._currentRunId === runId) {
         this.isAnalyzing = false;

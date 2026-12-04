@@ -8,8 +8,8 @@
  */
 
 import { ChessBoard } from './chess-core.js';
-import { MaiaInBrowserEngine } from './maia-inbrowser.js?v=20261204-perf-r2';
-import { StockfishInBrowser } from './stockfish-inbrowser.js?v=20261204-perf-r2';
+import { MaiaInBrowserEngine } from './maia-inbrowser.js?v=20261204-perf-r3';
+import { StockfishInBrowser } from './stockfish-inbrowser.js?v=20261204-perf-r3';
 import { MAIA_VARIANTS } from './engine-variants.js';
 import { ModelCache } from './model-cache.js';
 
@@ -92,7 +92,7 @@ export class MaiaEngine {
       const isExtension = typeof chrome !== 'undefined' && chrome.runtime?.getURL && window.location.protocol === 'chrome-extension:';
       const workerUrl = isExtension
         ? chrome.runtime.getURL('engine/maia-worker.js')
-        : new URL('./maia-worker.js?v=20261204-perf-r2', import.meta.url).href;
+        : new URL('./maia-worker.js?v=20261204-perf-r3', import.meta.url).href;
 
       this.worker = new Worker(workerUrl, { type: 'module' });
       this.backendName = '浏览器端 Web Worker + Stockfish WASM';
@@ -693,7 +693,7 @@ export class MaiaEngine {
     // 3. Run Maia-3 prediction (with in-flight coalescing for identical requests)
     let entry = this._inFlight.get(cacheKey);
     if (!entry) {
-      entry = { waiters: 0, promise: null };
+      entry = { waiters: 1, promise: null };
       entry.promise = (async () => {
         let maiaRes = null;
         if (this.worker) {
@@ -730,9 +730,10 @@ export class MaiaEngine {
         }
       });
       this._inFlight.set(cacheKey, entry);
+    } else {
+      entry.waiters++;
     }
 
-    entry.waiters++;
     let aborted = false;
     let pollTimer = null;
     if (abortCheck) {

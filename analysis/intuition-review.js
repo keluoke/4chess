@@ -1,6 +1,6 @@
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r2';
-import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r2';
-import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r2';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r3';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r3';
+import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r3';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { t } from './i18n.js?v=20261130-lang-dock';
 

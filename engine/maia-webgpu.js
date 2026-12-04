@@ -826,8 +826,8 @@ export class MaiaWebGpuBackend {
 
     const addMatmul = (A, wKey, biasBuf, O, M, N, K, flags, rowsPerItem = 1) => {
       const weight = w[wKey];
-      // Use dedicated GEMV for small M <= 8 (when not using addRowBias)
-      if (M <= 8 && (flags & 8) === 0) {
+      // Use dedicated GEMV only when M <= 8 and K is large enough (avoid huge dispatch on 5M gab_weight N=4096, K=64)
+      if (M <= 8 && K >= 128 && N <= 2048 && (flags & 8) === 0) {
         const pipeline = weight.f16 ? pl.gemvF16 : pl.gemvF32;
         const uOff = pushUniform(dv => {
           dv.setUint32(0, M, true);

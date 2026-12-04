@@ -1,6 +1,6 @@
 import { t } from './i18n.js?v=20261130-lang-dock';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
-import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r2';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r3';
 import { RATINGS, TREND_WIDTH, TREND_HEIGHT, TREND_TICKS, trendX as x, trendY as y } from './maia-trend-geometry.js';
 
 export { RATINGS };

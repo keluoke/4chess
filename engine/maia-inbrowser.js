@@ -46,7 +46,7 @@ async function loadGemmWasmModule() {
   if (!cachedGemmModulePromise) {
     cachedGemmModulePromise = (async () => {
       try {
-        const wasmUrl = new URL('./maia-gemm.wasm?v=20261204-perf-r2', import.meta.url);
+        const wasmUrl = new URL('./maia-gemm.wasm?v=20261204-perf-r3', import.meta.url);
         let bytes;
         if (wasmUrl.protocol === 'file:') {
           const { readFileSync } = await import('node:fs');
@@ -208,7 +208,7 @@ export class MaiaInBrowserEngine {
         let backendReady = false;
         if (this._useWebGpu && hasTransformer && typeof navigator !== 'undefined' && navigator.gpu) {
           try {
-            const { MaiaWebGpuBackend } = await import('./maia-webgpu.js?v=20261204-perf-r2');
+            const { MaiaWebGpuBackend } = await import('./maia-webgpu.js?v=20261204-perf-r3');
             const gpuBackend = await MaiaWebGpuBackend.create(this.meta, payloadBytes, isFp16);
             if (gpuBackend) {
               this._webgpu = gpuBackend;
@@ -563,7 +563,7 @@ export class MaiaInBrowserEngine {
     return boardTokens;
   }
 
-  _prepareItemInput(chessBoard, targetElo, history, boardTokensOut, boardTokensOffset, eloOut, eloOffset, tokenizedCache = null) {
+  _prepareItemInput(chessBoard, targetElo, history, boardTokensOut, boardTokensOffset, eloOut, eloOffset, tokenizedCache = null, boardFen = null) {
     const getTokenized = (b, fenKey = null) => {
       if (tokenizedCache && fenKey) {
         let t = tokenizedCache.get(fenKey);
@@ -576,15 +576,15 @@ export class MaiaInBrowserEngine {
       return MaiaInBrowserEngine.tokenizeBoard(b);
     };
 
-    const currentFenKey = chessBoard.getFen ? null : null;
-    const currentTokens = getTokenized(chessBoard, chessBoard._cachedFen || null);
+    const currentFenKey = boardFen || (typeof chessBoard.getFen === 'function' ? chessBoard.getFen() : null);
+    const currentTokens = getTokenized(chessBoard, currentFenKey);
     const planes = [];
 
     if (history && Array.isArray(history) && history.length > 0) {
       const historyTokenized = [];
       for (const item of history) {
         if (item instanceof ChessBoard) {
-          historyTokenized.push(getTokenized(item, item._cachedFen || null));
+          historyTokenized.push(getTokenized(item, typeof item.getFen === 'function' ? item.getFen() : null));
         } else if (typeof item === 'string') {
           let t = tokenizedCache?.get(item);
           if (!t) {
@@ -865,6 +865,14 @@ export class MaiaInBrowserEngine {
     return sv.legalLogits.subarray(0, totalLegal);
   }
 
+  async _ensureBackendReady(abortCheck = null) {
+    if (this._webgpu?.lost) {
+      await this._fallbackFromWebGpu();
+      if (abortCheck?.()) return false;
+    }
+    return true;
+  }
+
   async predictBatch(items, abortCheck = null, { maxChunk = null, onChunkDone = null } = {}) {
     if (abortCheck?.()) return null;
     if (!this.isReady) {
@@ -877,11 +885,12 @@ export class MaiaInBrowserEngine {
     const activeIndices = [];
     const activeLegals = [];
     const activeBoardKeys = [];
+    const activeFens = [];
     const legalsByBoard = new Map();
 
     for (let i = 0; i < items.length; i++) {
       const { chessBoard, history = null } = items[i];
-      const fen = chessBoard._cachedFen || (chessBoard._cachedFen = chessBoard.getFen());
+      const fen = chessBoard.getFen();
       let legalMoves = legalsByBoard.get(fen);
       if (!legalMoves) {
         legalMoves = chessBoard.getLegalMoves();
@@ -892,19 +901,27 @@ export class MaiaInBrowserEngine {
       } else {
         activeIndices.push(i);
         activeLegals.push(legalMoves);
-        const histKey = Array.isArray(history) && history.length
-          ? history.map(h => (typeof h === 'string' ? h : (h?.fen || ''))).join(';')
-          : '';
+        activeFens.push(fen);
+        let histKey = '';
+        if (Array.isArray(history) && history.length) {
+          const parts = new Array(history.length);
+          for (let j = 0; j < history.length; j++) {
+            const h = history[j];
+            if (h instanceof ChessBoard) parts[j] = h.getFen();
+            else if (typeof h === 'string') parts[j] = h;
+            else if (h && typeof h.fen === 'string') parts[j] = h.fen;
+            else if (h && typeof h.getFen === 'function') parts[j] = h.getFen();
+            else parts[j] = `__obj_${i}_${j}`;
+          }
+          histKey = parts.join(';');
+        }
         activeBoardKeys.push(`${fen}|${histKey}`);
       }
     }
 
     if (activeIndices.length === 0) return results;
 
-    if (this._webgpu?.lost) {
-      await this._fallbackFromWebGpu();
-      if (abortCheck?.()) return null;
-    }
+    if (!(await this._ensureBackendReady(abortCheck))) return null;
 
     let useGpu = !!this._webgpu && !this._webgpu.lost;
     let useWasm = !useGpu && !!this._wasm;
@@ -943,7 +960,8 @@ export class MaiaInBrowserEngine {
           k * 64 * 96,
           eloVecs,
           k * 256,
-          tokenizedCache
+          tokenizedCache,
+          activeFens[start + k]
         );
       }
 
@@ -1002,7 +1020,9 @@ export class MaiaInBrowserEngine {
       throw new Error('Maia-3 In-Browser model is not loaded');
     }
 
-    if ((this._webgpu && !this._webgpu.lost) || this._wasm) {
+    if (!(await this._ensureBackendReady(abortCheck))) return null;
+
+    if (this._webgpu || this._wasm) {
       const res = await this.predictBatch([{ chessBoard, targetElo, history }], abortCheck);
       return res ? res[0] : null;
     }
