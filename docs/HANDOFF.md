@@ -6,7 +6,7 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Ant`
-- **Base Commit**: `f4cd35c`（本轮完成 `f4cd35c` 评审的 5 项 P1/P2 修复与 5M/23M 批处理吞吐恢复）
+- **Base Commit**: `97f5404`（本轮完成 Popup / 悬浮窗 / 分析工作台三端产品体验重构，缓存版本 `20261204-ux10x`）
 - **4chess.cc Online**: 采集 Worker 为 `64e518d2-4fd9-4c6c-ab38-7651b1b6db14`。甲联共享目录已发布 `finished` 状态，保留 10 个完赛回合。Lichess 记录的最后完赛时间为北京时间 12 月 1 日 19:25:38.110，生产 API 给出的到期时间为 12 月 4 日 19:25:38.110。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
@@ -16,6 +16,15 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-04 · `Ant` · Popup / 悬浮窗 / 工作台三端体验重构（`20261204-ux10x`）
+- **Summary**:
+  1. **三端角色重构（调度台 → 随行助手 → 深度实验室）**：
+     - **悬浮窗**（`content/intuition-panel.js`、`content/styles.css`、`content/main-module.js`）：锁定/待机状态下隐藏矛盾的“当前局面”标题与 Elo 下拉；用语义化 `<article class="dg-state-card">` 卡片取代干瘪纯文本，区分 `lobby`（一键跳转本平台分析板 + 导入 PGN 打开空白工作台 + 双引擎提示）、`unknown`（状态确认 + 打开空白工作台）、`live`（公平竞技护航盾牌 + 自动解锁胶囊）；底部按钮文案在锁定态显示清晰的“打开棋盘后开启全盘分析 / 终局后自动解锁全盘分析”。
+     - **Popup 调度台**（`popup/popup.html`、`popup/popup.js`、`popup/popup.css`）：接入 `GET_PANEL_STATE` 与 `OPEN_STUDIO_FROM_POPUP`，当处于 Chess.com / Lichess 页面时顶部呈现上下文状态卡（学习态一键送入工作台并切换悬浮窗显隐、对局态展示公平竞技护航、大厅态直达分析板）；非棋类页面保持“扫描棋图”为唯一实心主按钮，工作台降为次级卡片按钮避免视觉打架。
+     - **分析工作台**（`background.js`、`analysis/index.html`、`analysis/analysis.js`、`analysis/workbench.css`）：从 Chess.com / Lichess / 棋图扫描跳转进入时透传 `source` 参数，在顶栏 `#game-meta-badge` 展示来源胶囊（`来自 Chess.com` / `来自 Lichess` / `来自棋图扫描`）。
+  2. **9 语本地化与缓存**：同步更新 9 语 `panel.json`、`studio.json` 及 `_locales/*/messages.json`；`analysis/sw.js` 升级至 `CACHE_NAME = '4chess-review-20261204-ux10x'`。
+- **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`（含 9 语 `check_i18n.mjs`）、`npm run test:browser`（`lockMs=2.1ms`）、实测源码扩展 Chromium 验真（`lobby` 状态卡片/按钮/0 模型请求、`live` 护航、`source=chesscom` 来源胶囊）及 `node scripts/test_perf_benchmark.mjs`（含 `4chess-review-20261204-ux10x` SW 升级）全部通过。
 
 ### 2026-12-04 · `Ant` · 修复 `f4cd35c` 评审 5 项 P1/P2 与 5M/23M 批处理吞吐恢复（`20261204-perf-r3`）
 - **Summary**:
@@ -45,9 +54,3 @@
 - **Commit**: `0f93c47`。
 - **Verification**: `npm test`、网站构建、直播 Chromium 回归通过。生产 API 核验完赛状态、截止时刻和已采集台次，模拟时钟覆盖截止瞬间的目录消失、410 和清理中断后的续跑。
 - **Delivery**: [Pages 与 CI 检查](https://github.com/keluoke/4chess/commit/0f93c47/checks)。
-
-### 2026-12-01 · `Coco` · 复核并交付团体直播修复
-- **Summary**: 当前轮到刷新窗口仍优先采集，定时任务继续补历史，轮换处理缺失或读取失败的历史轮次。团体赛归组、配置冲突检测及中文别名共用队名归一化。补齐 60/61 台、历史故障隔离、预告开赛时间和本地化日期回归。
-- **Commit**: `12eafe2`，保留 Gem 原提交 `9922daa`，两者均在远端 `main`。
-- **Verification**: `npm test`、网站构建、直播 Chromium 回归和预计算测试通过。生产验证 60/61 台配置预检、首页赛事入口、1440/320px 团体对阵、下一轮时间及完赛报告与下载入口。刷新调度由受控时间和数据源覆盖。
-- **Delivery**: [Pages 生产检查](https://github.com/keluoke/4chess/commit/12eafe2/checks) 和 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46656149781)。

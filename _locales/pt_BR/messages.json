@@ -165,5 +165,44 @@
   },
   "popupBrand": {
     "message": "Diverge"
+  },
+  "ctxPillLive": {
+    "message": "🛡️ Jogo Limpo"
+  },
+  "ctxPillStandby": {
+    "message": "Em espera"
+  },
+  "ctxStudyTitle": {
+    "message": "{platform} · Tabuleiro pronto"
+  },
+  "ctxStudyDesc": {
+    "message": "Compare Stockfish e Maia neste tabuleiro ou abra o estúdio completo."
+  },
+  "ctxReviewGame": {
+    "message": "Revisar partida no Estúdio ↗"
+  },
+  "ctxReviewPosition": {
+    "message": "Abrir posição no Estúdio ↗"
+  },
+  "ctxShowPanel": {
+    "message": "Mostrar painel"
+  },
+  "ctxHidePanel": {
+    "message": "Ocultar painel"
+  },
+  "ctxLiveTitle": {
+    "message": "Jogo Limpo Ativo"
+  },
+  "ctxLiveDesc": {
+    "message": "A análise fica bloqueada ao vivo e libera automaticamente ao fim da partida."
+  },
+  "ctxLobbyTitle": {
+    "message": "{platform} · Aguardando tabuleiro"
+  },
+  "ctxLobbyDesc": {
+    "message": "Abra um tabuleiro de análise ou partida encerrada para começar."
+  },
+  "ctxOpenAnalysis": {
+    "message": "Análise {platform} ↗"
   }
 }

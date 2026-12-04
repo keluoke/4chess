@@ -929,5 +929,8 @@
   "sacrificePiece_n": "knight",
   "sacrificePiece_piece": "piece",
   "navMore": "More",
-  "returnBroadcast": "Return to broadcast"
+  "returnBroadcast": "Return to broadcast",
+  "originChesscom": "From Chess.com",
+  "originLichess": "From Lichess",
+  "originScan": "From Diagram Scan"
 }

@@ -181,6 +181,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           else if (defaultElo && (gameData.fen || defaultElo !== 1900)) params.set(gameData.fen ? 'elo' : 'fallbackElo', defaultElo);
           if (lang) params.set('lang', lang);
           if (orientation || gameData.fen) params.set('orientation', orientation || 'white');
+          if (platform) params.set('source', platform);
           if (gameData.pgn && platform) params.set('checkupSource', platform);
           if (gameData.pgn && !gameData.fen && platform) params.set('overview', '1');
           const prefs = normalizeEnginePreferences(settings);
@@ -193,6 +194,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           if (elo) params.set('elo', elo);
           if (gameData.fen) params.set('fen', gameData.fen);
           if (orientation || gameData.fen) params.set('orientation', orientation || 'white');
+          if (platform) params.set('source', platform);
           if (gameData.pgn && platform) params.set('checkupSource', platform);
           if (gameData.pgn && !gameData.fen && platform) params.set('overview', '1');
           if (gameData.empty) params.set('empty', '1');

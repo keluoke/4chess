@@ -93,7 +93,7 @@ export async function initMaiaExtension() {
       await applyEnginePreferences();
     },
     onOpenStandaloneAnalysis: async (mode = 'auto') => {
-      if (FairPlayGuard.isLiveGameInProgress()) {
+      if (mode === 'empty' ? FairPlayGuard.phase() === 'live' : FairPlayGuard.isLiveGameInProgress()) {
         panel.showToast(panel.t('liveGameToast'));
         return;
       }
@@ -572,7 +572,21 @@ export async function initMaiaExtension() {
         }
         sendResponse({ closed: panel.isPanelClosed() });
       } else if (msg.type === 'GET_PANEL_STATE') {
-        sendResponse({ closed: panel.isPanelClosed(), liveEvaluation: liveEvaluationEnabled });
+        sendResponse({
+          closed: panel.isPanelClosed(),
+          liveEvaluation: liveEvaluationEnabled,
+          platform: detector?.platform || (location.hostname.includes('lichess') ? 'lichess' : 'chesscom'),
+          phase: panel.isFairPlayLocked ? (panel.fairPlayPhase || FairPlayGuard.phase()) : 'study',
+          hasBoard: Boolean(currentFen || detector?.findBoard()),
+          actionMode: panel.actionMode || 'auto',
+        });
+      } else if (msg.type === 'OPEN_STUDIO_FROM_POPUP') {
+        if (panel.isFairPlayLocked || FairPlayGuard.isLiveGameInProgress()) {
+          sendResponse({ ok: false, locked: true });
+        } else {
+          void panel.openStandalone(panel.actionMode);
+          sendResponse({ ok: true });
+        }
       } else if (msg.type === 'OPEN_PANEL') {
         panel.open();
         sendResponse({ closed: false });

@@ -165,5 +165,44 @@
   },
   "popupBrand": {
     "message": "Diverge"
+  },
+  "ctxPillLive": {
+    "message": "🛡️ Fair Play"
+  },
+  "ctxPillStandby": {
+    "message": "Standby"
+  },
+  "ctxStudyTitle": {
+    "message": "{platform} · Ready to study"
+  },
+  "ctxStudyDesc": {
+    "message": "Compare Stockfish and Maia live on this board, or open the full studio."
+  },
+  "ctxReviewGame": {
+    "message": "Review This Game in Studio ↗"
+  },
+  "ctxReviewPosition": {
+    "message": "Open This Position in Studio ↗"
+  },
+  "ctxShowPanel": {
+    "message": "Show Panel"
+  },
+  "ctxHidePanel": {
+    "message": "Hide Panel"
+  },
+  "ctxLiveTitle": {
+    "message": "Fair Play Guard Active"
+  },
+  "ctxLiveDesc": {
+    "message": "Analysis stays locked during live games and unlocks automatically when finished."
+  },
+  "ctxLobbyTitle": {
+    "message": "{platform} · Waiting for a board"
+  },
+  "ctxLobbyDesc": {
+    "message": "Open an analysis board or a completed game to start dual-engine review."
+  },
+  "ctxOpenAnalysis": {
+    "message": "{platform} Analysis ↗"
   }
 }

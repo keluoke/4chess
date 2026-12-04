@@ -929,5 +929,8 @@
   "sacrificePiece_n": "Springer",
   "sacrificePiece_piece": "Figur",
   "navMore": "Mehr",
-  "returnBroadcast": "Zurück zur Übertragung"
+  "returnBroadcast": "Zurück zur Übertragung",
+  "originChesscom": "Von Chess.com",
+  "originLichess": "Von Lichess",
+  "originScan": "Vom Scan"
 }

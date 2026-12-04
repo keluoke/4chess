@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="analysis.css?v=20261125-position-poster">
   <link rel="stylesheet" href="../ui/chessboard.css?v=20261025-v115">
   <link rel="preload" href="../ui/fonts/InterVariable.woff2?v=4.1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="workbench.css?v=20261130-navbar-r2">
+  <link rel="stylesheet" href="workbench.css?v=20261204-ux10x">
   <link rel="stylesheet" href="./review-share.css?v=20261125-poster-focus">
 </head>
 <body class="diverge-ui">
@@ -72,6 +72,7 @@
 
     <div class="studio-header-center">
       <div class="game-meta-badge" id="game-meta-badge">
+        <span class="studio-origin-badge" id="studio-origin-badge" hidden></span>
         <span id="meta-white">⚪ White</span>
         <span id="meta-vs" style="color: var(--text-dim);">vs</span>
         <span id="meta-black">⚫ Black</span>
@@ -847,11 +848,11 @@
   </dialog>
 
   <script type="module" src="../ui/theme.js?v=20261130-i18n-r2"></script>
-  <script type="module" src="analysis.js?v=20261204-perf-r3"></script>
+  <script type="module" src="analysis.js?v=20261204-ux10x"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=20261204-perf-r3').catch((e) => {
+        navigator.serviceWorker.register('sw.js?v=20261204-ux10x').catch((e) => {
           console.debug('[PWA] SW register skipped:', e);
         });
       });

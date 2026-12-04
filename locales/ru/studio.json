@@ -929,5 +929,8 @@
   "sacrificePiece_n": "конь",
   "sacrificePiece_piece": "фигура",
   "navMore": "Ещё",
-  "returnBroadcast": "Вернуться к трансляции"
+  "returnBroadcast": "Вернуться к трансляции",
+  "originChesscom": "Из Chess.com",
+  "originLichess": "Из Lichess",
+  "originScan": "Из сканера"
 }

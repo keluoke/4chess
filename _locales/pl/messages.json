@@ -165,5 +165,44 @@
   },
   "popupBrand": {
     "message": "Diverge"
+  },
+  "ctxPillLive": {
+    "message": "🛡️ Fair-Play"
+  },
+  "ctxPillStandby": {
+    "message": "Gotowy"
+  },
+  "ctxStudyTitle": {
+    "message": "{platform} · Szachownica gotowa"
+  },
+  "ctxStudyDesc": {
+    "message": "Porównuj Stockfish i Maia na tej szachownicy lub otwórz pełne studio."
+  },
+  "ctxReviewGame": {
+    "message": "Analizuj partię w Studiu ↗"
+  },
+  "ctxReviewPosition": {
+    "message": "Otwórz pozycję w Studiu ↗"
+  },
+  "ctxShowPanel": {
+    "message": "Pokaż panel"
+  },
+  "ctxHidePanel": {
+    "message": "Ukryj panel"
+  },
+  "ctxLiveTitle": {
+    "message": "Ochrona Fair-Play aktywna"
+  },
+  "ctxLiveDesc": {
+    "message": "Analiza jest zablokowana w trakcie gry i odblokuje się po jej zakończeniu."
+  },
+  "ctxLobbyTitle": {
+    "message": "{platform} · Oczekiwanie"
+  },
+  "ctxLobbyDesc": {
+    "message": "Otwórz szachownicę analizy lub zakończoną partię, aby rozpocząć."
+  },
+  "ctxOpenAnalysis": {
+    "message": "Analiza {platform} ↗"
   }
 }

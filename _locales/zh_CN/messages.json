@@ -165,5 +165,44 @@
   },
   "popupBrand": {
     "message": "歧路 Diverge"
+  },
+  "ctxPillLive": {
+    "message": "🛡️ 公平竞技"
+  },
+  "ctxPillStandby": {
+    "message": "待命中"
+  },
+  "ctxStudyTitle": {
+    "message": "{platform} · 棋盘已就绪"
+  },
+  "ctxStudyDesc": {
+    "message": "可在当前棋盘实时对比 Stockfish 与 Maia，或一键送入完整工作台。"
+  },
+  "ctxReviewGame": {
+    "message": "在工作台复盘本局 ↗"
+  },
+  "ctxReviewPosition": {
+    "message": "在工作台深析此局面 ↗"
+  },
+  "ctxShowPanel": {
+    "message": "显示悬浮窗"
+  },
+  "ctxHidePanel": {
+    "message": "收起悬浮窗"
+  },
+  "ctxLiveTitle": {
+    "message": "公平竞技护航中"
+  },
+  "ctxLiveDesc": {
+    "message": "对局进行期间锁定分析，终局后自动解锁全盘复盘。"
+  },
+  "ctxLobbyTitle": {
+    "message": "{platform} · 等待棋盘"
+  },
+  "ctxLobbyDesc": {
+    "message": "打开分析板或已完赛棋谱，即可开启双引擎对比。"
+  },
+  "ctxOpenAnalysis": {
+    "message": "打开 {platform} 分析板 ↗"
   }
 }

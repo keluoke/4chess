@@ -929,5 +929,8 @@
   "sacrificePiece_n": "skoczek",
   "sacrificePiece_piece": "figura",
   "navMore": "Więcej",
-  "returnBroadcast": "Wróć do transmisji"
+  "returnBroadcast": "Wróć do transmisji",
+  "originChesscom": "Z Chess.com",
+  "originLichess": "Z Lichess",
+  "originScan": "Ze skanu"
 }

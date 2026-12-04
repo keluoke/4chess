@@ -129,6 +129,7 @@ class AnalysisStudioApp {
         savePreferences({ maia3_lang: getLang() });
       }
       this.refreshAfterLanguageChange();
+      this.updateOriginBadge();
     });
 
     this.initEngines();
@@ -1145,7 +1146,8 @@ class AnalysisStudioApp {
     const round = broadcast.get('round');
     const event = broadcast.get('event');
     const canReturn = /^[a-z0-9][a-z0-9-]{0,47}$/.test(event ?? '') && /^[a-z\d]{8}$/i.test(round ?? '');
-    const external = { orientation, elo, fallbackElo, checkupSource, landAtEnd: true, openOverview: value('overview') === '1',
+    const originSource = value('source') || checkupSource || (hash.has('scan') ? 'scan' : null);
+    const external = { orientation, elo, fallbackElo, checkupSource, originSource, landAtEnd: true, openOverview: value('overview') === '1',
       startPly: /^\d{1,4}$/.test(ply ?? '') ? Number(ply) : null,
       broadcast: canReturn ? broadcast.toString() : null };
 
@@ -1211,6 +1213,21 @@ class AnalysisStudioApp {
     }
   }
 
+  updateOriginBadge() {
+    const badge = document.getElementById('studio-origin-badge');
+    if (!badge) return;
+    const key = this.originSource === 'chesscom' ? 'originChesscom'
+      : this.originSource === 'lichess' ? 'originLichess'
+      : this.originSource === 'scan' ? 'originScan' : null;
+    if (!key || !this.hasAnalysisInput) {
+      badge.hidden = true;
+      badge.textContent = '';
+    } else {
+      badge.hidden = false;
+      badge.textContent = t(key);
+    }
+  }
+
   renderEmptyHomeState() {
     this.el.blunderList.replaceChildren();
     document.getElementById('empty-study-intro').hidden = false;
@@ -1264,6 +1281,7 @@ class AnalysisStudioApp {
     openOverview = false,
     positionInput = false,
     checkupSource = null,
+    originSource = null,
     publicGameUrl = null,
     checkupOrientation = null,
     orientation = null,
@@ -1386,6 +1404,8 @@ class AnalysisStudioApp {
       if (!returnLink.hidden) returnLink.href = '/live/?' + broadcast;
       else returnLink.removeAttribute('href');
     }
+    this.originSource = ['chesscom', 'lichess', 'scan'].includes(originSource) ? originSource : null;
+    this.updateOriginBadge();
     document.body.classList.toggle('empty-study', !this.hasAnalysisInput);
     document.getElementById('empty-study-intro').hidden = this.hasAnalysisInput;
     if (this.hasAnalysisInput && !this.workspaceEntered) {

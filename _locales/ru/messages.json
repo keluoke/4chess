@@ -165,5 +165,44 @@
   },
   "popupBrand": {
     "message": "Diverge"
+  },
+  "ctxPillLive": {
+    "message": "🛡️ Честная игра"
+  },
+  "ctxPillStandby": {
+    "message": "Ожидание"
+  },
+  "ctxStudyTitle": {
+    "message": "{platform} · Доска готова"
+  },
+  "ctxStudyDesc": {
+    "message": "Сравнивайте Stockfish и Maia на этой доске или откройте полную студию."
+  },
+  "ctxReviewGame": {
+    "message": "Разобрать партию в Студии ↗"
+  },
+  "ctxReviewPosition": {
+    "message": "Открыть позицию в Студии ↗"
+  },
+  "ctxShowPanel": {
+    "message": "Показать панель"
+  },
+  "ctxHidePanel": {
+    "message": "Скрыть панель"
+  },
+  "ctxLiveTitle": {
+    "message": "Защита честной игры"
+  },
+  "ctxLiveDesc": {
+    "message": "Анализ отключён во время партии и разблокируется после её окончания."
+  },
+  "ctxLobbyTitle": {
+    "message": "{platform} · Ожидание доски"
+  },
+  "ctxLobbyDesc": {
+    "message": "Откройте доску анализа или завершённую партию для начала."
+  },
+  "ctxOpenAnalysis": {
+    "message": "Анализ {platform} ↗"
   }
 }

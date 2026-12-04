@@ -38,7 +38,102 @@ document.addEventListener('DOMContentLoaded', async () => {
   const overlays = document.getElementById('toggle-live-eval-switch');
   const reminderCard = document.getElementById('popup-checkup');
   const reminderAccounts = document.getElementById('popup-checkup-accounts');
+  const contextCard = document.getElementById('popup-tab-context');
+  const statusPill = document.getElementById('status-pill');
+  const popupPage = document.querySelector('.popup-page');
   let subscriptions = [];
+  let tabContext = null;
+  let activeTabId = null;
+
+  const renderTabContext = () => {
+    if (!contextCard || !statusPill) return;
+    if (!tabContext || !tabContext.phase) {
+      contextCard.hidden = true;
+      popupPage?.classList.remove('has-tab-context');
+      delete statusPill.dataset.phase;
+      statusPill.textContent = message('reviewOnly');
+      return;
+    }
+    const { phase, platform, closed, actionMode } = tabContext;
+    const platformLabel = platform === 'lichess' ? 'Lichess' : 'Chess.com';
+    const platformUrl = platform === 'lichess' ? 'https://lichess.org/analysis' : 'https://www.chess.com/analysis';
+    popupPage?.classList.add('has-tab-context');
+    statusPill.dataset.phase = phase;
+    contextCard.dataset.phase = phase;
+    contextCard.hidden = false;
+
+    if (phase === 'study') {
+      statusPill.textContent = `● ${platformLabel}`;
+    } else if (phase === 'live') {
+      statusPill.textContent = message('ctxPillLive', '🛡️ Fair Play');
+    } else {
+      statusPill.textContent = message('ctxPillStandby', 'Standby');
+    }
+
+    const head = document.createElement('div');
+    head.className = 'ctx-head';
+    const dot = document.createElement('span');
+    dot.className = 'ctx-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('span');
+    title.textContent = phase === 'study'
+      ? message('ctxStudyTitle', '{platform} · Ready to study').replace('{platform}', platformLabel)
+      : phase === 'live'
+        ? message('ctxLiveTitle', 'Fair Play Guard Active')
+        : message('ctxLobbyTitle', '{platform} · Waiting for a board').replace('{platform}', platformLabel);
+    head.append(dot, title);
+
+    const desc = document.createElement('p');
+    desc.className = 'ctx-desc';
+    desc.textContent = phase === 'study'
+      ? message('ctxStudyDesc', 'Compare Stockfish and Maia live on this board, or open the full studio.')
+      : phase === 'live'
+        ? message('ctxLiveDesc', 'Analysis stays locked during live games and unlocks automatically when finished.')
+        : message('ctxLobbyDesc', 'Open an analysis board or a completed game to start dual-engine review.');
+
+    const actions = document.createElement('div');
+    actions.className = 'ctx-actions';
+
+    if (phase === 'study') {
+      const studioBtn = document.createElement('button');
+      studioBtn.type = 'button';
+      studioBtn.className = 'ctx-btn-primary';
+      studioBtn.textContent = message(actionMode === 'position' ? 'ctxReviewPosition' : 'ctxReviewGame', 'Open in Studio ↗');
+      studioBtn.addEventListener('click', () => {
+        if (!activeTabId) return;
+        chrome.tabs.sendMessage(activeTabId, { type: 'OPEN_STUDIO_FROM_POPUP' }, () => {
+          void chrome.runtime.lastError;
+          window.close();
+        });
+      });
+      actions.append(studioBtn);
+    } else if (phase === 'lobby' || phase === 'unknown') {
+      const openBoard = document.createElement('a');
+      openBoard.className = 'ctx-btn-primary';
+      openBoard.href = platformUrl;
+      openBoard.target = '_blank';
+      openBoard.rel = 'noopener';
+      openBoard.textContent = message('ctxOpenAnalysis', '{platform} Analysis ↗').replace('{platform}', platformLabel);
+      actions.append(openBoard);
+    }
+
+    if (phase !== 'live' && typeof closed === 'boolean') {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'ctx-btn-secondary';
+      toggleBtn.textContent = message(closed ? 'ctxShowPanel' : 'ctxHidePanel', closed ? 'Show Panel' : 'Hide Panel');
+      toggleBtn.addEventListener('click', () => {
+        const nextClosed = !tabContext.closed;
+        tabContext.closed = nextClosed;
+        panel.checked = !nextClosed;
+        sendToTab({ type: nextClosed ? 'CLOSE_PANEL' : 'OPEN_PANEL' });
+        renderTabContext();
+      });
+      actions.append(toggleBtn);
+    }
+
+    contextCard.replaceChildren(...(actions.children.length ? [head, desc, actions] : [head, desc]));
+  };
   const renderReminders = () => {
     const rows = [];
     for (const item of subscriptions) {
@@ -75,6 +170,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelector('.popup-footer a').href = 'https://4chess.cc/guide/?lang=' + guideLang + '#about';
     document.getElementById('studio-link').href = studioUrl(prefs, prefs.defaultElo, code);
     renderReminders();
+    renderTabContext();
     const hint = document.getElementById('engine-experience-hint'); hint.textContent = engineExperienceHint(prefs, code, true); hint.hidden = !hint.textContent;
   };
   const refreshCdn = async () => { const engines = await readEnginePreferences(); cdn.value = engines.cloudflareCdnUrl; };
@@ -97,12 +193,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (tabs[0]?.id) chrome.tabs.sendMessage(tabs[0].id, payload, () => { void chrome.runtime.lastError; });
   };
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tabs[0]?.id) chrome.tabs.sendMessage(tabs[0].id, { type: 'GET_PANEL_STATE' }, response => {
-    if (chrome.runtime.lastError) return;
-    if (typeof response?.closed === 'boolean') panel.checked = !response.closed;
-    if (typeof response?.liveEvaluation === 'boolean') overlays.checked = response.liveEvaluation;
+  activeTabId = tabs[0]?.id ?? null;
+  if (activeTabId) chrome.tabs.sendMessage(activeTabId, { type: 'GET_PANEL_STATE' }, response => {
+    if (chrome.runtime.lastError || !response) return;
+    if (typeof response.closed === 'boolean') panel.checked = !response.closed;
+    if (typeof response.liveEvaluation === 'boolean') overlays.checked = response.liveEvaluation;
+    tabContext = response;
+    renderTabContext();
   });
-  panel.addEventListener('change', () => sendToTab({ type: panel.checked ? 'OPEN_PANEL' : 'CLOSE_PANEL' }));
+  panel.addEventListener('change', () => {
+    if (tabContext) {
+      tabContext.closed = !panel.checked;
+      renderTabContext();
+    }
+    sendToTab({ type: panel.checked ? 'OPEN_PANEL' : 'CLOSE_PANEL' });
+  });
   overlays.addEventListener('change', async () => { await chrome.storage.local.set({ liveEvaluation: overlays.checked }); sendToTab({ type: 'SET_LIVE_EVAL', enabled: overlays.checked }); });
   const save = async patch => { await savePreferences(patch); document.getElementById('preference-feedback').textContent = message('preferencesSaved'); };
   elo.addEventListener('change', () => save({ defaultElo: Number(elo.value) }));

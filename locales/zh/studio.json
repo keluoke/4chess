@@ -929,5 +929,8 @@
   "sacrificePiece_n": "马",
   "sacrificePiece_piece": "子力",
   "navMore": "更多",
-  "returnBroadcast": "返回直播"
+  "returnBroadcast": "返回直播",
+  "originChesscom": "来自 Chess.com",
+  "originLichess": "来自 Lichess",
+  "originScan": "来自棋图扫描"
 }

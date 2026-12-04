@@ -929,5 +929,8 @@
   "sacrificePiece_n": "caballo",
   "sacrificePiece_piece": "pieza",
   "navMore": "Más",
-  "returnBroadcast": "Volver a la retransmisión"
+  "returnBroadcast": "Volver a la retransmisión",
+  "originChesscom": "Desde Chess.com",
+  "originLichess": "Desde Lichess",
+  "originScan": "Desde escaneo"
 }

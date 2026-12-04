@@ -1135,7 +1135,9 @@ export class IntuitionPanel {
   syncAction() {
     const button = this.container?.querySelector('#btn-trigger-standalone');
     if (!button) return;
-    const key = this.actionBusy || (this.actionMode === 'position' ? 'freePosition' : 'openGame');
+    const key = this.actionBusy || (this.isFairPlayLocked
+      ? (this.fairPlayPhase === 'live' ? 'ctaLockedLive' : 'ctaLockedWaiting')
+      : (this.actionMode === 'position' ? 'freePosition' : 'openGame'));
     this.container.querySelector('#lbl-btn-standalone').textContent = this.t(key);
     button.disabled = this.isFairPlayLocked || !!this.actionBusy;
     button.setAttribute('aria-busy', String(!!this.actionBusy));
@@ -1145,7 +1147,7 @@ export class IntuitionPanel {
   setActionBusy(state) { this.actionBusy = state; this.syncAction(); }
 
   async openStandalone(mode = this.actionMode) {
-    if (this.actionBusy || this.isFairPlayLocked || FairPlayGuard.isLiveGameInProgress()) return;
+    if (this.actionBusy || (mode === 'empty' ? FairPlayGuard.phase() === 'live' : (this.isFairPlayLocked || FairPlayGuard.isLiveGameInProgress()))) return;
     this.container.querySelector('#panel-action-recovery').hidden = true;
     this.setActionBusy(mode === 'position' ? 'opening' : 'extracting');
     try {
@@ -1169,6 +1171,76 @@ export class IntuitionPanel {
       title: this.t(live ? 'fairPlayTitle' : this.fairPlayPhase === 'lobby' ? 'waiting' : 'unknown'),
       help: this.t(live ? 'protectedHelp' : this.fairPlayPhase === 'lobby' ? 'waitingHelp' : 'unknownHelp')
     };
+  }
+
+  renderStateCard(phase) {
+    const isLichess = typeof location !== 'undefined' && location.hostname.includes('lichess');
+    const analysisUrl = isLichess ? 'https://lichess.org/analysis' : 'https://www.chess.com/analysis';
+    const analysisLabel = this.t(isLichess ? 'openLichessAnalysis' : 'openChesscomAnalysis');
+    const copy = this.protectionCopy();
+
+    const card = document.createElement('article');
+    card.className = 'weui-fair-play-banner dg-state-card';
+    card.dataset.state = phase;
+
+    const head = document.createElement('header');
+    head.className = 'dg-state-head';
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'dg-state-icon';
+    iconWrap.setAttribute('aria-hidden', 'true');
+    if (phase === 'live') {
+      iconWrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 3v6c0 5-8 9-8 9S4 17 4 12V6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>';
+    } else if (phase === 'unknown') {
+      iconWrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    } else {
+      iconWrap.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8c0-4.5-6-4.5-6-9m6 9c0-4.5 6-4.5 6-9"/><path d="m3 7 3-3 3 3m6 0 3-3 3 3"/></svg>';
+    }
+    const title = document.createElement('strong');
+    title.className = 'dg-state-title';
+    title.textContent = copy.title;
+    head.append(iconWrap, title);
+
+    const help = document.createElement('p');
+    help.className = 'dg-state-copy';
+    help.textContent = copy.help;
+
+    const footer = document.createElement('footer');
+    footer.className = 'dg-state-footer';
+
+    if (phase === 'live') {
+      const pill = document.createElement('span');
+      pill.className = 'dg-unlock-pill';
+      pill.textContent = this.t('fairPlayUnlockTip');
+      footer.append(pill);
+      card.append(head, help, footer);
+    } else if (phase === 'lobby') {
+      const boardLink = document.createElement('a');
+      boardLink.className = 'dg-state-btn dg-state-btn-primary';
+      boardLink.href = analysisUrl;
+      boardLink.textContent = analysisLabel;
+
+      const studioBtn = document.createElement('button');
+      studioBtn.type = 'button';
+      studioBtn.className = 'dg-state-btn';
+      studioBtn.textContent = this.t('importGame');
+      studioBtn.addEventListener('click', () => this.openStandalone('empty'));
+
+      footer.append(boardLink, studioBtn);
+
+      const cue = document.createElement('div');
+      cue.className = 'dg-state-cue';
+      cue.textContent = `★ ${this.t('dualIntro')}`;
+      card.append(head, help, footer, cue);
+    } else {
+      const studioBtn = document.createElement('button');
+      studioBtn.type = 'button';
+      studioBtn.className = 'dg-state-btn';
+      studioBtn.textContent = this.t('importGame');
+      studioBtn.addEventListener('click', () => this.openStandalone('empty'));
+      footer.append(studioBtn);
+      card.append(head, help, footer);
+    }
+    return card;
   }
 
   syncCompactSummary() {
@@ -1569,10 +1641,7 @@ export class IntuitionPanel {
       pill.textContent = phase === 'live' ? `🛡️ ${this.t('liveShort')}` : this.t(phase === 'lobby' ? 'notStarted' : 'compactLocked');
       pill.title = this.protectionCopy().title;
       const area = this.container.querySelector('#maia-moves-container');
-      const banner = document.createElement('div'); banner.className = 'weui-fair-play-banner';
-      const title = document.createElement('strong'); title.textContent = this.protectionCopy().title;
-      const help = document.createElement('p'); help.textContent = this.protectionCopy().help;
-      banner.append(title, help); area.replaceChildren(banner);
+      area.replaceChildren(this.renderStateCard(phase));
     } else if (wasLocked || !this.currentData) {
       this.viewState = wasLocked && ['live', 'unknown'].includes(this.previousProtectionPhase) ? 'concluded' : 'reading';
       this.container.querySelector('#maia-turn-pill').textContent = this.t(this.viewState === 'concluded' ? 'concluded' : 'reading');

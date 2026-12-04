@@ -165,5 +165,44 @@
   },
   "popupBrand": {
     "message": "Diverge"
+  },
+  "ctxPillLive": {
+    "message": "🛡️ Fair Play"
+  },
+  "ctxPillStandby": {
+    "message": "Bereit"
+  },
+  "ctxStudyTitle": {
+    "message": "{platform} · Brett bereit"
+  },
+  "ctxStudyDesc": {
+    "message": "Vergleiche Stockfish und Maia direkt auf diesem Brett oder öffne das Studio."
+  },
+  "ctxReviewGame": {
+    "message": "Partie im Studio analysieren ↗"
+  },
+  "ctxReviewPosition": {
+    "message": "Stellung im Studio öffnen ↗"
+  },
+  "ctxShowPanel": {
+    "message": "Panel einblenden"
+  },
+  "ctxHidePanel": {
+    "message": "Panel ausblenden"
+  },
+  "ctxLiveTitle": {
+    "message": "Fair-Play-Schutz aktiv"
+  },
+  "ctxLiveDesc": {
+    "message": "Die Analyse bleibt während laufender Partien gesperrt und öffnet nach Spielende."
+  },
+  "ctxLobbyTitle": {
+    "message": "{platform} · Warten auf Brett"
+  },
+  "ctxLobbyDesc": {
+    "message": "Öffne ein Analysebrett oder eine beendete Partie für die Doppel-Analyse."
+  },
+  "ctxOpenAnalysis": {
+    "message": "{platform} Analyse ↗"
   }
 }

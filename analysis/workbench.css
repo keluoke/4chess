@@ -38,6 +38,8 @@ button,input,select,textarea { font-family:inherit; }
 .studio-header-actions { gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;min-width:0; }
 .studio-nav-more { display:none; }
 .game-meta-badge { padding:4px 10px;border-radius:10px;background:color-mix(in srgb,var(--dg-surface) 80%,transparent);border:1px solid color-mix(in srgb,var(--dg-line) 85%,transparent);gap:8px;font-size:12.5px;min-width:0; }
+.studio-origin-badge { font-size:11px;font-weight:600;padding:1px 7px;border-radius:6px;background:var(--dg-green-soft);color:var(--dg-green);white-space:nowrap; }
+.studio-origin-badge[hidden] { display:none; }
 #meta-white,#meta-black { max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .game-meta-result { border:0;border-radius:6px;padding:1px 7px;background:var(--dg-gold-soft);color:var(--dg-gold);font-weight:700;font-variant-numeric:tabular-nums; }
 .btn-header { border-radius:20px;background:var(--dg-surface);border:1px solid transparent;color:var(--text-main);height:38px;padding:0 14px;font-size:12px;font-weight:500;box-shadow:var(--dg-shadow); }

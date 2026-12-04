@@ -165,5 +165,44 @@
   },
   "popupBrand": {
     "message": "Diverge"
+  },
+  "ctxPillLive": {
+    "message": "🛡️ Fair-Play"
+  },
+  "ctxPillStandby": {
+    "message": "En veille"
+  },
+  "ctxStudyTitle": {
+    "message": "{platform} · Échiquier prêt"
+  },
+  "ctxStudyDesc": {
+    "message": "Comparez Stockfish et Maia en direct ou ouvrez le studio complet."
+  },
+  "ctxReviewGame": {
+    "message": "Revoir la partie dans le Studio ↗"
+  },
+  "ctxReviewPosition": {
+    "message": "Ouvrir la position dans le Studio ↗"
+  },
+  "ctxShowPanel": {
+    "message": "Afficher le panneau"
+  },
+  "ctxHidePanel": {
+    "message": "Masquer le panneau"
+  },
+  "ctxLiveTitle": {
+    "message": "Protection Fair-Play active"
+  },
+  "ctxLiveDesc": {
+    "message": "L’analyse reste verrouillée en direct et se débloque automatiquement à la fin."
+  },
+  "ctxLobbyTitle": {
+    "message": "{platform} · En attente"
+  },
+  "ctxLobbyDesc": {
+    "message": "Ouvrez un échiquier d’analyse ou une partie terminée pour commencer."
+  },
+  "ctxOpenAnalysis": {
+    "message": "Analyse {platform} ↗"
   }
 }
