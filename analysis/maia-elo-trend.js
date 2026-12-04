@@ -1,5 +1,6 @@
 import { t } from './i18n.js?v=20261130-lang-dock';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261128-v1215';
 import { RATINGS, TREND_WIDTH, TREND_HEIGHT, TREND_TICKS, trendX as x, trendY as y } from './maia-trend-geometry.js';
 
 export { RATINGS };
@@ -304,13 +305,28 @@ export class MaiaEloTrend {
     try {
       const missing = RATINGS.filter(rating => !samples.has(rating))
         .sort((a, b) => Math.abs(a - ctx.elo) - Math.abs(b - ctx.elo));
-      for (const rating of missing) {
+      if (missing.length > 1 && typeof engine.predictBatch === 'function' && engine.predict === MaiaEngine.prototype.predict) {
+        const predictions = await engine.predictBatch(
+          missing.map(rating => ({ fen: ctx.fen, elo: rating, history: ctx.history })),
+          invalid
+        );
         if (invalid()) return;
-        const prediction = await this.analysis.predictMaia(engine, ctx.fen, rating, null, invalid, ctx.history, 1);
-        if (invalid()) return;
-        const sample = probabilities(prediction?.moves || []);
-        if (sample.size) samples.set(rating, sample);
-        this.render(request);
+        if (predictions) {
+          for (let i = 0; i < missing.length; i++) {
+            const sample = probabilities(predictions[i]?.moves || []);
+            if (sample.size) samples.set(missing[i], sample);
+          }
+          this.render(request);
+        }
+      } else {
+        for (const rating of missing) {
+          if (invalid()) return;
+          const prediction = await this.analysis.predictMaia(engine, ctx.fen, rating, null, invalid, ctx.history, 1);
+          if (invalid()) return;
+          const sample = probabilities(prediction?.moves || []);
+          if (sample.size) samples.set(rating, sample);
+          this.render(request);
+        }
       }
     } catch (error) {
       if (!invalid()) console.warn('[Studio] Maia Elo sample failed:', error);

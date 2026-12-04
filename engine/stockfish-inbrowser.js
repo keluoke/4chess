@@ -36,7 +36,11 @@ export class StockfishInBrowser {
     this.activeRequest = null;
     this.queuedRequest = null;
     this.port = null;
+    this._lastMultiPv = 1;
   }
+
+  static _liteBlobPromise = null;
+  static _liteBlobKey = null;
 
   async initialize() {
     if (this.isReady) return true;
@@ -110,18 +114,28 @@ export class StockfishInBrowser {
   async initControlledLiteWorker(scriptUrl, wasmUrl, fallbackDirectUrl, epoch) {
     try {
       if (typeof fetch === 'function' && typeof URL?.createObjectURL === 'function' && typeof Blob !== 'undefined') {
-        const [scriptRes, wasmRes] = await Promise.all([fetch(scriptUrl), fetch(wasmUrl)]);
-        if (epoch !== this.lifecycleEpoch) return;
-        if (scriptRes.ok && wasmRes.ok) {
-          const [scriptBuf, wasmBuf] = await Promise.all([scriptRes.arrayBuffer(), wasmRes.arrayBuffer()]);
-          if (epoch !== this.lifecycleEpoch) return;
-          if (this.scriptBlobUrl) URL.revokeObjectURL(this.scriptBlobUrl);
-          if (this.wasmBlobUrl) URL.revokeObjectURL(this.wasmBlobUrl);
-          this.scriptBlobUrl = URL.createObjectURL(new Blob([scriptBuf], { type: 'application/javascript' }));
-          this.wasmBlobUrl = URL.createObjectURL(new Blob([wasmBuf], { type: 'application/wasm' }));
-          this.initDirectWorker(`${this.scriptBlobUrl}#${encodeURIComponent(this.wasmBlobUrl)}`);
-          return;
+        const cacheKey = `${scriptUrl}|${wasmUrl}`;
+        if (!StockfishInBrowser._liteBlobPromise || StockfishInBrowser._liteBlobKey !== cacheKey) {
+          StockfishInBrowser._liteBlobKey = cacheKey;
+          StockfishInBrowser._liteBlobPromise = (async () => {
+            const [scriptRes, wasmRes] = await Promise.all([fetch(scriptUrl), fetch(wasmUrl)]);
+            if (!scriptRes.ok || !wasmRes.ok) throw new Error('Stockfish asset fetch failed');
+            const [scriptBuf, wasmBuf] = await Promise.all([scriptRes.arrayBuffer(), wasmRes.arrayBuffer()]);
+            const scriptBlobUrl = URL.createObjectURL(new Blob([scriptBuf], { type: 'application/javascript' }));
+            const wasmBlobUrl = URL.createObjectURL(new Blob([wasmBuf], { type: 'application/wasm' }));
+            return `${scriptBlobUrl}#${encodeURIComponent(wasmBlobUrl)}`;
+          })().catch(err => {
+            if (StockfishInBrowser._liteBlobKey === cacheKey) {
+              StockfishInBrowser._liteBlobPromise = null;
+              StockfishInBrowser._liteBlobKey = null;
+            }
+            throw err;
+          });
         }
+        const sharedDirectUrl = await StockfishInBrowser._liteBlobPromise;
+        if (epoch !== this.lifecycleEpoch) return;
+        this.initDirectWorker(sharedDirectUrl);
+        return;
       }
     } catch (e) {
       console.warn('[Stockfish In-Browser] Controlled Blob worker load failed, trying direct URL:', e);
@@ -132,6 +146,7 @@ export class StockfishInBrowser {
 
   initDirectWorker(scriptUrl) {
     try {
+      this._lastMultiPv = 1;
       this.worker = new Worker(scriptUrl);
 
       const owner = this.worker;
@@ -329,10 +344,10 @@ export class StockfishInBrowser {
     this.lastInfo = null;
     this.multiPvMap.clear();
 
-    if (req.multipv > 1) {
-      this.worker.postMessage(`setoption name MultiPV value ${req.multipv}`);
-    } else {
-      this.worker.postMessage('setoption name MultiPV value 1');
+    const targetPv = req.multipv > 1 ? req.multipv : 1;
+    if (targetPv !== this._lastMultiPv) {
+      this.worker.postMessage(`setoption name MultiPV value ${targetPv}`);
+      this._lastMultiPv = targetPv;
     }
     this.worker.postMessage(`position fen ${req.fen}`);
     this.worker.postMessage(`go depth ${req.depth}${req.moveTime ? ` movetime ${req.moveTime}` : ''}`);
@@ -565,7 +580,7 @@ export class StockfishInBrowser {
     }
 
     const board = new ChessBoard(fen);
-    const legalMoves = board.isValid ? board.getLegalMoves() : [];
+    const legalMoves = board.isValid ? board.getLegalMoves({ includeSan: false }) : [];
     if (board.isValid && !legalMoves.length) {
       const isMate = board.inCheck(board.turn);
       return { available: true, terminal: true, bestMove: null, score: isMate ? 'M0' : '0.00', scoreCp: isMate ? -10000 : 0, isMate, depth: 0, pv: [], lines: [] };
@@ -576,10 +591,12 @@ export class StockfishInBrowser {
       if (!raw?.bestMove) return null;
       const uci = raw.bestMove;
       const fromSq = uci.slice(0, 2), toSq = uci.slice(2, 4);
+      const matched = legalMoves.find(move => move.uci === uci);
+      const san = matched ? (matched.san || (matched.san = board.moveToSan(matched, legalMoves))) : uci;
       return {
         available: true,
         bestMove: {
-          uci, san: legalMoves.find(move => move.uci === uci)?.san || uci,
+          uci, san,
           from: ChessBoard.squareToIndex(fromSq), to: ChessBoard.squareToIndex(toSq),
           fromSq, toSq
         },
@@ -704,5 +721,38 @@ export class StockfishInBrowser {
       try { this.iframe.parentNode.removeChild(this.iframe); } catch (e) {}
     }
     this.iframe = null;
+  }
+}
+
+export class StockfishPool {
+  constructor({ variant = 'lite', maxWorkers = 6 } = {}) {
+    this.variant = variant;
+    this.maxWorkers = maxWorkers;
+    this.helpers = [];
+  }
+
+  async acquire(count, primaryEngine = null) {
+    const targetTotal = Math.min(this.maxWorkers, Math.max(1, count));
+    const neededHelpers = Math.max(0, targetTotal - (primaryEngine ? 1 : 0));
+    while (this.helpers.length < neededHelpers) {
+      this.helpers.push(new StockfishInBrowser({ variant: this.variant }));
+    }
+    const selected = this.helpers.slice(0, neededHelpers);
+    const all = primaryEngine ? [primaryEngine, ...selected] : selected;
+    await Promise.allSettled(all.map(w => (w.isReady ? Promise.resolve(true) : w.initialize())));
+    return all.filter(w => w?.isReady);
+  }
+
+  stopAll() {
+    for (const helper of this.helpers) {
+      try { helper.stop?.(); } catch {}
+    }
+  }
+
+  disposeAll() {
+    for (const helper of this.helpers) {
+      try { helper.reset?.(); } catch {}
+    }
+    this.helpers = [];
   }
 }

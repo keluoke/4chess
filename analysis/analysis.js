@@ -25,7 +25,7 @@ import { authorizeScan, setScanAvailability, showScanLock } from './scan-authori
  */
 
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
-import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261124-checkup-cards-r2';
+import { StockfishInBrowser, StockfishPool } from '../engine/stockfish-inbrowser.js?v=20261124-checkup-cards-r2';
 import { MaiaEngine } from '../engine/maia-engine.js?v=20261128-v1215';
 import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-ux-r2';
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
@@ -224,7 +224,15 @@ class AnalysisStudioApp {
 
   initEngines({ keepStockfish = false } = {}) {
     this.intuitionReview?.dispose();
-    if (!keepStockfish) this.stockfish = new StockfishInBrowser({ variant: this.engineVariant });
+    if (!keepStockfish) {
+      this.stockfish = new StockfishInBrowser({ variant: this.engineVariant });
+      this.stockfishPool?.disposeAll();
+      this.stockfishPool = new StockfishPool({ variant: 'lite', maxWorkers: 6 });
+      if (typeof window !== 'undefined' && !this._poolUnloadBound) {
+        this._poolUnloadBound = true;
+        window.addEventListener('beforeunload', () => this.stockfishPool?.disposeAll());
+      }
+    }
     const stockfish = this.stockfish;
     stockfish.onDownloadProgress = () => { if (this.stockfish === stockfish) this.updateEngineStatus(); };
     const maia = new MaiaEngine(() => { if (this.maiaEngine === maia) this.updateEngineStatus(); }, this.stockfish, { variant: this.modelVariant });
@@ -1576,7 +1584,10 @@ class AnalysisStudioApp {
     this.intuitionReview?.dispose();
     this.gameEpoch++;
     this.maiaEngine.dispose();
-    if (engineChanged) this.stockfish.reset();
+    if (engineChanged) {
+      this.stockfish.reset();
+      this.stockfishPool?.disposeAll();
+    }
     this.engineVariant = engine;
     this.modelVariant = model;
     if (persist) savePreferences({ maiaVariant: model, ...(location.protocol === 'chrome-extension:' ? {} : { stockfishVariant: engine }) });
@@ -1791,8 +1802,9 @@ class AnalysisStudioApp {
         && typeof Worker === 'function'
         && this.stockfish instanceof StockfishInBrowser
         && this.stockfish.evaluate === StockfishInBrowser.prototype.evaluate;
+      const cores = navigator.hardwareConcurrency || 2;
       const concurrency = canParallelizeLite
-        ? Math.min(3, Math.max(1, Math.floor((navigator.hardwareConcurrency || 2) / 2)))
+        ? Math.min(6, Math.max(2, Math.min(cores - 1, Math.floor(cores * 0.75))))
         : 1;
       const result = await this.analyzer.analyzeGame(this.moves, {
         depth: this.getReviewDepth(),
@@ -1801,7 +1813,8 @@ class AnalysisStudioApp {
         elo: targetElo,
         forceRefresh,
         concurrency,
-        ...(concurrency > 1 ? { createWorker: () => new StockfishInBrowser({ variant: this.engineVariant }) } : {}),
+        ...(concurrency > 1 && this.stockfishPool ? { workerPool: this.stockfishPool } : {}),
+        ...(concurrency > 1 && !this.stockfishPool ? { createWorker: () => new StockfishInBrowser({ variant: this.engineVariant }) } : {}),
         onProgress: (prog) => {
           if (this.gameEpoch !== targetGameEpoch || this.reviewEpoch !== targetReviewEpoch) return;
           this.lastProgress = prog;

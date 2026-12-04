@@ -4,7 +4,7 @@
  * Implements Network-First for entry HTML and Cache-First for static assets.
  */
 
-const CACHE_NAME = '4chess-review-20261201-team-r4';
+const CACHE_NAME = '4chess-review-20261204-perf10x';
 
 // Exact URLs used by the workbench and its local workers. The Pages build validates this list.
 const STATIC_ASSETS = [
@@ -84,6 +84,7 @@ const STATIC_ASSETS = [
   "../engine/game-analyzer.js?v=20261130-ux-r2",
   "../engine/maia-engine.js?v=20261128-v1215",
   "../engine/maia-inbrowser.js?v=20261127-maia-simd",
+  "../engine/maia-webgpu.js?v=20261204-perf10x",
   "../engine/maia-worker.js?v=20261127-maia-simd",
   "../engine/maia-gemm.wasm?v=20261127-maia-simd",
   "../engine/model-cache.js",

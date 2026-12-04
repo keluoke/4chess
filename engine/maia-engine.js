@@ -36,12 +36,14 @@ export class MaiaEngine {
     this.backendName = '浏览器端 Float32 JS + Stockfish WASM';
     this.modelName = MAIA_VARIANTS[this.variant].name;
     this.lruCache = new Map();
-    this.MAX_CACHE_SIZE = 150;
+    this.MAX_CACHE_SIZE = 512;
 
     // Web Worker state
     this.worker = null;
     this.workerReqId = 0;
     this.workerPending = new Map();
+    this._abortWatchers = new Map();
+    this._abortTimer = null;
     this._workerProgress = null;
     this._workerLoadResolve = null;
     this._workerLoadReject = null;
@@ -128,6 +130,11 @@ export class MaiaEngine {
       if (this._workerLoadResolve) {
         if (success) {
           this.modelMetadata = data;
+          if (data?.backend === 'webgpu') {
+            this.backendName = '浏览器端 WebGPU + Stockfish WASM';
+          } else if (data?.backend === 'wasm-simd') {
+            this.backendName = '浏览器端 Web Worker (WASM SIMD) + Stockfish WASM';
+          }
           this._workerLoadResolve(true);
         } else {
           this._workerLoadReject(new Error(error || 'Worker model loading failed'));
@@ -139,8 +146,17 @@ export class MaiaEngine {
       if (this.workerPending.has(id)) {
         const { resolve, reject } = this.workerPending.get(id);
         this.workerPending.delete(id);
+        this._abortWatchers.delete(id);
         if (error) reject(new Error(error));
         else resolve(result);
+      }
+    } else if (type === 'predictBatch_result') {
+      if (this.workerPending.has(id)) {
+        const { resolve, reject } = this.workerPending.get(id);
+        this.workerPending.delete(id);
+        this._abortWatchers.delete(id);
+        if (error) reject(new Error(error));
+        else resolve(msg.results);
       }
     }
   }
@@ -180,6 +196,8 @@ export class MaiaEngine {
     this._workerLoadResolve = this._workerLoadReject = null;
     for (const pending of this.workerPending.values()) pending.resolve(null);
     this.workerPending.clear();
+    this._abortWatchers.clear();
+    if (this._abortTimer) { clearInterval(this._abortTimer); this._abortTimer = null; }
     this.lruCache.clear();
     this.maiaInBrowser.reset();
     this.isReady = false;
@@ -310,6 +328,9 @@ export class MaiaEngine {
         } else {
           await this.maiaInBrowser.loadModel(url, onProgress, MAIA_VARIANTS[this.variant].expected, { cacheOnly: this.cacheOnly });
           this.modelMetadata = this.maiaInBrowser.meta;
+          if (this.maiaInBrowser.backend === 'webgpu') {
+            this.backendName = '浏览器端 WebGPU + Stockfish WASM';
+          }
         }
         if (!current()) throw new Error('Analysis session changed');
         loaded = true;
@@ -368,12 +389,34 @@ export class MaiaEngine {
     return this.modelName;
   }
 
-  /**
-   * Evaluates position using both Maia 3 and Stockfish
-   * Supports both FEN-only and real history sequence modes.
-   */
-  async predict(fen, elo = this.targetElo, sfRes = null, abortCheck = null, history = null) {
-    if (abortCheck?.()) return null;
+  _registerAbortWatcher(reqId, abortCheck, onAbort) {
+    if (!abortCheck) return;
+    this._abortWatchers.set(reqId, { abortCheck, onAbort });
+    if (!this._abortTimer) {
+      this._abortTimer = setInterval(() => {
+        for (const [id, entry] of this._abortWatchers.entries()) {
+          if (entry.abortCheck()) {
+            this._abortWatchers.delete(id);
+            entry.onAbort();
+          }
+        }
+        if (this._abortWatchers.size === 0 && this._abortTimer) {
+          clearInterval(this._abortTimer);
+          this._abortTimer = null;
+        }
+      }, 20);
+    }
+  }
+
+  _clearAbortWatcher(reqId) {
+    this._abortWatchers.delete(reqId);
+    if (this._abortWatchers.size === 0 && this._abortTimer) {
+      clearInterval(this._abortTimer);
+      this._abortTimer = null;
+    }
+  }
+
+  _buildCacheKey(fen, elo, history) {
     let histKey = 'nohist';
     if (history && Array.isArray(history) && history.length > 0) {
       histKey = history.map(h => {
@@ -384,9 +427,172 @@ export class MaiaEngine {
     } else if (typeof history === 'string' && history.length > 0) {
       histKey = history;
     }
-    const encVer = 'v2h';
     const modelTag = this.modelKey || this.modelName || 'maia3';
-    const cacheKey = `${fen}_${elo}_${modelTag}_${encVer}_${histKey}`;
+    return `${fen}_${elo}_${modelTag}_v2h_${histKey}`;
+  }
+
+  _formatPrediction(fen, elo, chess, maiaRes, sfRes, tStart) {
+    const topMove = maiaRes.moves[0] || null;
+    const comparison = this.buildComparison(topMove, sfRes, elo, chess.turn);
+    const enrichedMoves = this.enrichMovesWithDelta(maiaRes.moves, sfRes);
+    const totalLatency = Math.round(performance.now() - tStart);
+    return {
+      isAvailable: true,
+      isMaiaReady: true,
+      isStockfishReady: this.stockfishInBrowser.isReady,
+      fen,
+      elo,
+      turn: chess.turn,
+      backend: `${this.backendName} (${totalLatency}ms)`,
+      modelName: this.modelName,
+      status: this.status,
+      heatmap: maiaRes.heatmap,
+      moves: enrichedMoves,
+      stockfish: sfRes,
+      comparison,
+      analysis: {
+        topMove: topMove?.uci,
+        commentary: comparison?.summary || '',
+        isTacticalTrap: false
+      },
+      latencyMs: totalLatency
+    };
+  }
+
+  async predictBatch(requests, abortCheck = null) {
+    if (abortCheck?.()) return null;
+    if (!requests || requests.length === 0) return [];
+
+    // Preserve monkey-patched predict() in tests
+    if (this.predict !== MaiaEngine.prototype.predict) {
+      const out = new Array(requests.length);
+      for (let i = 0; i < requests.length; i++) {
+        if (abortCheck?.()) return null;
+        const r = requests[i];
+        out[i] = await this.predict(r.fen, r.elo ?? this.targetElo, r.sfRes ?? null, abortCheck, r.history ?? null);
+      }
+      return out;
+    }
+
+    if (!this.isReady && this.initPromise) {
+      try { await this.initPromise; } catch {}
+    }
+    if (abortCheck?.()) return null;
+    if (!this.isReady) {
+      const out = new Array(requests.length);
+      for (let i = 0; i < requests.length; i++) {
+        const r = requests[i];
+        out[i] = await this.predict(r.fen, r.elo ?? this.targetElo, r.sfRes ?? null, abortCheck, r.history ?? null);
+      }
+      return out;
+    }
+
+    const tStart = performance.now();
+    const out = new Array(requests.length);
+    const missIndices = [];
+    const missItems = [];
+    const missChess = [];
+    const missKeys = [];
+
+    for (let i = 0; i < requests.length; i++) {
+      const r = requests[i];
+      const fen = r.fen;
+      const elo = r.elo ?? this.targetElo;
+      const history = r.history ?? null;
+      const sfRes = r.sfRes ?? null;
+      const cacheKey = this._buildCacheKey(fen, elo, history);
+
+      if (this.lruCache.has(cacheKey)) {
+        const cached = this.lruCache.get(cacheKey);
+        out[i] = sfRes ? this.attachStockfishResult(cached, sfRes, elo) : cached;
+        continue;
+      }
+
+      const chess = new ChessBoard(fen);
+      if (!chess.isValid) {
+        out[i] = null;
+        continue;
+      }
+      const legalMoves = chess.getLegalMoves({ includeSan: false });
+      if (legalMoves.length === 0) {
+        out[i] = {
+          isAvailable: true,
+          isMaiaReady: this.isReady,
+          isStockfishReady: this.stockfishInBrowser.isReady,
+          fen,
+          elo,
+          turn: chess.turn,
+          status: this.status,
+          backend: this.getBackend(),
+          modelName: this.getModelName(),
+          heatmap: new Float32Array(64),
+          moves: [],
+          stockfish: null,
+          comparison: null,
+          analysis: {
+            topMove: null,
+            commentary: chess.inCheck() ? '局面处于绝杀 (Checkmate)' : '局面处于逼和 (Stalemate)'
+          }
+        };
+        continue;
+      }
+
+      missIndices.push(i);
+      missItems.push({ fen, elo, history, sfRes, chessBoard: chess, targetElo: elo });
+      missChess.push(chess);
+      missKeys.push(cacheKey);
+    }
+
+    if (missIndices.length === 0) return out;
+
+    let rawResults = null;
+    if (this.worker) {
+      const reqId = ++this.workerReqId;
+      rawResults = await new Promise((resolve, reject) => {
+        this.workerPending.set(reqId, { resolve, reject });
+        this._registerAbortWatcher(reqId, abortCheck, () => {
+          this.worker?.postMessage({ type: 'abort', id: reqId });
+          this.workerPending.delete(reqId);
+          resolve(null);
+        });
+        this.worker.postMessage({
+          type: 'predictBatch',
+          id: reqId,
+          data: { items: missItems.map(m => ({ fen: m.fen, elo: m.elo, history: m.history })) }
+        });
+      });
+      this._clearAbortWatcher(reqId);
+    } else {
+      rawResults = await this.maiaInBrowser.predictBatch(
+        missItems.map(m => ({ chessBoard: m.chessBoard, targetElo: m.elo, history: m.history })),
+        abortCheck
+      );
+    }
+
+    if (!rawResults || abortCheck?.()) return null;
+
+    for (let k = 0; k < missIndices.length; k++) {
+      const maiaRes = rawResults[k];
+      if (!maiaRes) continue;
+      const r = missItems[k];
+      const formatted = this._formatPrediction(r.fen, r.elo, missChess[k], maiaRes, r.sfRes, tStart);
+      if (this.lruCache.size >= this.MAX_CACHE_SIZE) {
+        this.lruCache.delete(this.lruCache.keys().next().value);
+      }
+      this.lruCache.set(missKeys[k], formatted);
+      out[missIndices[k]] = formatted;
+    }
+
+    return out;
+  }
+
+  /**
+   * Evaluates position using both Maia 3 and Stockfish
+   * Supports both FEN-only and real history sequence modes.
+   */
+  async predict(fen, elo = this.targetElo, sfRes = null, abortCheck = null, history = null) {
+    if (abortCheck?.()) return null;
+    const cacheKey = this._buildCacheKey(fen, elo, history);
 
     if (this.lruCache.has(cacheKey)) {
       const cached = this.lruCache.get(cacheKey);
@@ -401,7 +607,7 @@ export class MaiaEngine {
       console.warn(`[Maia Engine] Invalid FEN rejected: "${fen}"`);
       return null;
     }
-    const legalMoves = chess.getLegalMoves();
+    const legalMoves = chess.getLegalMoves({ includeSan: false });
 
     if (legalMoves.length === 0) {
       return {
@@ -465,66 +671,26 @@ export class MaiaEngine {
     let maiaRes = null;
     if (this.worker) {
       const reqId = ++this.workerReqId;
-      const p = new Promise((resolve, reject) => {
+      maiaRes = await new Promise((resolve, reject) => {
         this.workerPending.set(reqId, { resolve, reject });
+        this._registerAbortWatcher(reqId, abortCheck, () => {
+          this.worker?.postMessage({ type: 'abort', id: reqId });
+          this.workerPending.delete(reqId);
+          resolve(null);
+        });
         this.worker.postMessage({
           type: 'predict',
           id: reqId,
           data: { fen, elo, history }
         });
       });
-
-      if (abortCheck) {
-        let checkTimer = null;
-        const abortWatcher = new Promise((resolve) => {
-          checkTimer = setInterval(() => {
-            if (abortCheck()) {
-              clearInterval(checkTimer);
-              this.worker?.postMessage({ type: 'abort', id: reqId });
-              this.workerPending.delete(reqId);
-              resolve(null);
-            }
-          }, 20);
-        });
-        try { maiaRes = await Promise.race([p, abortWatcher]); }
-        finally { clearInterval(checkTimer); }
-      } else {
-        maiaRes = await p;
-      }
+      this._clearAbortWatcher(reqId);
     } else {
       maiaRes = await this.maiaInBrowser.predict(chess, elo, abortCheck, history);
     }
     if (!maiaRes || abortCheck?.()) return null;
 
-    // 4. Human vs Stockfish Comparative Insight
-    const topMove = maiaRes.moves[0] || null;
-    const comparison = this.buildComparison(topMove, sfRes, elo);
-    const enrichedMoves = this.enrichMovesWithDelta(maiaRes.moves, sfRes);
-
-    const totalLatency = Math.round(performance.now() - tStart);
-
-    const result = {
-      isAvailable: true,
-      isMaiaReady: true,
-      isStockfishReady: this.stockfishInBrowser.isReady,
-      fen,
-      elo,
-      turn: chess.turn,
-      backend: `${this.backendName} (${totalLatency}ms)`,
-      modelName: this.modelName,
-      status: this.status,
-      heatmap: maiaRes.heatmap,
-      moves: enrichedMoves,
-      stockfish: sfRes,
-      comparison,
-      analysis: {
-        topMove: topMove?.uci,
-        commentary: comparison?.summary || '',
-        // A disagreement alone provides no evidence of a tactical trap.
-        isTacticalTrap: false
-      },
-      latencyMs: totalLatency
-    };
+    const result = this._formatPrediction(fen, elo, chess, maiaRes, sfRes, tStart);
 
     if (this.lruCache.size >= this.MAX_CACHE_SIZE) {
       const firstKey = this.lruCache.keys().next().value;

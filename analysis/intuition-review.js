@@ -94,18 +94,43 @@ export class IntuitionReview {
       if (!maia.isReady) await maia.initialize();
       if (!active() || !maia.isReady) return;
       const positions = GameAnalyzer.buildPositionChain(moves);
-      for (let j = 0; j < positions.length - 1; j++) {
+      const canBatch = typeof maia.predictBatch === 'function' && maia.predict === MaiaEngine.prototype.predict;
+      const chunkSize = canBatch ? (maia.maiaInBrowser?.backend === 'webgpu' ? 16 : 8) : 1;
+      for (let start = 0; start < positions.length - 1; start += chunkSize) {
         if (!active()) return;
         while (active() && (app.positionAnalysis.foregroundBusy || app.practice?.active || app.isPlaying)) {
           await new Promise(resolve => setTimeout(resolve, 100));
         }
         if (!active()) return;
-        const fenBefore = positions[j].fen;
-        const historyFens = positions.slice(Math.max(0, j - 7), j).map(p => p.fen);
-        const key = `${maia.modelKey}|${elo}|${fenBefore}|${historyFens.join(';')}`;
-        if (this.predictions.has(key)) continue;
-        const res = await app.positionAnalysis.predictMaia(maia, fenBefore, elo, null, () => !active(), historyFens, 2);
-        if (active() && res?.moves?.length) this.predictions.set(key, res);
+        const end = Math.min(positions.length - 1, start + chunkSize);
+        if (canBatch) {
+          const reqs = [];
+          const keys = [];
+          for (let j = start; j < end; j++) {
+            const fenBefore = positions[j].fen;
+            const historyFens = positions.slice(Math.max(0, j - 7), j).map(p => p.fen);
+            const key = `${maia.modelKey}|${elo}|${fenBefore}|${historyFens.join(';')}`;
+            if (!this.predictions.has(key)) {
+              reqs.push({ fen: fenBefore, elo, history: historyFens });
+              keys.push(key);
+            }
+          }
+          if (reqs.length) {
+            const results = await maia.predictBatch(reqs, () => !active());
+            if (active() && results) {
+              for (let k = 0; k < results.length; k++) {
+                if (results[k]?.moves?.length) this.predictions.set(keys[k], results[k]);
+              }
+            }
+          }
+        } else {
+          const fenBefore = positions[start].fen;
+          const historyFens = positions.slice(Math.max(0, start - 7), start).map(p => p.fen);
+          const key = `${maia.modelKey}|${elo}|${fenBefore}|${historyFens.join(';')}`;
+          if (this.predictions.has(key)) continue;
+          const res = await app.positionAnalysis.predictMaia(maia, fenBefore, elo, null, () => !active(), historyFens, 2);
+          if (active() && res?.moves?.length) this.predictions.set(key, res);
+        }
       }
     } catch (error) {
       console.debug('[Studio] Maia prewarm skipped:', error?.message || error);
@@ -142,6 +167,7 @@ export class IntuitionReview {
     const facade = {
       get isReady() { return maia.isReady; },
       get modelKey() { return maia.modelKey; },
+      get maiaInBrowser() { return maia.maiaInBrowser; },
       initialize: () => maia.initialize(),
       async predict(fen, rating, sf, invalid, history) {
         const key = `${maia.modelKey}|${rating}|${fen}|${history.join(';')}`;
@@ -149,7 +175,34 @@ export class IntuitionReview {
         const result = await app.positionAnalysis.predictMaia(maia, fen, rating, sf, () => !current() || invalid(), history, 2);
         if (current() && !invalid() && result?.moves?.length) predictions.set(key, result);
         return result;
-      }
+      },
+      ...(typeof maia.predictBatch === 'function' && maia.predict === MaiaEngine.prototype.predict ? {
+        async predictBatch(reqs, invalid) {
+          const out = new Array(reqs.length);
+          const misses = [];
+          const missIndices = [];
+          const missKeys = [];
+          for (let i = 0; i < reqs.length; i++) {
+            const r = reqs[i];
+            const key = `${maia.modelKey}|${r.elo}|${r.fen}|${(r.history || []).join(';')}`;
+            if (predictions.has(key)) out[i] = predictions.get(key);
+            else {
+              misses.push(r);
+              missIndices.push(i);
+              missKeys.push(key);
+            }
+          }
+          if (misses.length) {
+            const res = await maia.predictBatch(misses, () => !current() || invalid());
+            if (!res || !current() || invalid()) return null;
+            for (let k = 0; k < res.length; k++) {
+              out[missIndices[k]] = res[k];
+              if (res[k]?.moves?.length) predictions.set(missKeys[k], res[k]);
+            }
+          }
+          return out;
+        }
+      } : {})
     };
     const analyzer = this.analyzer = new GameAnalyzer(this.engine, facade);
     try {

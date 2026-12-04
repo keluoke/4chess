@@ -18,6 +18,7 @@ export class BoardDetector {
     this.orientation = 'white';
     this.observer = null;
     this.debounceTimer = null;
+    this._replayCache = { sans: [], fens: [], turns: [] };
 
     this.detectPlatform();
   }
@@ -44,12 +45,14 @@ export class BoardDetector {
   }
 
   findBoard() {
+    const prevBoard = this.boardEl;
     if (this.platform === 'lichess') {
       const cgBoard = document.querySelector('.main-board cg-board') || document.querySelector('cg-board');
       const cgWrap = cgBoard?.closest('.cg-wrap') || cgBoard?.parentElement;
       if (cgBoard && cgWrap) {
         this.boardEl = cgBoard;
         this.containerEl = cgWrap;
+        if (prevBoard !== this.boardEl) this._replayCache = { sans: [], fens: [], turns: [] };
         return true;
       }
     } else if (this.platform === 'chesscom') {
@@ -60,10 +63,12 @@ export class BoardDetector {
       if (board) {
         this.boardEl = board;
         this.containerEl = board;
+        if (prevBoard !== this.boardEl) this._replayCache = { sans: [], fens: [], turns: [] };
         return true;
       }
     }
     this.boardEl = this.containerEl = null;
+    this._replayCache = { sans: [], fens: [], turns: [] };
     return false;
   }
 
@@ -169,15 +174,14 @@ export class BoardDetector {
     // Move 1... (Black, idx 1): 2 moves played -> White's turn to move ('w')
     const activeTurn = (activeIdx % 2 === 0) ? 'b' : 'w';
 
-    // Replay moves to get accurate FEN
-    const chess = new ChessBoard();
-    let replaySuccess = true;
-
+    const sans = [];
     for (let i = 0; i <= activeIdx; i++) {
       const el = moveEls[i];
       const rawText = el.textContent.replace(/\d+[\.\s]+/g, '').trim();
-      if (!rawText) continue;
-
+      if (!rawText) {
+        sans.push('');
+        continue;
+      }
       let san = rawText.split(/\s+/)[0];
 
       // Figurine / Piece Icon recovery (Chess.com uses SVG/font icons instead of letter prefixes)
@@ -194,6 +198,39 @@ export class BoardDetector {
         else if (cls.includes('king')) prefix = 'K';
         if (prefix) san = prefix + san;
       }
+      sans.push(san);
+    }
+
+    const cache = this._replayCache;
+    let prefixLen = 0;
+    const maxPrefix = Math.min(cache.sans.length, sans.length);
+    while (prefixLen < maxPrefix && cache.sans[prefixLen] === sans[prefixLen]) {
+      prefixLen++;
+    }
+
+    if (prefixLen === sans.length && prefixLen > 0) {
+      return {
+        fen: cache.fens[activeIdx],
+        turn: cache.turns[activeIdx]
+      };
+    }
+
+    cache.sans.length = prefixLen;
+    cache.fens.length = prefixLen;
+    cache.turns.length = prefixLen;
+
+    // Replay only the uncached suffix
+    const chess = prefixLen > 0 ? new ChessBoard(cache.fens[prefixLen - 1]) : new ChessBoard();
+    let replaySuccess = true;
+
+    for (let i = prefixLen; i <= activeIdx; i++) {
+      const san = sans[i];
+      if (!san) {
+        cache.sans.push('');
+        cache.fens.push(chess.getFen());
+        cache.turns.push(chess.turn);
+        continue;
+      }
 
       // SAN is case-sensitive: Bxc3 (bishop) and bxc3 (pawn) are different moves.
       const cleanSan = san.replace(/[+#?!]/g, '');
@@ -205,6 +242,9 @@ export class BoardDetector {
 
       if (matched) {
         chess.makeMove(matched);
+        cache.sans.push(san);
+        cache.fens.push(chess.getFen());
+        cache.turns.push(chess.turn);
       } else {
         replaySuccess = false;
         break;

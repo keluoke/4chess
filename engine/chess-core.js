@@ -4,6 +4,52 @@
  * Zero external dependencies.
  */
 
+const PIECES = {
+  P: { color: 'w', type: 'p' },
+  N: { color: 'w', type: 'n' },
+  B: { color: 'w', type: 'b' },
+  R: { color: 'w', type: 'r' },
+  Q: { color: 'w', type: 'q' },
+  K: { color: 'w', type: 'k' },
+  p: { color: 'b', type: 'p' },
+  n: { color: 'b', type: 'n' },
+  b: { color: 'b', type: 'b' },
+  r: { color: 'b', type: 'r' },
+  q: { color: 'b', type: 'q' },
+  k: { color: 'b', type: 'k' }
+};
+
+const PIECE_BY_COLOR = {
+  w: { p: PIECES.P, n: PIECES.N, b: PIECES.B, r: PIECES.R, q: PIECES.Q, k: PIECES.K },
+  b: { p: PIECES.p, n: PIECES.n, b: PIECES.b, r: PIECES.r, q: PIECES.q, k: PIECES.k }
+};
+
+const KNIGHT_DELTAS = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+const KING_DELTAS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const DIAG_DELTAS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+const STRAIGHT_DELTAS = [[-1, 0], [0, -1], [0, 1], [1, 0]];
+const PROMO_TYPES = ['q', 'r', 'b', 'n'];
+
+const KNIGHT_TARGETS = Array.from({ length: 64 }, (_, sq) => {
+  const r = sq >> 3, f = sq & 7;
+  const targets = [];
+  for (const [dr, df] of KNIGHT_DELTAS) {
+    const nr = r + dr, nf = f + df;
+    if (nr >= 0 && nr < 8 && nf >= 0 && nf < 8) targets.push((nr << 3) | nf);
+  }
+  return Uint8Array.from(targets);
+});
+
+const KING_TARGETS = Array.from({ length: 64 }, (_, sq) => {
+  const r = sq >> 3, f = sq & 7;
+  const targets = [];
+  for (const [dr, df] of KING_DELTAS) {
+    const nr = r + dr, nf = f + df;
+    if (nr >= 0 && nr < 8 && nf >= 0 && nf < 8) targets.push((nr << 3) | nf);
+  }
+  return Uint8Array.from(targets);
+});
+
 export class ChessBoard {
   static SQUARES = [
     'a1', 'b1', 'c1', 'd1', 'e1', 'f1', 'g1', 'h1',
@@ -25,6 +71,8 @@ export class ChessBoard {
     this.epSquare = null;
     this.halfMoves = 0;
     this.fullMoves = 1;
+    this.whiteKingIdx = -1;
+    this.blackKingIdx = -1;
     this.history = [];
     this.isValid = this.load(fen);
   }
@@ -67,17 +115,18 @@ export class ChessBoard {
     for (let r = 7; r >= 0; r--) {
       const row = rows[7 - r];
       let f = 0;
-      for (const char of row) {
-        if (/^[1-8]$/.test(char)) {
-          f += parseInt(char, 10);
+      for (let ci = 0; ci < row.length; ci++) {
+        const code = row.charCodeAt(ci);
+        if (code >= 49 && code <= 56) {
+          f += code - 48;
           if (f > 8) return false; // Rank exceeds 8 squares!
-        } else if (/^[pnbrqkPNBRQK]$/.test(char)) {
+        } else {
+          const piece = PIECES[row[ci]];
+          if (!piece) return false;
           if (f >= 8) return false; // Rank exceeds 8 squares!
-          const color = char === char.toUpperCase() ? 'w' : 'b';
-          const type = char.toLowerCase();
-          const idx = r * 8 + f;
-          if (type === 'k') {
-            if (color === 'w') {
+          const idx = (r << 3) | f;
+          if (piece.type === 'k') {
+            if (piece.color === 'w') {
               whiteKings++;
               whiteKingIdx = idx;
             } else {
@@ -85,14 +134,11 @@ export class ChessBoard {
               blackKingIdx = idx;
             }
           }
-          if (type === 'p' && (r === 0 || r === 7)) {
+          if (piece.type === 'p' && (r === 0 || r === 7)) {
             return false; // Pawns cannot be on rank 1 or 8
           }
-          tempBoard[idx] = { color, type };
+          tempBoard[idx] = piece;
           f++;
-        } else {
-          // Illegal character (e.g. 'Z', '0', punctuation)
-          return false;
         }
       }
       if (f !== 8) {
@@ -179,6 +225,8 @@ export class ChessBoard {
     this.epSquare = epSquare;
     this.halfMoves = halfMoves;
     this.fullMoves = fullMoves;
+    this.whiteKingIdx = whiteKingIdx;
+    this.blackKingIdx = blackKingIdx;
     return true;
   }
 
@@ -223,88 +271,65 @@ export class ChessBoard {
   }
 
   isSquareAttacked(sqIdx, attackerColor) {
-    const f = sqIdx % 8;
-    const r = Math.floor(sqIdx / 8);
+    const board = this.board;
+    const f = sqIdx & 7;
+    const r = sqIdx >> 3;
 
     // Pawns
-    const pStep = attackerColor === 'w' ? -1 : 1;
-    const pawnRank = r + pStep;
+    const pawnRank = r + (attackerColor === 'w' ? -1 : 1);
     if (pawnRank >= 0 && pawnRank < 8) {
+      const base = pawnRank << 3;
       if (f > 0) {
-        const p = this.board[pawnRank * 8 + (f - 1)];
+        const p = board[base + f - 1];
         if (p && p.color === attackerColor && p.type === 'p') return true;
       }
       if (f < 7) {
-        const p = this.board[pawnRank * 8 + (f + 1)];
+        const p = board[base + f + 1];
         if (p && p.color === attackerColor && p.type === 'p') return true;
       }
     }
 
     // Knights
-    const knightOffsets = [-17, -15, -10, -6, 6, 10, 15, 17];
-    for (const offset of knightOffsets) {
-      const target = sqIdx + offset;
-      if (target >= 0 && target < 64) {
-        const tf = target % 8;
-        const tr = Math.floor(target / 8);
-        if (Math.abs(tf - f) <= 2 && Math.abs(tr - r) <= 2) {
-          const p = this.board[target];
-          if (p && p.color === attackerColor && p.type === 'n') return true;
-        }
-      }
+    const nTargets = KNIGHT_TARGETS[sqIdx];
+    for (let i = 0; i < nTargets.length; i++) {
+      const p = board[nTargets[i]];
+      if (p && p.color === attackerColor && p.type === 'n') return true;
     }
 
     // Kings
-    const kingOffsets = [-9, -8, -7, -1, 1, 7, 8, 9];
-    for (const offset of kingOffsets) {
-      const target = sqIdx + offset;
-      if (target >= 0 && target < 64) {
-        const tf = target % 8;
-        const tr = Math.floor(target / 8);
-        if (Math.abs(tf - f) <= 1 && Math.abs(tr - r) <= 1) {
-          const p = this.board[target];
-          if (p && p.color === attackerColor && p.type === 'k') return true;
-        }
-      }
+    const kTargets = KING_TARGETS[sqIdx];
+    for (let i = 0; i < kTargets.length; i++) {
+      const p = board[kTargets[i]];
+      if (p && p.color === attackerColor && p.type === 'k') return true;
     }
 
     // Sliders: Bishops/Queens (diagonals)
-    const diagDirs = [-9, -7, 7, 9];
-    for (const dir of diagDirs) {
-      let cur = sqIdx;
-      while (true) {
-        const cf = cur % 8;
-        const cr = Math.floor(cur / 8);
-        cur += dir;
-        if (cur < 0 || cur >= 64) break;
-        const nf = cur % 8;
-        const nr = Math.floor(cur / 8);
-        if (Math.abs(nf - cf) !== 1 || Math.abs(nr - cr) !== 1) break;
-        const p = this.board[cur];
+    for (let d = 0; d < 4; d++) {
+      const dr = DIAG_DELTAS[d][0], df = DIAG_DELTAS[d][1];
+      let cr = r + dr, cf = f + df;
+      while (cr >= 0 && cr < 8 && cf >= 0 && cf < 8) {
+        const p = board[(cr << 3) | cf];
         if (p) {
           if (p.color === attackerColor && (p.type === 'b' || p.type === 'q')) return true;
           break;
         }
+        cr += dr;
+        cf += df;
       }
     }
 
     // Sliders: Rooks/Queens (straights)
-    const straightDirs = [-8, -1, 1, 8];
-    for (const dir of straightDirs) {
-      let cur = sqIdx;
-      while (true) {
-        const cf = cur % 8;
-        const cr = Math.floor(cur / 8);
-        cur += dir;
-        if (cur < 0 || cur >= 64) break;
-        const nf = cur % 8;
-        const nr = Math.floor(cur / 8);
-        if (Math.abs(nf - cf) + Math.abs(nr - cr) !== 1) break;
-        const p = this.board[cur];
+    for (let d = 0; d < 4; d++) {
+      const dr = STRAIGHT_DELTAS[d][0], df = STRAIGHT_DELTAS[d][1];
+      let cr = r + dr, cf = f + df;
+      while (cr >= 0 && cr < 8 && cf >= 0 && cf < 8) {
+        const p = board[(cr << 3) | cf];
         if (p) {
           if (p.color === attackerColor && (p.type === 'r' || p.type === 'q')) return true;
           break;
         }
+        cr += dr;
+        cf += df;
       }
     }
 
@@ -312,17 +337,22 @@ export class ChessBoard {
   }
 
   inCheck(color = this.turn) {
-    let kingIdx = -1;
-    for (let i = 0; i < 64; i++) {
-      const p = this.board[i];
-      if (p && p.color === color && p.type === 'k') {
-        kingIdx = i;
-        break;
+    let kingIdx = color === 'w' ? this.whiteKingIdx : this.blackKingIdx;
+    const kPiece = kingIdx >= 0 && kingIdx < 64 ? this.board[kingIdx] : null;
+    if (!kPiece || kPiece.color !== color || kPiece.type !== 'k') {
+      kingIdx = -1;
+      for (let i = 0; i < 64; i++) {
+        const p = this.board[i];
+        if (p && p.color === color && p.type === 'k') {
+          kingIdx = i;
+          break;
+        }
       }
+      if (color === 'w') this.whiteKingIdx = kingIdx;
+      else this.blackKingIdx = kingIdx;
     }
     if (kingIdx === -1) return false;
-    const opponent = color === 'w' ? 'b' : 'w';
-    return this.isSquareAttacked(kingIdx, opponent);
+    return this.isSquareAttacked(kingIdx, color === 'w' ? 'b' : 'w');
   }
 
   isCheck(color = this.turn) {
@@ -390,33 +420,21 @@ export class ChessBoard {
           }
         }
       } else if (p.type === 'n') {
-        const knightOffsets = [-17, -15, -10, -6, 6, 10, 15, 17];
-        for (const offset of knightOffsets) {
-          const target = idx + offset;
-          if (target >= 0 && target < 64) {
-            const tf = target % 8;
-            const tr = Math.floor(target / 8);
-            if (Math.abs(tf - f) <= 2 && Math.abs(tr - r) <= 2) {
-              const destPiece = this.board[target];
-              if (!destPiece || destPiece.color === enemyColor) {
-                moves.push({ from: idx, to: target, piece: p, captured: destPiece || null });
-              }
-            }
+        const nTargets = KNIGHT_TARGETS[idx];
+        for (let i = 0; i < nTargets.length; i++) {
+          const target = nTargets[i];
+          const destPiece = this.board[target];
+          if (!destPiece || destPiece.color === enemyColor) {
+            moves.push({ from: idx, to: target, piece: p, captured: destPiece || null });
           }
         }
       } else if (p.type === 'k') {
-        const kingOffsets = [-9, -8, -7, -1, 1, 7, 8, 9];
-        for (const offset of kingOffsets) {
-          const target = idx + offset;
-          if (target >= 0 && target < 64) {
-            const tf = target % 8;
-            const tr = Math.floor(target / 8);
-            if (Math.abs(tf - f) <= 1 && Math.abs(tr - r) <= 1) {
-              const destPiece = this.board[target];
-              if (!destPiece || destPiece.color === enemyColor) {
-                moves.push({ from: idx, to: target, piece: p, captured: destPiece || null });
-              }
-            }
+        const kTargets = KING_TARGETS[idx];
+        for (let i = 0; i < kTargets.length; i++) {
+          const target = kTargets[i];
+          const destPiece = this.board[target];
+          if (!destPiece || destPiece.color === enemyColor) {
+            moves.push({ from: idx, to: target, piece: p, captured: destPiece || null });
           }
         }
 
@@ -450,32 +468,43 @@ export class ChessBoard {
         }
       } else {
         // Rays for Bishop, Rook, Queen
-        const dirs = [];
-        if (p.type === 'b' || p.type === 'q') dirs.push(-9, -7, 7, 9);
-        if (p.type === 'r' || p.type === 'q') dirs.push(-8, -1, 1, 8);
-
-        for (const dir of dirs) {
-          let cur = idx;
-          while (true) {
-            const cf = cur % 8;
-            const cr = Math.floor(cur / 8);
-            cur += dir;
-            if (cur < 0 || cur >= 64) break;
-            const nf = cur % 8;
-            const nr = Math.floor(cur / 8);
-
-            const isDiag = Math.abs(dir) === 7 || Math.abs(dir) === 9;
-            if (isDiag && (Math.abs(nf - cf) !== 1 || Math.abs(nr - cr) !== 1)) break;
-            if (!isDiag && (Math.abs(nf - cf) + Math.abs(nr - cr) !== 1)) break;
-
-            const destPiece = this.board[cur];
-            if (!destPiece) {
-              moves.push({ from: idx, to: cur, piece: p });
-            } else {
-              if (destPiece.color === enemyColor) {
-                moves.push({ from: idx, to: cur, piece: p, captured: destPiece });
+        if (p.type === 'b' || p.type === 'q') {
+          for (let d = 0; d < 4; d++) {
+            const dr = DIAG_DELTAS[d][0], df = DIAG_DELTAS[d][1];
+            let cr = r + dr, cf = f + df;
+            while (cr >= 0 && cr < 8 && cf >= 0 && cf < 8) {
+              const cur = (cr << 3) | cf;
+              const destPiece = this.board[cur];
+              if (!destPiece) {
+                moves.push({ from: idx, to: cur, piece: p });
+              } else {
+                if (destPiece.color === enemyColor) {
+                  moves.push({ from: idx, to: cur, piece: p, captured: destPiece });
+                }
+                break;
               }
-              break;
+              cr += dr;
+              cf += df;
+            }
+          }
+        }
+        if (p.type === 'r' || p.type === 'q') {
+          for (let d = 0; d < 4; d++) {
+            const dr = STRAIGHT_DELTAS[d][0], df = STRAIGHT_DELTAS[d][1];
+            let cr = r + dr, cf = f + df;
+            while (cr >= 0 && cr < 8 && cf >= 0 && cf < 8) {
+              const cur = (cr << 3) | cf;
+              const destPiece = this.board[cur];
+              if (!destPiece) {
+                moves.push({ from: idx, to: cur, piece: p });
+              } else {
+                if (destPiece.color === enemyColor) {
+                  moves.push({ from: idx, to: cur, piece: p, captured: destPiece });
+                }
+                break;
+              }
+              cr += dr;
+              cf += df;
             }
           }
         }
@@ -486,17 +515,37 @@ export class ChessBoard {
   }
 
   makeMove(move) {
+    const p = this.board[move.from];
+    const capturedPiece = this.board[move.to];
+    let epCaptureIdx = -1;
+    let epCapturedPiece = null;
+    if (move.enPassant) {
+      epCaptureIdx = this.turn === 'w' ? move.to - 8 : move.to + 8;
+      epCapturedPiece = this.board[epCaptureIdx];
+      this.board[epCaptureIdx] = null;
+    }
+
     const savedState = {
-      board: [...this.board],
-      turn: this.turn,
-      castling: { ...this.castling },
+      from: move.from,
+      to: move.to,
+      movedPiece: p,
+      capturedPiece,
+      epCaptureIdx,
+      epCapturedPiece,
+      castling: move.castling || null,
+      castlingK: this.castling.K,
+      castlingQ: this.castling.Q,
+      castlingk: this.castling.k,
+      castlingq: this.castling.q,
       epSquare: this.epSquare,
       halfMoves: this.halfMoves,
-      fullMoves: this.fullMoves
+      fullMoves: this.fullMoves,
+      turn: this.turn,
+      whiteKingIdx: this.whiteKingIdx,
+      blackKingIdx: this.blackKingIdx
     };
 
-    const p = this.board[move.from];
-    const isCapture = !!move.capture || !!this.board[move.to] || !!move.enPassant;
+    const isCapture = !!move.capture || !!capturedPiece || !!move.enPassant;
     this.board[move.from] = null;
 
     // Update 50-move half-move clock (reset on pawn moves and captures)
@@ -506,15 +555,9 @@ export class ChessBoard {
       this.halfMoves++;
     }
 
-    // Handle En Passant capture
-    if (move.enPassant) {
-      const epCaptureIdx = this.turn === 'w' ? move.to - 8 : move.to + 8;
-      this.board[epCaptureIdx] = null;
-    }
-
     // Set piece on target square (with promotion if applicable)
     if (move.promo) {
-      this.board[move.to] = { color: this.turn, type: move.promo };
+      this.board[move.to] = PIECE_BY_COLOR[this.turn][move.promo];
     } else {
       this.board[move.to] = p;
     }
@@ -522,31 +565,33 @@ export class ChessBoard {
     // Handle castling rook movement
     if (move.castling === 'K') {
       this.board[7] = null;
-      this.board[5] = { color: 'w', type: 'r' };
+      this.board[5] = PIECES.R;
     } else if (move.castling === 'Q') {
       this.board[0] = null;
-      this.board[3] = { color: 'w', type: 'r' };
+      this.board[3] = PIECES.R;
     } else if (move.castling === 'k') {
       this.board[63] = null;
-      this.board[61] = { color: 'b', type: 'r' };
+      this.board[61] = PIECES.r;
     } else if (move.castling === 'q') {
       this.board[56] = null;
-      this.board[59] = { color: 'b', type: 'r' };
+      this.board[59] = PIECES.r;
     }
 
     // Update En Passant square
     if (p.type === 'p' && Math.abs(move.to - move.from) === 16) {
-      this.epSquare = (move.from + move.to) / 2;
+      this.epSquare = (move.from + move.to) >> 1;
     } else {
       this.epSquare = null;
     }
 
-    // Update Castling rights
+    // Update King index & Castling rights
     if (p.type === 'k') {
       if (this.turn === 'w') {
+        this.whiteKingIdx = move.to;
         this.castling.K = false;
         this.castling.Q = false;
       } else {
+        this.blackKingIdx = move.to;
         this.castling.k = false;
         this.castling.q = false;
       }
@@ -569,20 +614,56 @@ export class ChessBoard {
   }
 
   undoMove(savedState) {
-    this.board = savedState.board;
+    const board = this.board;
+    board[savedState.from] = savedState.movedPiece;
+    board[savedState.to] = savedState.capturedPiece;
+    if (savedState.epCaptureIdx !== -1) {
+      board[savedState.epCaptureIdx] = savedState.epCapturedPiece;
+    }
+    if (savedState.castling === 'K') {
+      board[5] = null;
+      board[7] = PIECES.R;
+    } else if (savedState.castling === 'Q') {
+      board[3] = null;
+      board[0] = PIECES.R;
+    } else if (savedState.castling === 'k') {
+      board[61] = null;
+      board[63] = PIECES.r;
+    } else if (savedState.castling === 'q') {
+      board[59] = null;
+      board[56] = PIECES.r;
+    }
     this.turn = savedState.turn;
-    this.castling = savedState.castling;
+    this.castling.K = savedState.castlingK;
+    this.castling.Q = savedState.castlingQ;
+    this.castling.k = savedState.castlingk;
+    this.castling.q = savedState.castlingq;
     this.epSquare = savedState.epSquare;
     this.halfMoves = savedState.halfMoves;
     this.fullMoves = savedState.fullMoves;
+    this.whiteKingIdx = savedState.whiteKingIdx;
+    this.blackKingIdx = savedState.blackKingIdx;
   }
 
-  getLegalMoves() {
+  hasAnyLegalMove() {
+    const pseudo = this.generatePseudoLegalMoves();
+    const movingColor = this.turn;
+    for (let i = 0; i < pseudo.length; i++) {
+      const state = this.makeMove(pseudo[i]);
+      const ok = !this.inCheck(movingColor);
+      this.undoMove(state);
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  getLegalMoves({ includeSan = true } = {}) {
     const pseudo = this.generatePseudoLegalMoves();
     const legal = [];
     const movingColor = this.turn;
 
-    for (const move of pseudo) {
+    for (let i = 0; i < pseudo.length; i++) {
+      const move = pseudo[i];
       const state = this.makeMove(move);
       if (!this.inCheck(movingColor)) {
         legal.push(move);
@@ -591,11 +672,14 @@ export class ChessBoard {
     }
 
     // Attach UCI, SAN, and algebraic squares
-    for (const move of legal) {
-      move.fromSq = ChessBoard.indexToSquare(move.from);
-      move.toSq = ChessBoard.indexToSquare(move.to);
+    for (let i = 0; i < legal.length; i++) {
+      const move = legal[i];
+      move.fromSq = ChessBoard.SQUARES[move.from];
+      move.toSq = ChessBoard.SQUARES[move.to];
       move.uci = move.fromSq + move.toSq + (move.promo || '');
-      move.san = this.moveToSan(move, legal);
+      if (includeSan) {
+        move.san = this.moveToSan(move, legal);
+      }
     }
     return legal;
   }
@@ -641,8 +725,7 @@ export class ChessBoard {
     // Check / Checkmate detection
     const state = this.makeMove(move);
     if (this.inCheck(this.turn)) {
-      const nextLegal = this.getLegalMoves();
-      san += nextLegal.length === 0 ? '#' : '+';
+      san += this.hasAnyLegalMove() ? '+' : '#';
     }
     this.undoMove(state);
 

@@ -148,6 +148,33 @@ async function verifyParity(label, buffer) {
   }
   assert(maxProbDiff < 1e-5, `${label}: maxProbDiff=${maxProbDiff} exceeded 1e-5`);
   assert(maxHeatDiff < 2e-3, `${label}: maxHeatDiff=${maxHeatDiff} exceeded 2e-3`);
+
+  // Verify predictBatch parity (different boards + same-board multi-Elo)
+  const batchRes = await wasm.predictBatch([
+    { chessBoard: b1, targetElo: 1900, history: null },
+    { chessBoard: b2, targetElo: 1900, history },
+    { chessBoard: b1, targetElo: 1500, history: null }
+  ]);
+  const rJs1 = await js.predict(b1, 1900, null, null);
+  const rJs2 = await js.predict(b2, 1900, null, history);
+  const rJs3 = await js.predict(b1, 1500, null, null);
+  for (const [rJ, rW] of [[rJs1, batchRes[0]], [rJs2, batchRes[1]], [rJs3, batchRes[2]]]) {
+    const wMap = new Map(rW.moves.map(m => [m.uci, m.rawProb]));
+    for (const m of rJ.moves) {
+      maxProbDiff = Math.max(maxProbDiff, Math.abs(m.rawProb - wMap.get(m.uci)));
+    }
+  }
+  const sameBoardBatch = await wasm.predictBatch([
+    { chessBoard: b1, targetElo: 1500, history: null },
+    { chessBoard: b1, targetElo: 1900, history: null }
+  ]);
+  for (const [rJ, rW] of [[rJs3, sameBoardBatch[0]], [rJs1, sameBoardBatch[1]]]) {
+    const wMap = new Map(rW.moves.map(m => [m.uci, m.rawProb]));
+    for (const m of rJ.moves) {
+      maxProbDiff = Math.max(maxProbDiff, Math.abs(m.rawProb - wMap.get(m.uci)));
+    }
+  }
+  assert(maxProbDiff < 1e-5, `${label} batch: maxProbDiff=${maxProbDiff} exceeded 1e-5`);
   console.log(`PASS parity [${label}]: maxProbDiff=${maxProbDiff.toExponential(2)}, maxHeatDiff=${maxHeatDiff.toExponential(2)}`);
   return { js, wasm };
 }

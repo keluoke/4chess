@@ -98,6 +98,46 @@ self.onmessage = async (e) => {
       break;
     }
 
+    case 'predictBatch': {
+      activeRequestId = id;
+      const { items } = data || {};
+      try {
+        const mapped = (items || []).map(item => ({
+          chessBoard: new ChessBoard(item.fen),
+          targetElo: item.elo,
+          history: item.history
+        }));
+        if (mapped.some(m => !m.chessBoard.isValid)) {
+          self.postMessage({
+            type: 'predictBatch_result',
+            id,
+            results: null,
+            error: 'Invalid FEN'
+          });
+          return;
+        }
+        const abortCheck = () => id !== activeRequestId;
+        const results = await engine.predictBatch(mapped, abortCheck);
+        if (id !== activeRequestId) return;
+        const transfers = [];
+        const payload = (results || []).map(res => {
+          if (res?.heatmap?.buffer) transfers.push(res.heatmap.buffer);
+          return res ? { moves: res.moves, heatmap: res.heatmap, latencyMs: res.latencyMs } : null;
+        });
+        self.postMessage({ type: 'predictBatch_result', id, results: payload }, transfers);
+      } catch (err) {
+        if (id === activeRequestId) {
+          self.postMessage({
+            type: 'predictBatch_result',
+            id,
+            results: null,
+            error: err?.message || String(err)
+          });
+        }
+      }
+      break;
+    }
+
     case 'abort': {
       if (id === activeRequestId) {
         activeRequestId = 0;

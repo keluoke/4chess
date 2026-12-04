@@ -851,7 +851,7 @@
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=20261201-team-r4').catch((e) => {
+        navigator.serviceWorker.register('sw.js?v=20261204-perf10x').catch((e) => {
           console.debug('[PWA] SW register skipped:', e);
         });
       });

@@ -416,6 +416,7 @@ export class GameAnalyzer {
     for (let i = 0; i < moves.length; i++) {
       const mItem = moves[i];
       const legals = chess.getLegalMoves();
+      positions[i].legalMovesCount = legals.length;
       // SAN is case-sensitive: Bxc3 (bishop) and bxc3 (pawn) are different moves.
       const cleanSan = mItem.san.replace(/[+#?!]/g, '');
       const matched = legals.find(m => {
@@ -758,7 +759,8 @@ export class GameAnalyzer {
       waitForTurn = null,
       reviewMode = null,
       concurrency = 1,
-      createWorker = null
+      createWorker = null,
+      workerPool = null
     } = options;
 
     const engineGameKey = GameAnalyzer.getGameKey(moves, { depth, elo: 0, engineKey: this.stockfish.engineKey, modelKey: 'engine-only', reviewMode });
@@ -810,78 +812,131 @@ export class GameAnalyzer {
       let consecutiveFailures = 0;
 
       const scanPercent = engineOnly ? (reviewMode ? 85 : 100) : 50;
-      const useParallel = !reusable && typeof createWorker === 'function' && concurrency > 1 && totalPositions >= 8;
+      const useParallel = !reusable && (workerPool || typeof createWorker === 'function') && concurrency > 1 && totalPositions >= 8;
 
+      // Overlap Maia intuition predictions with Stockfish scan when Maia is already ready
+      let overlappedMaiaPromise = null;
+      const canBatchMaia = !engineOnly && this.maiaEngine && typeof this.maiaEngine.predictBatch === 'function';
+      if (canBatchMaia && !reusable && this.maiaEngine.isReady && totalPositions > 1) {
+        overlappedMaiaPromise = (async () => {
+          const totalMovesCount = totalPositions - 1;
+          const preds = new Array(totalMovesCount).fill(null);
+          const batchSize = this.maiaEngine.maiaInBrowser?.backend === 'webgpu' ? 16 : 8;
+          for (let start = 0; start < totalMovesCount && !invalid(); start += batchSize) {
+            if (waitForTurn) await waitForTurn(invalid);
+            if (invalid()) return null;
+            const end = Math.min(totalMovesCount, start + batchSize);
+            const reqs = [];
+            for (let j = start; j < end; j++) {
+              reqs.push({
+                fen: positions[j].fen,
+                elo,
+                history: positions.slice(Math.max(0, j - 7), j).map(p => p.fen)
+              });
+            }
+            const res = await this.maiaEngine.predictBatch(reqs, invalid);
+            if (!res || invalid()) return null;
+            for (let k = 0; k < res.length; k++) preds[start + k] = res[k];
+          }
+          return preds;
+        })().catch(() => null);
+      }
+
+      let poolReadyWorkers = [];
       if (useParallel) {
         const workerCount = Math.max(1, Math.min(concurrency, Math.floor(totalPositions / 4)));
-        const helpers = Array.from({ length: Math.max(0, workerCount - 1) }, () => createWorker()).filter(Boolean);
-        this._helperWorkers = helpers;
+        const ephemeralHelpers = workerPool ? [] : Array.from({ length: Math.max(0, workerCount - 1) }, () => createWorker()).filter(Boolean);
+        let readyWorkers = [];
         try {
-          const allWorkers = [this.stockfish, ...helpers].filter(Boolean);
-          await Promise.allSettled(allWorkers.map(w => (w.isReady ? Promise.resolve(true) : w.initialize())));
-          if (invalid()) {
-            if (this._currentRunId === runId) this.isAnalyzing = false;
-            return null;
+          if (workerPool) {
+            if (!this.stockfish?.isReady) await this.stockfish?.initialize?.();
+            if (invalid()) {
+              if (this._currentRunId === runId) this.isAnalyzing = false;
+              return null;
+            }
+            if (!this.stockfish || !this.stockfish.isReady) {
+              throw analyzerError('ENGINE_NOT_READY', 'Stockfish WebAssembly engine initialization timed out or is not ready');
+            }
+            readyWorkers = await workerPool.acquire(workerCount, this.stockfish);
+            this._helperWorkers = readyWorkers.filter(w => w !== this.stockfish);
+          } else {
+            this._helperWorkers = ephemeralHelpers;
+            const allWorkers = [this.stockfish, ...ephemeralHelpers].filter(Boolean);
+            await Promise.allSettled(allWorkers.map(w => (w.isReady ? Promise.resolve(true) : w.initialize())));
+            if (invalid()) {
+              if (this._currentRunId === runId) this.isAnalyzing = false;
+              return null;
+            }
+            if (!this.stockfish || !this.stockfish.isReady) {
+              throw analyzerError('ENGINE_NOT_READY', 'Stockfish WebAssembly engine initialization timed out or is not ready');
+            }
+            readyWorkers = allWorkers.filter(w => w.isReady);
           }
-          if (!this.stockfish || !this.stockfish.isReady) {
-            throw analyzerError('ENGINE_NOT_READY', 'Stockfish WebAssembly engine initialization timed out or is not ready');
-          }
-          const readyWorkers = allWorkers.filter(w => w.isReady);
+          poolReadyWorkers = readyWorkers;
+
           let completed = 0;
           let abortedError = null;
+          let nextIndex = 0;
+          const chunkSize = (workerPool && totalPositions >= readyWorkers.length * 8)
+            ? 4
+            : Math.ceil(totalPositions / readyWorkers.length);
           const stopAllWorkers = () => {
             for (const w of readyWorkers) {
               try { w.stop?.(); } catch {}
             }
           };
 
-          const sliceSize = Math.ceil(totalPositions / readyWorkers.length);
-          await Promise.all(readyWorkers.map(async (worker, workerIdx) => {
+          await Promise.all(readyWorkers.map(async (worker) => {
             let workerConsecutiveFailures = 0;
-            const start = workerIdx * sliceSize;
-            const end = Math.min(totalPositions, start + sliceSize);
-            for (let i = start; i < end && !invalid() && !abortedError; i++) {
-              if (FairPlayGuard?.isLiveGameInProgress && FairPlayGuard.isLiveGameInProgress()) {
-                this.isCancelled = true;
-                this.isAnalyzing = false;
-                stopAllWorkers();
-                abortedError = analyzerError('FAIR_PLAY_LOCKED', 'Fair Play protection active: live game detected, analysis aborted');
-                break;
-              }
-              if (waitForTurn) await waitForTurn(invalid);
-              if (invalid() || abortedError) break;
+            while (!invalid() && !abortedError) {
+              const start = nextIndex;
+              if (start >= totalPositions) break;
+              const end = Math.min(totalPositions, start + chunkSize);
+              nextIndex = end;
 
-              let evalRes = await worker.evaluate(positions[i].fen, depth, 3500, 1, reviewMode ? 3200 : null);
-              if (!Number.isFinite(evalRes?.scoreCp)) evalRes = null;
-              if (invalid() || abortedError) break;
-
-              if (!evalRes) {
-                evalFailures++;
-                workerConsecutiveFailures++;
-                try { worker.stop?.(); } catch {}
-                await new Promise(r => setTimeout(r, 20));
-                if (workerConsecutiveFailures >= 3 && evalFailures >= Math.max(3, readyWorkers.length * 2)) {
+              for (let i = start; i < end && !invalid() && !abortedError; i++) {
+                if (FairPlayGuard?.isLiveGameInProgress && FairPlayGuard.isLiveGameInProgress()) {
+                  this.isCancelled = true;
+                  this.isAnalyzing = false;
                   stopAllWorkers();
-                  abortedError = analyzerError(
-                    'ENGINE_CIRCUIT_BREAKER',
-                    `Stockfish engine stopped responding (${workerConsecutiveFailures} consecutive failures)`,
-                    { count: workerConsecutiveFailures }
-                  );
+                  abortedError = analyzerError('FAIR_PLAY_LOCKED', 'Fair Play protection active: live game detected, analysis aborted');
                   break;
                 }
-              } else {
-                workerConsecutiveFailures = 0;
-              }
-              evals[i] = evalRes;
-              completed++;
-              if (onProgress) {
-                onProgress({
-                  phase: 'evaluating',
-                  current: completed,
-                  total: totalPositions,
-                  percent: Math.max(1, Math.round(completed / totalPositions * scanPercent)),
-                  currentMove: positions[i].san
-                });
+                if (waitForTurn) await waitForTurn(invalid);
+                if (invalid() || abortedError) break;
+
+                let evalRes = await worker.evaluate(positions[i].fen, depth, 3500, 1, reviewMode ? 3200 : null);
+                if (!Number.isFinite(evalRes?.scoreCp)) evalRes = null;
+                if (invalid() || abortedError) break;
+
+                if (!evalRes) {
+                  evalFailures++;
+                  workerConsecutiveFailures++;
+                  try { worker.stop?.(); } catch {}
+                  await new Promise(r => setTimeout(r, 20));
+                  if (workerConsecutiveFailures >= 3 && evalFailures >= Math.max(3, readyWorkers.length * 2)) {
+                    stopAllWorkers();
+                    abortedError = analyzerError(
+                      'ENGINE_CIRCUIT_BREAKER',
+                      `Stockfish engine stopped responding (${workerConsecutiveFailures} consecutive failures)`,
+                      { count: workerConsecutiveFailures }
+                    );
+                    break;
+                  }
+                } else {
+                  workerConsecutiveFailures = 0;
+                }
+                evals[i] = evalRes;
+                completed++;
+                if (onProgress) {
+                  onProgress({
+                    phase: 'evaluating',
+                    current: completed,
+                    total: totalPositions,
+                    percent: Math.max(1, Math.round(completed / totalPositions * scanPercent)),
+                    currentMove: positions[i].san
+                  });
+                }
               }
             }
           }));
@@ -892,10 +947,12 @@ export class GameAnalyzer {
             return null;
           }
         } finally {
-          for (const helper of helpers) {
+          for (const helper of ephemeralHelpers) {
             try { helper.reset?.(); } catch {}
           }
-          this._helperWorkers = [];
+          if (!workerPool) {
+            this._helperWorkers = [];
+          }
         }
       } else {
         // Step 0: Pre-flight check - ensure Stockfish is initialized and ready
@@ -989,17 +1046,18 @@ export class GameAnalyzer {
         const playedSan = posAfter.san;
         const bestSan = evalBefore?.bestMove?.san || '?';
 
-        // Check legal moves in the position before the move
-        let legalMovesCount = 0;
-        let isOnlyLegalMove = false;
-        try {
-          const chessPos = new ChessBoard(posBefore.fen);
-          if (chessPos.isValid) {
-            const legals = chessPos.getLegalMoves();
-            legalMovesCount = legals.length;
-            isOnlyLegalMove = legalMovesCount === 1;
-          }
-        } catch (e) {}
+        // Reuse legalMovesCount recorded during buildPositionChain
+        let legalMovesCount = posBefore.legalMovesCount || 0;
+        let isOnlyLegalMove = legalMovesCount === 1;
+        if (!legalMovesCount) {
+          try {
+            const chessPos = new ChessBoard(posBefore.fen);
+            if (chessPos.isValid) {
+              legalMovesCount = chessPos.getLegalMoves({ includeSan: false }).length;
+              isOnlyLegalMove = legalMovesCount === 1;
+            }
+          } catch (e) {}
+        }
 
         let lossCp = 0;
         let severity = 'good';
@@ -1094,32 +1152,74 @@ export class GameAnalyzer {
         const deep = reviewMode === 'deep';
         const depthCap = deep ? 18 : 16;
         const minimum = depthCap - 2;
-        const budget = { remaining: deep ? 15000 : 2200 };
+        const totalBudgetMs = deep ? 15000 : 2200;
         const candidates = analyzedMoves.filter(move => {
           if (move.isOnlyLegalMove || move.isBookMove || move.expectedScoreLoss == null) return false;
           return !sameDecisiveAdvantage(move) && (move.expectedScoreLoss >= (deep ? 3.5 : 6) || (move.evalBeforeIsMate && !move.evalAfterIsMate));
         }).sort((a, b) => b.expectedScoreLoss - a.expectedScoreLoss || a.ply - b.ply).slice(0, deep ? 16 : 5);
 
-        for (const [index, move] of candidates.entries()) {
+        if (poolReadyWorkers.length > 1 && candidates.length > 1 && !waitForTurn) {
+          const deadline = performance.now() + totalBudgetMs;
+          let candIdx = 0;
+          let doneCount = 0;
+          const results = new Array(candidates.length).fill(null);
+          await Promise.all(poolReadyWorkers.slice(0, candidates.length).map(async (worker) => {
+            while (!invalid()) {
+              const idx = candIdx++;
+              if (idx >= candidates.length) break;
+              const remaining = deadline - performance.now();
+              if (remaining < 180) break;
+              const move = candidates[idx];
+              const perMove = Math.floor(Math.min(remaining, deep ? 2700 : 950));
+              const t0 = performance.now();
+              const rootLim = Math.floor(perMove / 2);
+              const root = await worker.evaluate(move.fenBefore, depthCap, rootLim, 1, Math.max(1, rootLim - 60));
+              if (invalid()) break;
+              if (!root?.bestMove?.uci || !Number.isFinite(root.scoreCp) || !(root.depth >= minimum) || root.isBound ||
+                  (root.pv?.length && root.pv[0] !== root.bestMove.uci)) {
+                doneCount++;
+                continue;
+              }
+              const isBest = root.bestMove.uci === move.uci;
+              const remAfter = Math.floor(Math.min(deadline - performance.now(), perMove - (performance.now() - t0)));
+              const after = isBest
+                ? { scoreCp: -root.scoreCp, isMate: root.isMate }
+                : (remAfter > 80 ? await worker.evaluate(move.fenAfter, root.depth - 1, remAfter, 1, Math.max(1, remAfter - 60)) : null);
+              if (invalid()) break;
+              if (Number.isFinite(after?.scoreCp) && !after.isBound && (isBest || after.terminal || after.depth >= root.depth - 1)) {
+                results[idx] = { ply: move.ply, depth: root.depth, best: root.bestMove,
+                  beforeCp: root.scoreCp, afterCp: after.scoreCp, beforeMate: root.isMate, afterMate: after.isMate };
+              }
+              doneCount++;
+              onProgress?.({ phase: 'scoring', current: doneCount, total: candidates.length,
+                percent: scanPercent + Math.floor((engineOnly ? 14 : 0) * doneCount / candidates.length) });
+            }
+          }));
           if (invalid()) return null;
-          if (budget.remaining < 180) break;
-          onProgress?.({ phase: 'scoring', current: index + 1, total: candidates.length,
-            percent: scanPercent + Math.floor((engineOnly ? 14 : 0) * index / candidates.length) });
-          const perMove = Math.min(budget.remaining, deep ? 2700 : 950);
-          const started = budget.remaining;
-          const root = await evaluate(move.fenBefore, depthCap, Math.floor(perMove / 2), 1, budget);
-          if (invalid()) return null;
-          if (!root?.bestMove?.uci || !Number.isFinite(root.scoreCp) || !(root.depth >= minimum) || root.isBound ||
-              (root.pv?.length && root.pv[0] !== root.bestMove.uci)) continue;
-          const isBest = root.bestMove.uci === move.uci;
-          const after = isBest
-            ? { scoreCp: -root.scoreCp, isMate: root.isMate }
-            : await evaluate(move.fenAfter, root.depth - 1, perMove - (started - budget.remaining), 1, budget);
-          if (invalid()) return null;
-          if (!Number.isFinite(after?.scoreCp) || after.isBound ||
-              (!isBest && !after.terminal && !(after.depth >= root.depth - 1))) continue;
-          scoreVerifications.push({ ply: move.ply, depth: root.depth, best: root.bestMove,
-            beforeCp: root.scoreCp, afterCp: after.scoreCp, beforeMate: root.isMate, afterMate: after.isMate });
+          for (const r of results) { if (r) scoreVerifications.push(r); }
+        } else {
+          const budget = { remaining: totalBudgetMs };
+          for (const [index, move] of candidates.entries()) {
+            if (invalid()) return null;
+            if (budget.remaining < 180) break;
+            onProgress?.({ phase: 'scoring', current: index + 1, total: candidates.length,
+              percent: scanPercent + Math.floor((engineOnly ? 14 : 0) * index / candidates.length) });
+            const perMove = Math.min(budget.remaining, deep ? 2700 : 950);
+            const started = budget.remaining;
+            const root = await evaluate(move.fenBefore, depthCap, Math.floor(perMove / 2), 1, budget);
+            if (invalid()) return null;
+            if (!root?.bestMove?.uci || !Number.isFinite(root.scoreCp) || !(root.depth >= minimum) || root.isBound ||
+                (root.pv?.length && root.pv[0] !== root.bestMove.uci)) continue;
+            const isBest = root.bestMove.uci === move.uci;
+            const after = isBest
+              ? { scoreCp: -root.scoreCp, isMate: root.isMate }
+              : await evaluate(move.fenAfter, root.depth - 1, perMove - (started - budget.remaining), 1, budget);
+            if (invalid()) return null;
+            if (!Number.isFinite(after?.scoreCp) || after.isBound ||
+                (!isBest && !after.terminal && !(after.depth >= root.depth - 1))) continue;
+            scoreVerifications.push({ ply: move.ply, depth: root.depth, best: root.bestMove,
+              beforeCp: root.scoreCp, afterCp: after.scoreCp, beforeMate: root.isMate, afterMate: after.isMate });
+          }
         }
       }
 
@@ -1173,56 +1273,113 @@ export class GameAnalyzer {
         }
 
         const totalToPredict = analyzedMoves.length;
-        for (let j = 0; j < totalToPredict; j++) {
-          if (invalid()) break;
-          if (waitForTurn) await waitForTurn(invalid);
-          if (invalid()) return null;
-          const mv = analyzedMoves[j];
+        const precomputedPreds = overlappedMaiaPromise ? await overlappedMaiaPromise : null;
+        if (invalid()) return null;
 
-          if (onProgress && j % 2 === 0) {
+        const applyPred = (j, pred) => {
+          const mv = analyzedMoves[j];
+          if (pred && pred.moves && pred.moves.length > 0) {
+            mv._predMoves = pred.moves;
+            const top1 = pred.moves[0];
+            const top2 = pred.moves.length > 1 ? pred.moves[1] : null;
+
+            mv.maiaTopSan = top1.san || null;
+            mv.maiaTopUci = top1.uci || null;
+            mv.maiaTopProb = typeof top1.prob === 'number' ? top1.prob : null;
+            mv.maiaTopRawProb = Number.isFinite(top1.rawProb) ? top1.rawProb : (Number.isFinite(top1.prob) ? top1.prob / 100 : null);
+
+            mv.maiaTop2San = top2?.san || null;
+            mv.maiaTop2Uci = top2?.uci || null;
+            mv.maiaTop2Prob = typeof top2?.prob === 'number' ? top2.prob : null;
+
+            const matchedIndex = pred.moves.findIndex(move => move.uci === mv.uci);
+            const matchedMove = pred.moves[matchedIndex];
+            mv.humanProbability = matchedMove?.prob ?? null;
+            mv.humanRawProbability = Number.isFinite(matchedMove?.rawProb) ? matchedMove.rawProb
+              : Number.isFinite(matchedMove?.prob) ? matchedMove.prob / 100 : null;
+            mv.humanChoiceRank = matchedIndex < 0 ? null : matchedIndex + 1;
+            mv.isIntuitionDivergence = !!(mv.maiaTopUci && mv.bestUci && mv.maiaTopUci !== mv.bestUci);
+
+            if (['unknown', 'forced'].includes(moveQuality(mv))) return;
+            mv.isBeyondIntuitionCandidate = mv.ply > 10 && !mv.isBookMove && mv.lossCp <= 20 &&
+              !!mv.maiaTopUci && mv.maiaTopUci !== mv.uci && isLessLikelyChoice(mv.humanRawProbability, mv.maiaTopRawProb);
+            mv.isHumanTrapCandidate = (mv.lossCp >= 40 || mv.isOpeningTrap) &&
+              (mv.knownOpeningTrap || isHighTendency(mv.humanRawProbability, mv.humanChoiceRank));
+          }
+        };
+
+        if (precomputedPreds && precomputedPreds.length === totalToPredict) {
+          for (let j = 0; j < totalToPredict; j++) {
+            applyPred(j, precomputedPreds[j]);
+          }
+          if (onProgress) {
             onProgress({
               phase: 'intuition',
-              current: j + 1,
+              current: totalToPredict,
               total: totalToPredict,
-              percent: Math.min(95, 50 + Math.round(((j + 1) / totalToPredict) * 45)),
-              currentMove: mv.san
+              percent: 95,
+              currentMove: analyzedMoves[totalToPredict - 1]?.san || ''
             });
           }
-
-          try {
-            const historyFens = positions.slice(Math.max(0, j - 7), j).map(p => p.fen);
-            const pred = await this.maiaEngine.predict(mv.fenBefore, elo, null, invalid, historyFens);
+        } else if (typeof this.maiaEngine.predictBatch === 'function') {
+          const batchSize = this.maiaEngine.maiaInBrowser?.backend === 'webgpu' ? 16 : 8;
+          for (let start = 0; start < totalToPredict; start += batchSize) {
+            if (invalid()) break;
+            if (waitForTurn) await waitForTurn(invalid);
             if (invalid()) return null;
-            if (pred && pred.moves && pred.moves.length > 0) {
-              mv._predMoves = pred.moves;
-              const top1 = pred.moves[0];
-              const top2 = pred.moves.length > 1 ? pred.moves[1] : null;
-
-              mv.maiaTopSan = top1.san || null;
-              mv.maiaTopUci = top1.uci || null;
-              mv.maiaTopProb = typeof top1.prob === 'number' ? top1.prob : null;
-              mv.maiaTopRawProb = Number.isFinite(top1.rawProb) ? top1.rawProb : (Number.isFinite(top1.prob) ? top1.prob / 100 : null);
-
-              mv.maiaTop2San = top2?.san || null;
-              mv.maiaTop2Uci = top2?.uci || null;
-              mv.maiaTop2Prob = typeof top2?.prob === 'number' ? top2.prob : null;
-
-              const matchedIndex = pred.moves.findIndex(move => move.uci === mv.uci);
-              const matchedMove = pred.moves[matchedIndex];
-              mv.humanProbability = matchedMove?.prob ?? null;
-              mv.humanRawProbability = Number.isFinite(matchedMove?.rawProb) ? matchedMove.rawProb
-                : Number.isFinite(matchedMove?.prob) ? matchedMove.prob / 100 : null;
-              mv.humanChoiceRank = matchedIndex < 0 ? null : matchedIndex + 1;
-              mv.isIntuitionDivergence = !!(mv.maiaTopUci && mv.bestUci && mv.maiaTopUci !== mv.bestUci);
-
-              if (['unknown', 'forced'].includes(moveQuality(mv))) continue;
-              mv.isBeyondIntuitionCandidate = mv.ply > 10 && !mv.isBookMove && mv.lossCp <= 20 &&
-                !!mv.maiaTopUci && mv.maiaTopUci !== mv.uci && isLessLikelyChoice(mv.humanRawProbability, mv.maiaTopRawProb);
-              mv.isHumanTrapCandidate = (mv.lossCp >= 40 || mv.isOpeningTrap) &&
-                (mv.knownOpeningTrap || isHighTendency(mv.humanRawProbability, mv.humanChoiceRank));
+            const end = Math.min(totalToPredict, start + batchSize);
+            if (onProgress) {
+              onProgress({
+                phase: 'intuition',
+                current: end,
+                total: totalToPredict,
+                percent: Math.min(95, 50 + Math.round((end / totalToPredict) * 45)),
+                currentMove: analyzedMoves[end - 1].san
+              });
             }
-          } catch (e) {
-            console.warn('[GameAnalyzer] Maia prediction error on ply', mv.ply, ':', e);
+            try {
+              const reqs = [];
+              for (let j = start; j < end; j++) {
+                reqs.push({
+                  fen: analyzedMoves[j].fenBefore,
+                  elo,
+                  history: positions.slice(Math.max(0, j - 7), j).map(p => p.fen)
+                });
+              }
+              const preds = await this.maiaEngine.predictBatch(reqs, invalid);
+              if (invalid()) return null;
+              if (preds) {
+                for (let k = 0; k < preds.length; k++) applyPred(start + k, preds[k]);
+              }
+            } catch (e) {
+              console.warn('[GameAnalyzer] Maia batch prediction error:', e);
+            }
+          }
+        } else {
+          for (let j = 0; j < totalToPredict; j++) {
+            if (invalid()) break;
+            if (waitForTurn) await waitForTurn(invalid);
+            if (invalid()) return null;
+            const mv = analyzedMoves[j];
+
+            if (onProgress && j % 2 === 0) {
+              onProgress({
+                phase: 'intuition',
+                current: j + 1,
+                total: totalToPredict,
+                percent: Math.min(95, 50 + Math.round(((j + 1) / totalToPredict) * 45)),
+                currentMove: mv.san
+              });
+            }
+
+            try {
+              const historyFens = positions.slice(Math.max(0, j - 7), j).map(p => p.fen);
+              const pred = await this.maiaEngine.predict(mv.fenBefore, elo, null, invalid, historyFens);
+              if (invalid()) return null;
+              applyPred(j, pred);
+            } catch (e) {
+              console.warn('[GameAnalyzer] Maia prediction error on ply', mv.ply, ':', e);
+            }
           }
         }
       }
@@ -1232,108 +1389,163 @@ export class GameAnalyzer {
         (move.isBeyondIntuitionCandidate || move.isHumanTrapCandidate) && (!reviewMode || !sameDecisiveAdvantage(move)));
       const targetDepth = reviewMode === 'deep' ? 18 : reviewMode === 'quick' ? 16 : Math.max(12, depth + 3);
       const minimumDepth = reviewMode ? targetDepth - 2 : Math.max(12, depth + 2);
-      const intuitionBudget = { remaining: reviewMode === 'deep' ? 16000 : reviewMode === 'quick' ? 8000 : Infinity };
+      const intuitionBudgetMs = reviewMode === 'deep' ? 16000 : reviewMode === 'quick' ? 8000 : Infinity;
+      const intuitionBudget = { remaining: intuitionBudgetMs };
       if (reviewMode) candidateList.sort((a, b) => b.expectedScoreLoss - a.expectedScoreLoss || a.ply - b.ply);
-      for (const [index, move] of candidateList.entries()) {
-        if (invalid()) return null;
-        if (intuitionBudget.remaining < 180) break;
-        onProgress?.({ phase: 'verifying', current: index + 1, total: candidateList.length, percent: 95 });
+
+      let step4Workers = poolReadyWorkers;
+      if (step4Workers.length <= 1 && workerPool && concurrency > 1 && candidateList.length > 1 && !waitForTurn) {
+        if (!this.stockfish?.isReady) await this.stockfish?.initialize?.();
+        if (!invalid() && this.stockfish?.isReady) {
+          step4Workers = await workerPool.acquire(Math.min(concurrency, candidateList.length), this.stockfish);
+          this._helperWorkers = step4Workers.filter(w => w !== this.stockfish);
+        }
+      }
+
+      const verifyCandidateWithWorker = async (move, workerEval) => {
         move.divergenceStatus = 'unconfirmed';
-        const allocated = Math.min(6000, intuitionBudget.remaining);
-        const budget = { remaining: allocated };
-        try {
-          const root = await evaluate(move.fenBefore, targetDepth, 4200, 2, budget);
-          move.verificationDepth = root?.depth ?? 0;
-          if (!root?.bestMove?.uci || !Number.isFinite(root.scoreCp) || !(root.depth >= minimumDepth) || root.isBound ||
-              (root.pv?.length && root.pv[0] !== root.bestMove.uci)) continue;
-          const verificationDepth = Math.min(root.depth, targetDepth);
-          move.reviewStoryBestUci = root.bestMove.uci;
+        const root = await workerEval(move.fenBefore, targetDepth, 4200, 2);
+        move.verificationDepth = root?.depth ?? 0;
+        if (!root?.bestMove?.uci || !Number.isFinite(root.scoreCp) || !(root.depth >= minimumDepth) || root.isBound ||
+            (root.pv?.length && root.pv[0] !== root.bestMove.uci)) return null;
+        const verificationDepth = Math.min(root.depth, targetDepth);
+        move.reviewStoryBestUci = root.bestMove.uci;
 
-          const scores = new Map([[root.bestMove.uci, root.scoreCp]]);
-          let playedPv;
-          for (const line of root.lines || []) {
-            if (line.uci && line.depth >= verificationDepth && Number.isFinite(line.scoreCp) && !line.isBound && !scores.has(line.uci)) {
-              scores.set(line.uci, line.scoreCp);
-              if (line.uci === move.uci && line.pv?.[0] === move.uci) playedPv = line.pv.slice(0, 3);
+        const scores = new Map([[root.bestMove.uci, root.scoreCp]]);
+        let playedPv;
+        for (const line of root.lines || []) {
+          if (line.uci && line.depth >= verificationDepth && Number.isFinite(line.scoreCp) && !line.isBound && !scores.has(line.uci)) {
+            scores.set(line.uci, line.scoreCp);
+            if (line.uci === move.uci && line.pv?.[0] === move.uci) playedPv = line.pv.slice(0, 3);
+          }
+        }
+
+        const choices = [[move.uci, move.fenAfter]];
+        if (move.isBeyondIntuitionCandidate && !scores.has(move.maiaTopUci)) {
+          const board = new ChessBoard(move.fenBefore);
+          const alternative = board.getLegalMoves({ includeSan: false }).find(legal => legal.uci === move.maiaTopUci);
+          if (alternative) {
+            board.makeMove(alternative);
+            choices.push([move.maiaTopUci, board.getFen()]);
+          }
+        }
+
+        const missing = choices.filter(([uci]) => !scores.has(uci));
+        for (const [i, [uci, fen]] of missing.entries()) {
+          const result = await workerEval(fen, verificationDepth - 1, 2000 / (missing.length - i), 1);
+          if (invalid()) return null;
+          if (Number.isFinite(result?.scoreCp) && !result.isBound && (result.terminal || result.depth >= verificationDepth - 1)) {
+            scores.set(uci, -result.scoreCp);
+            if (uci === move.uci && result.pv?.[0] === result.bestMove?.uci && result.pv?.length) {
+              playedPv = [uci, ...result.pv.slice(0, 2)];
             }
           }
+        }
+        return { root, scores, playedPv };
+      };
 
-          const choices = [[move.uci, move.fenAfter]];
-          if (move.isBeyondIntuitionCandidate && !scores.has(move.maiaTopUci)) {
-            const board = new ChessBoard(move.fenBefore);
-            const alternative = board.getLegalMoves().find(legal => legal.uci === move.maiaTopUci);
-            if (alternative) {
-              board.makeMove(alternative);
-              choices.push([move.maiaTopUci, board.getFen()]);
-            }
-          }
+      const applyCandidateVerification = (move, verified) => {
+        if (!verified) return;
+        const { root, scores, playedPv } = verified;
+        const runnerUp = root.lines?.find(line => line.multipv === 2 && line.uci !== root.bestMove.uci &&
+          line.depth === root.depth && !line.isBound && Number.isFinite(line.scoreCp) && line.scoreCp <= root.scoreCp);
+        const intuitionScore = move.maiaTopUci === root.bestMove.uci ? root.scoreCp : scores.get(move.maiaTopUci);
+        if (runnerUp && Number.isFinite(intuitionScore)) {
+          const floor = expectedScore(root.scoreCp) - expectedScore(Math.max(runnerUp.scoreCp, intuitionScore));
+          move.narrowChoice = { narrow: floor >= 0.08, found: move.uci === root.bestMove.uci };
+        }
+        const playedScore = scores.get(move.uci);
+        if (!Number.isFinite(playedScore)) return;
+        const lossCp = Math.max(0, root.scoreCp - playedScore);
+        const scoreLoss = Math.max(0, expectedScore(root.scoreCp) - expectedScore(playedScore)) * 100;
+        move.verifiedLossCp = lossCp;
+        move.verifiedExpectedScoreLoss = scoreLoss;
+        const stableBest = root.bestMove.uci === move.uci;
+        move.divergenceStatus = 'downgraded';
 
-          const missing = choices.filter(([uci]) => !scores.has(uci));
-          for (const [i, [uci, fen]] of missing.entries()) {
-            const result = await evaluate(fen, verificationDepth - 1, budget.remaining / (missing.length - i), 1, budget);
-            if (invalid()) return null;
-            if (Number.isFinite(result?.scoreCp) && !result.isBound && (result.terminal || result.depth >= verificationDepth - 1)) {
-              scores.set(uci, -result.scoreCp);
-              if (uci === move.uci && result.pv?.[0] === result.bestMove?.uci && result.pv?.length) {
-                playedPv = [uci, ...result.pv.slice(0, 2)];
-              }
-            }
-          }
-
-          const runnerUp = root.lines?.find(line => line.multipv === 2 && line.uci !== root.bestMove.uci &&
-            line.depth === root.depth && !line.isBound && Number.isFinite(line.scoreCp) && line.scoreCp <= root.scoreCp);
-          const intuitionScore = move.maiaTopUci === root.bestMove.uci ? root.scoreCp : scores.get(move.maiaTopUci);
-          if (runnerUp && Number.isFinite(intuitionScore)) {
-            // A narrow position needs a gap to the actual runner-up as well as to Maia's first choice.
-            const floor = expectedScore(root.scoreCp) - expectedScore(Math.max(runnerUp.scoreCp, intuitionScore));
-            move.narrowChoice = { narrow: floor >= 0.08, found: move.uci === root.bestMove.uci };
-          }
-          const playedScore = scores.get(move.uci);
-          if (!Number.isFinite(playedScore)) continue;
-          const lossCp = Math.max(0, root.scoreCp - playedScore);
-          const scoreLoss = Math.max(0, expectedScore(root.scoreCp) - expectedScore(playedScore)) * 100;
-          move.verifiedLossCp = lossCp;
-          move.verifiedExpectedScoreLoss = scoreLoss;
-          const stableBest = root.bestMove.uci === move.uci;
-          move.divergenceStatus = 'downgraded';
-
-          if (move.isBeyondIntuitionCandidate) {
-            const maiaScore = scores.get(move.maiaTopUci);
-            if (!Number.isFinite(maiaScore)) { move.divergenceStatus = 'unconfirmed'; continue; }
-            move.maiaLossCp = Math.max(0, root.scoreCp - maiaScore);
-            move.maiaAdvantageCp = playedScore - maiaScore;
-            move.maiaESL = (expectedScore(playedScore) - expectedScore(maiaScore)) * 100;
-            const kind = positiveIntuition({
-              lossCp, maiaAdvantageCp: move.maiaAdvantageCp, maiaESL: move.maiaESL,
-              probability: move.humanRawProbability, maiaProbability: move.maiaTopRawProb, stableBest
-            });
-            if (kind) {
-              move.divergenceType = kind;
-              move.divergenceStatus = 'confirmed';
-              move.verifiedBestSan = root.bestMove.san;
-              move.verifiedBestUci = root.bestMove.uci;
-              if (kind === 'beyond_intuition') {
-                const previous = analyzedMoves[move.ply - 3];
-                move.isBeyondIntuition = true;
-                move.isCombinationFollowup = !!(previous?.turn === move.turn && previous.isBeyondIntuition);
-              }
-            }
-          } else if (move.isHumanTrapCandidate && !stableBest && qualifiesTrap({
-            lossCp, scoreLoss, probability: move.humanRawProbability, rank: move.humanChoiceRank, knownOpeningTrap: move.knownOpeningTrap
-          })) {
-            move.isHumanTrap = true;
-            move.divergenceType = 'intuition_trap';
+        if (move.isBeyondIntuitionCandidate) {
+          const maiaScore = scores.get(move.maiaTopUci);
+          if (!Number.isFinite(maiaScore)) { move.divergenceStatus = 'unconfirmed'; return; }
+          move.maiaLossCp = Math.max(0, root.scoreCp - maiaScore);
+          move.maiaAdvantageCp = playedScore - maiaScore;
+          move.maiaESL = (expectedScore(playedScore) - expectedScore(maiaScore)) * 100;
+          const kind = positiveIntuition({
+            lossCp, maiaAdvantageCp: move.maiaAdvantageCp, maiaESL: move.maiaESL,
+            probability: move.humanRawProbability, maiaProbability: move.maiaTopRawProb, stableBest
+          });
+          if (kind) {
+            move.divergenceType = kind;
             move.divergenceStatus = 'confirmed';
             move.verifiedBestSan = root.bestMove.san;
             move.verifiedBestUci = root.bestMove.uci;
-            move.verifiedBestPv = root.pv?.slice(0, 3);
-            move.verifiedPlayedPv = playedPv;
+            if (kind === 'beyond_intuition') {
+              const previous = analyzedMoves[move.ply - 3];
+              move.isBeyondIntuition = true;
+              move.isCombinationFollowup = !!(previous?.turn === move.turn && previous.isBeyondIntuition);
+            }
           }
-        } catch (err) {
-          console.warn('[GameAnalyzer] Deep verification error on ply', move.ply, err);
-          move.divergenceStatus = 'unconfirmed';
-        } finally {
-          intuitionBudget.remaining -= allocated - budget.remaining;
+        } else if (move.isHumanTrapCandidate && !stableBest && qualifiesTrap({
+          lossCp, scoreLoss, probability: move.humanRawProbability, rank: move.humanChoiceRank, knownOpeningTrap: move.knownOpeningTrap
+        })) {
+          move.isHumanTrap = true;
+          move.divergenceType = 'intuition_trap';
+          move.divergenceStatus = 'confirmed';
+          move.verifiedBestSan = root.bestMove.san;
+          move.verifiedBestUci = root.bestMove.uci;
+          move.verifiedBestPv = root.pv?.slice(0, 3);
+          move.verifiedPlayedPv = playedPv;
+        }
+      };
+
+      if (step4Workers.length > 1 && candidateList.length > 1 && !waitForTurn) {
+        const deadline = Number.isFinite(intuitionBudgetMs) ? performance.now() + intuitionBudgetMs : Infinity;
+        let candIdx = 0;
+        let doneCount = 0;
+        const verifiedList = new Array(candidateList.length).fill(null);
+        await Promise.all(step4Workers.slice(0, candidateList.length).map(async (worker) => {
+          while (!invalid()) {
+            const idx = candIdx++;
+            if (idx >= candidateList.length) break;
+            if (deadline - performance.now() < 180) break;
+            const move = candidateList[idx];
+            const moveDeadline = Math.min(deadline, performance.now() + 6000);
+            try {
+              verifiedList[idx] = await verifyCandidateWithWorker(move, async (fen, td, tm, mpv) => {
+                if (invalid()) return null;
+                const lim = Math.floor(Math.min(tm, moveDeadline - performance.now()));
+                if (lim <= 0) return null;
+                const r = await worker.evaluate(fen, td, lim, mpv, Math.max(1, lim - 60));
+                return invalid() ? null : r;
+              });
+            } catch (err) {
+              console.warn('[GameAnalyzer] Deep verification error on ply', move.ply, err);
+              move.divergenceStatus = 'unconfirmed';
+            }
+            doneCount++;
+            onProgress?.({ phase: 'verifying', current: doneCount, total: candidateList.length, percent: 95 });
+          }
+        }));
+        if (invalid()) return null;
+        for (let i = 0; i < candidateList.length; i++) {
+          applyCandidateVerification(candidateList[i], verifiedList[i]);
+        }
+      } else {
+        for (const [index, move] of candidateList.entries()) {
+          if (invalid()) return null;
+          if (intuitionBudget.remaining < 180) break;
+          onProgress?.({ phase: 'verifying', current: index + 1, total: candidateList.length, percent: 95 });
+          const allocated = Math.min(6000, intuitionBudget.remaining);
+          const budget = { remaining: allocated };
+          try {
+            const verified = await verifyCandidateWithWorker(move, (fen, td, tm, mpv) => evaluate(fen, td, tm, mpv, budget));
+            if (invalid()) return null;
+            applyCandidateVerification(move, verified);
+          } catch (err) {
+            console.warn('[GameAnalyzer] Deep verification error on ply', move.ply, err);
+            move.divergenceStatus = 'unconfirmed';
+          } finally {
+            intuitionBudget.remaining -= allocated - budget.remaining;
+          }
         }
       }
 
@@ -1455,6 +1667,7 @@ export class GameAnalyzer {
 
       return (this._currentRunId === runId) ? result : null;
     } finally {
+      this._helperWorkers = [];
       if (this._currentRunId === runId) {
         this.isAnalyzing = false;
       }

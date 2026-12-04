@@ -1,6 +1,8 @@
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
 import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-ux-r2';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261128-v1215';
+import { StockfishInBrowser, StockfishPool } from '../engine/stockfish-inbrowser.js?v=20261124-checkup-cards-r2';
 import { readPgnTags } from '../engine/chess-notation.js?v=20261120-import';
 import { expectedScore, isLessLikelyChoice, positiveIntuition } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { buildTrapRecord, normalizeAlias } from './study-store.js?v=20261124-checkup-cards-r2';
@@ -234,19 +236,64 @@ export async function runIntuitionCheckup({
     fitBands.forEach((rating, index) => { sums[rating] += values[index]; });
   };
 
+  const canBatchMaia = typeof maiaEngine.predictBatch === 'function' && maiaEngine.predict === MaiaEngine.prototype.predict;
+  const batchPredictMap = async (reqs) => {
+    const out = new Array(reqs.length);
+    for (let s = 0; s < reqs.length; s += 16) {
+      if (cancelled()) return null;
+      const chunk = await maiaEngine.predictBatch(reqs.slice(s, s + 16), cancelled);
+      if (!chunk || cancelled()) return null;
+      for (let k = 0; k < chunk.length; k++) out[s + k] = chunk[k];
+    }
+    return out;
+  };
+
   if (needsEarlyFit) {
     startupProgress('fitting');
     const sums = Object.fromEntries(fitBands.map(rating => [rating, 0]));
     let valid = 0;
-    for (const selection of fitPlan) {
-      for (const decision of selection) {
-        if (cancelled()) return emptyResult(true);
+    if (canBatchMaia) {
+      const earlyDecisions = [];
+      const reqs = [];
+      for (const selection of fitPlan) {
+        for (const decision of selection) {
+          earlyDecisions.push(decision);
+          for (const rating of fitBands) {
+            reqs.push({ fen: decision.fenBefore, elo: rating, history: decision.historySlice });
+          }
+        }
+      }
+      const preds = reqs.length ? await batchPredictMap(reqs) : [];
+      if (cancelled()) return emptyResult(true);
+      let pIdx = 0;
+      for (const decision of earlyDecisions) {
         const predictions = new Map();
-        const scores = await fitScores(decision, predictions);
+        const values = [];
+        let ok = true;
+        for (const rating of fitBands) {
+          const prediction = preds[pIdx++];
+          predictions.set(rating, prediction);
+          if (!prediction?.moves?.length) ok = false;
+          else values.push(Math.log(Math.max(playedProbability(prediction, decision.move.uci), LOG_PROB_FLOOR)));
+        }
+        const scores = ok ? values : null;
         prefit.set(decision, { predictions, scores });
         if (scores) {
           addScores(sums, scores);
           valid++;
+        }
+      }
+    } else {
+      for (const selection of fitPlan) {
+        for (const decision of selection) {
+          if (cancelled()) return emptyResult(true);
+          const predictions = new Map();
+          const scores = await fitScores(decision, predictions);
+          prefit.set(decision, { predictions, scores });
+          if (scores) {
+            addScores(sums, scores);
+            valid++;
+          }
         }
       }
     }
@@ -257,6 +304,25 @@ export async function runIntuitionCheckup({
     }
   }
 
+  const canParallelSf = stockfish instanceof StockfishInBrowser &&
+    stockfish.variant === 'lite' &&
+    stockfish.isReady &&
+    stockfish.initialize === StockfishInBrowser.prototype.initialize &&
+    stockfish.evaluate === StockfishInBrowser.prototype.evaluate &&
+    typeof Worker === 'function';
+  let sfPool = null;
+  let sfWorkers = [stockfish];
+  if (canParallelSf) {
+    const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 2) : 2;
+    const poolSize = Math.min(4, Math.max(1, cores - 2));
+    if (poolSize > 1) {
+      sfPool = new StockfishPool({ variant: 'lite', maxWorkers: poolSize });
+      sfWorkers = await sfPool.acquire(poolSize, stockfish);
+      if (!sfWorkers.length) sfWorkers = [stockfish];
+    }
+  }
+
+  try {
   for (let gi = 0; gi < batch.length; gi++) {
     if (cancelled()) { partial = true; break; }
     const { entry, meta, userSide, positions, decisions, rating, clockSample } = batch[gi];
@@ -274,12 +340,102 @@ export async function runIntuitionCheckup({
     const highlights = [];
     let gameCancelled = false;
 
-    for (const decision of decisions) {
+    const maiaByDecision = new Map();
+    const fitScoresByDecision = new Map();
+    if (canBatchMaia && decisions.length) {
+      const mainReqs = [];
+      const mainTargets = [];
+      for (const decision of decisions) {
+        const pre = prefit.get(decision)?.predictions;
+        if (pre?.has(elo)) maiaByDecision.set(decision, pre.get(elo));
+        else {
+          mainTargets.push(decision);
+          mainReqs.push({ fen: decision.fenBefore, elo, history: decision.historySlice });
+        }
+      }
+      if (mainReqs.length) {
+        const mainRes = await batchPredictMap(mainReqs);
+        if (cancelled()) { partial = true; break; }
+        for (let k = 0; k < mainTargets.length; k++) maiaByDecision.set(mainTargets[k], mainRes[k]);
+      }
+      if (!needsEarlyFit && fitPlan[gi].size) {
+        const fitReqs = [];
+        const fitPairs = [];
+        for (const decision of fitPlan[gi]) {
+          for (const band of fitBands) {
+            if (band !== elo) {
+              fitPairs.push([decision, band]);
+              fitReqs.push({ fen: decision.fenBefore, elo: band, history: decision.historySlice });
+            }
+          }
+        }
+        const fitRes = fitReqs.length ? await batchPredictMap(fitReqs) : [];
+        if (cancelled()) { partial = true; break; }
+        const predMaps = new Map();
+        for (const decision of fitPlan[gi]) {
+          predMaps.set(decision, new Map([[elo, maiaByDecision.get(decision)]]));
+        }
+        for (let k = 0; k < fitPairs.length; k++) {
+          const [dec, band] = fitPairs[k];
+          predMaps.get(dec).set(band, fitRes[k]);
+        }
+        for (const decision of fitPlan[gi]) {
+          const pMap = predMaps.get(decision);
+          const vals = [];
+          let ok = true;
+          for (const band of fitBands) {
+            const p = pMap.get(band);
+            if (!p?.moves?.length) { ok = false; break; }
+            vals.push(Math.log(Math.max(playedProbability(p, decision.move.uci), LOG_PROB_FLOOR)));
+          }
+          if (ok) fitScoresByDecision.set(decision, vals);
+        }
+      }
+    }
+
+    const sfScreenResults = new Array(decisions.length).fill(null);
+    if (sfWorkers.length > 1 && decisions.length > 1) {
+      let dIdx = 0;
+      await Promise.all(sfWorkers.map(async (worker) => {
+        while (!cancelled()) {
+          const idx = dIdx++;
+          if (idx >= decisions.length) break;
+          const decision = decisions[idx];
+          const maiaPred = maiaByDecision.get(decision) ?? prefit.get(decision)?.predictions?.get(elo);
+          const humanRawProb = playedProbability(maiaPred, decision.move.uci);
+          if (humanRawProb < 0.12) continue;
+          const sfBefore = await worker.evaluate(decision.fenBefore, 10, 4000, 2);
+          if (cancelled()) break;
+          let sfAfter = null, verifyRoot = null, verifyAfter = null;
+          if (sfBefore?.bestMove && sfBefore.bestMove.uci !== decision.move.uci) {
+            sfAfter = await worker.evaluate(decision.move.fen, 10, 4000, 1);
+            if (cancelled()) break;
+            if (sfAfter && Number.isFinite(sfAfter.scoreCp)) {
+              const screenEsl = Math.max(0, expectedScore(sfBefore.scoreCp) - expectedScore(-sfAfter.scoreCp)) * 100;
+              if (screenEsl >= 6) {
+                verifyRoot = await worker.evaluate(decision.fenBefore, 14, 6000, 2);
+                if (cancelled()) break;
+                if (isReliableVerificationRoot(verifyRoot) && verifyRoot.bestMove.uci !== decision.move.uci) {
+                  verifyAfter = await worker.evaluate(decision.move.fen, 14, 6000, 1);
+                }
+              }
+            }
+          }
+          sfScreenResults[idx] = { sfBefore, sfAfter, verifyRoot, verifyAfter };
+        }
+      }));
+      if (cancelled()) { partial = true; break; }
+    }
+
+    for (let di = 0; di < decisions.length; di++) {
+      const decision = decisions[di];
       if (cancelled()) { gameCancelled = true; break; }
       const { move, mi, fenBefore, historySlice } = decision;
       const { fen: fenAfter, turn, ply, moveNumber } = move;
       const predictions = prefit.get(decision)?.predictions;
-      const maiaPred = predictions?.has(elo) ? predictions.get(elo) : await predict(fenBefore, elo, historySlice);
+      const maiaPred = maiaByDecision.has(decision)
+        ? maiaByDecision.get(decision)
+        : (predictions?.has(elo) ? predictions.get(elo) : await predict(fenBefore, elo, historySlice));
       if (cancelled()) { gameCancelled = true; break; }
 
       if (maiaPred?.moves?.length) screenedMoves++;
@@ -289,13 +445,14 @@ export async function runIntuitionCheckup({
 
       if (fitPlan[gi].has(decision)) {
         const scores = needsEarlyFit ? prefit.get(decision)?.scores
-          : await fitScores(decision, new Map([[elo, maiaPred]]));
+          : (fitScoresByDecision.has(decision) ? fitScoresByDecision.get(decision) : await fitScores(decision, new Map([[elo, maiaPred]])));
         if (cancelled()) { gameCancelled = true; break; }
         if (scores) fitSamples.push({ ply, moveNumber, turn, san: move.san, uci: move.uci, fenBefore, scores });
       }
 
+      const preSf = sfScreenResults[di];
       // Positive examples reuse the trap screen's root and have a small verification budget.
-      const sfBefore = humanRawProb >= 0.12 ? await stockfish.evaluate(fenBefore, 10, 4000, 2) : null;
+      const sfBefore = preSf ? preSf.sfBefore : (humanRawProb >= 0.12 ? await stockfish.evaluate(fenBefore, 10, 4000, 2) : null);
       if (cancelled()) { gameCancelled = true; break; }
       if (highlightAttempts < 4 && highlightCount < 2 && sfBefore?.bestMove?.uci === move.uci &&
           maiaTop?.uci && maiaTop.uci !== move.uci && isLessLikelyChoice(humanRawProb, maiaTopProbability)) {
@@ -309,17 +466,17 @@ export async function runIntuitionCheckup({
         }
       }
       if (sfBefore?.bestMove && sfBefore.bestMove.uci !== move.uci) {
-        const sfAfter = await stockfish.evaluate(fenAfter, 10, 4000, 1);
+        const sfAfter = preSf ? preSf.sfAfter : await stockfish.evaluate(fenAfter, 10, 4000, 1);
         if (cancelled()) { gameCancelled = true; break; }
         if (sfAfter && Number.isFinite(sfAfter.scoreCp)) {
           const playedScoreCp = -sfAfter.scoreCp;
           const screenEsl = Math.max(0, expectedScore(sfBefore.scoreCp) - expectedScore(playedScoreCp)) * 100;
           if (screenEsl >= 6) {
             reportProgress('verifying', gameMoves, mi);
-            const verifyRoot = await stockfish.evaluate(fenBefore, 14, 6000, 2);
+            const verifyRoot = preSf ? preSf.verifyRoot : await stockfish.evaluate(fenBefore, 14, 6000, 2);
             if (cancelled()) { gameCancelled = true; break; }
             if (isReliableVerificationRoot(verifyRoot) && verifyRoot.bestMove.uci !== move.uci) {
-              const verifyAfter = await stockfish.evaluate(fenAfter, 14, 6000, 1);
+              const verifyAfter = preSf ? preSf.verifyAfter : await stockfish.evaluate(fenAfter, 14, 6000, 1);
               if (cancelled()) { gameCancelled = true; break; }
               if (isReliableVerificationReply(verifyAfter)) {
                 const verifiedPlayedCp = -verifyAfter.scoreCp;
@@ -379,6 +536,9 @@ export async function runIntuitionCheckup({
     reportProgress('analyzing', gameMoves, positions.length - 1);
     if (entry.gameId) analyzedGameIds.add(entry.gameId);
     analyzedMoves += gameMoves;
+  }
+  } finally {
+    sfPool?.disposeAll();
   }
 
   const summary = summarizeCheckupGames(gameReports, fitMethod);

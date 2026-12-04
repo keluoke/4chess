@@ -5,8 +5,8 @@
 ## Current State
 
 - **Status**: `READY`
-- **Last Agent**: `Coco`
-- **Base Commit**: `0f93c47`（v1.2.17）
+- **Last Agent**: `Ant`
+- **Base Commit**: `958fd8d`（v1.2.17 上轮基准，本轮性能提升提交紧随其后）
 - **4chess.cc Online**: 采集 Worker 为 `64e518d2-4fd9-4c6c-ab38-7651b1b6db14`。甲联共享目录已发布 `finished` 状态，保留 10 个完赛回合。Lichess 记录的最后完赛时间为北京时间 12 月 1 日 19:25:38.110，生产 API 给出的到期时间为 12 月 4 日 19:25:38.110。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
@@ -16,6 +16,10 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-04 · `Ant` · 全栈性能优化（WebGPU + WASM-SIMD 打包批处理 + Stockfish 并发池 + 增量回放）
+- **Summary**: 保持功能与公平竞技守卫零变更，新增 Maia-3 通用 WebGPU 计算后端（`engine/maia-webgpu.js`，FP16 紧凑存储 + `unpack2x16float` + 融合 MHA/Norm/Policy 单次提交），升级 `maia-gemm.c`/`.wasm` 为 N8 预打包 4×8 SIMD GEMM、矢量化 GELU/Softmax/Norm 与动态批处理，拆分 `token_projection` 支持同盘多 Elo 共享投影；新增 `StockfishPool` 会话级 Blob 缓存、动态分块窃取、`predictBatch` 与 Stockfish/Maia 并行重叠、Checkup 多核筛查及 `ChessBoard`/`BoardDetector` 增量回放缓存；同步更新 `analysis/sw.js` 与 `analysis/index.html` 预缓存清单，新增 `scripts/test_perf_benchmark.mjs`。
+- **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（`test_release_browser.mjs`、`test_review_share_browser.mjs`、`test_checkup_browser.mjs`）及 `node scripts/test_perf_benchmark.mjs` 全部通过。Chrome WebGPU 实测：5M 单局 6.08ms / 批处理 1.46ms/pos / 9 段趋势 13.1ms（`maxProbDiff=3.08e-9`）、23M-FP16 单局 9.04ms / 批处理 4.69ms/pos（`maxProbDiff=6.84e-9`）、79M-FP16 单局 21.24ms / 批处理 17.23ms/pos（`maxProbDiff=1.59e-8`）；58 回合半步 Stockfish D12 并发池 209ms（单核 712ms，3.41x）；`buildPositionChain` 1.15ms（原 2.53ms）。
 
 ### 2026-12-02 · `Coco` · 甲联提前收官及回看窗口
 - **Summary**: 按[新华社赛果](https://www.xinhuanet.com/sports/20261202/c8aa26ad49d645328caeea25fe06bb86/c.html)和[Lichess 完赛时间](https://lichess.org/api/broadcast/TemMv6c8)更新原赛事。手工确认完赛保留已发现的轮次，清完赛事数据后再标记清理完成。
@@ -45,9 +49,3 @@
 - **Commit**: `b98e3f2` 实现候场、回放和导出。本交接提交同时细化候场引擎区和完赛标题。
 - **Verification**: `npm test`、九语校验、网站构建和直播 Chromium 回归通过。线上核对 1440px 和 360px 视口，第七局默认开盘且跨 24 小时显示倒计时。第六局 PGN 内容与接口一致，GIF 可解码为 51 帧，桌面和手机连续回退 22 步时当前着法持续可见。
 - **Delivery**: `b98e3f2` 对应 [Pages 生产部署](https://1aea8db6.4chess-review.pages.dev) 和 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46609286210)。
-
-### 2026-12-01 · `Coco` · 处理 Gem 的直播评审
-- **Summary**: 修复分块请求转发、按 PGN 来源返回冷却时间和海报来源署名。手动选轮和选台写回地址栏，撤销试走保留练习状态。完赛台次轮转领取任务并保留棋王战优先级。入口统一复用语言注册表，移动首页在暂无赛事时隐藏入口。
-- **Commit**: `25af15a` 为评审修复，本交接提交同时包含移动首页空入口修复。
-- **Verification**: `npm test`、构建、Chromium 直播及回放回归、20 台预计算轮转通过。生产环境接受 HTTP/1.1 分块配置预检并发现 14 轮。线上手机视口验证切轮刷新保留选择、关键局面焦点和语言入口。外部 PGN 的 429、海报归属和多台调度在受控源上验证。
-- **Delivery**: `25af15a` 对应 [Pages 生产部署](https://b2e8b034.4chess-review.pages.dev) 和 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46604149610)。预计算 LaunchAgent 已重启并加载轮转逻辑。
