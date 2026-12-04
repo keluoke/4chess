@@ -1,7 +1,7 @@
 import { legalVariation } from '../engine/position-lines.js';
 import { ChessBoard } from '../engine/chess-core.js';
 import { LIVE_ANALYSIS_RATINGS, LIVE_ANALYSIS_VERSION, livePositionKey } from '../engine/live-analysis-position.js';
-import { maiaTrendSeries } from '../analysis/maia-elo-trend.js?v=20261125-position-poster';
+import { maiaTrendSeries } from '../analysis/maia-elo-trend.js?v=20261204-perf-r2';
 
 function evaluation({ cp, mate }) {
   if (Number.isInteger(mate)) return {

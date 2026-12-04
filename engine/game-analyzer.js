@@ -455,7 +455,7 @@ export class GameAnalyzer {
     return positions;
   }
 
-  static SCHEMA_VERSION = 11;
+  static SCHEMA_VERSION = 12;
   static REVIEW_POLICY_VERSION = 2;
   static DEFAULT_DEPTH = 12;
 
@@ -873,28 +873,25 @@ export class GameAnalyzer {
             readyWorkers = allWorkers.filter(w => w.isReady);
           }
           poolReadyWorkers = readyWorkers;
+          for (const w of readyWorkers) {
+            try { w.prepareNewGame?.(); } catch {}
+          }
 
           let completed = 0;
           let abortedError = null;
-          let nextIndex = 0;
-          const chunkSize = (workerPool && totalPositions >= readyWorkers.length * 8)
-            ? 4
-            : Math.ceil(totalPositions / readyWorkers.length);
+          const sliceSize = Math.ceil(totalPositions / readyWorkers.length);
           const stopAllWorkers = () => {
             for (const w of readyWorkers) {
               try { w.stop?.(); } catch {}
             }
           };
 
-          await Promise.all(readyWorkers.map(async (worker) => {
+          await Promise.all(readyWorkers.map(async (worker, workerIdx) => {
             let workerConsecutiveFailures = 0;
-            while (!invalid() && !abortedError) {
-              const start = nextIndex;
-              if (start >= totalPositions) break;
-              const end = Math.min(totalPositions, start + chunkSize);
-              nextIndex = end;
+            const start = workerIdx * sliceSize;
+            const end = Math.min(totalPositions, start + sliceSize);
 
-              for (let i = start; i < end && !invalid() && !abortedError; i++) {
+            for (let i = start; i < end && !invalid() && !abortedError; i++) {
                 if (FairPlayGuard?.isLiveGameInProgress && FairPlayGuard.isLiveGameInProgress()) {
                   this.isCancelled = true;
                   this.isAnalyzing = false;
@@ -938,7 +935,6 @@ export class GameAnalyzer {
                   });
                 }
               }
-            }
           }));
 
           if (abortedError) throw abortedError;
@@ -1158,22 +1154,22 @@ export class GameAnalyzer {
           return !sameDecisiveAdvantage(move) && (move.expectedScoreLoss >= (deep ? 3.5 : 6) || (move.evalBeforeIsMate && !move.evalAfterIsMate));
         }).sort((a, b) => b.expectedScoreLoss - a.expectedScoreLoss || a.ply - b.ply).slice(0, deep ? 16 : 5);
 
-        if (poolReadyWorkers.length > 1 && candidates.length > 1 && !waitForTurn) {
-          const deadline = performance.now() + totalBudgetMs;
+        if (deep && poolReadyWorkers.length > 1 && candidates.length > 1 && !waitForTurn) {
+          let budgetRemaining = totalBudgetMs;
           let candIdx = 0;
           let doneCount = 0;
           const results = new Array(candidates.length).fill(null);
           await Promise.all(poolReadyWorkers.slice(0, candidates.length).map(async (worker) => {
             while (!invalid()) {
               const idx = candIdx++;
-              if (idx >= candidates.length) break;
-              const remaining = deadline - performance.now();
-              if (remaining < 180) break;
+              if (idx >= candidates.length || budgetRemaining < 180) break;
               const move = candidates[idx];
-              const perMove = Math.floor(Math.min(remaining, deep ? 2700 : 950));
+              const perMove = Math.floor(Math.min(budgetRemaining, 2700));
               const t0 = performance.now();
               const rootLim = Math.floor(perMove / 2);
               const root = await worker.evaluate(move.fenBefore, depthCap, rootLim, 1, Math.max(1, rootLim - 60));
+              const rootElapsed = Math.max(0, performance.now() - t0);
+              budgetRemaining = Math.max(0, budgetRemaining - rootElapsed);
               if (invalid()) break;
               if (!root?.bestMove?.uci || !Number.isFinite(root.scoreCp) || !(root.depth >= minimum) || root.isBound ||
                   (root.pv?.length && root.pv[0] !== root.bestMove.uci)) {
@@ -1181,10 +1177,15 @@ export class GameAnalyzer {
                 continue;
               }
               const isBest = root.bestMove.uci === move.uci;
-              const remAfter = Math.floor(Math.min(deadline - performance.now(), perMove - (performance.now() - t0)));
-              const after = isBest
-                ? { scoreCp: -root.scoreCp, isMate: root.isMate }
-                : (remAfter > 80 ? await worker.evaluate(move.fenAfter, root.depth - 1, remAfter, 1, Math.max(1, remAfter - 60)) : null);
+              const remAfter = Math.floor(Math.min(budgetRemaining, perMove - rootElapsed));
+              let after = null;
+              if (isBest) {
+                after = { scoreCp: -root.scoreCp, isMate: root.isMate };
+              } else if (remAfter > 80) {
+                const t1 = performance.now();
+                after = await worker.evaluate(move.fenAfter, root.depth - 1, remAfter, 1, Math.max(1, remAfter - 60));
+                budgetRemaining = Math.max(0, budgetRemaining - Math.max(0, performance.now() - t1));
+              }
               if (invalid()) break;
               if (Number.isFinite(after?.scoreCp) && !after.isBound && (isBest || after.terminal || after.depth >= root.depth - 1)) {
                 results[idx] = { ply: move.ply, depth: root.depth, best: root.bestMove,

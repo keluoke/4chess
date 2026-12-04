@@ -1,7 +1,7 @@
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
 import { t } from './i18n.js?v=20261130-lang-dock';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
-import { MaiaEloTrend } from './maia-elo-trend.js?v=20261125-position-poster';
+import { MaiaEloTrend } from './maia-elo-trend.js?v=20261204-perf-r2';
 
 import { engineLines, legalVariation, whiteEvaluation } from '../engine/position-lines.js';
 export { engineLines, legalVariation, whiteEvaluation };
@@ -122,9 +122,9 @@ export class PositionAnalysis {
     this.maiaRunning = true;
     try {
       while (this.maiaQueue.length) {
-        const { engine, fen, elo, sf, canceled, history, resolve, reject } = this.maiaQueue.shift();
+        const { engine, fen, elo, sf, canceled, history, priority, resolve, reject } = this.maiaQueue.shift();
         try {
-          const result = canceled() ? null : await engine.predict(fen, elo, sf, canceled, history);
+          const result = canceled() ? null : await engine.predict(fen, elo, sf, canceled, history, priority);
           resolve(canceled() ? null : result);
         } catch (error) { reject(error); }
       }

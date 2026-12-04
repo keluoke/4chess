@@ -2,7 +2,7 @@ import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { ChessBoard } from '../engine/chess-core.js';
 import { intuitionKind } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { whiteEvaluation } from '../engine/position-lines.js';
-import { RATINGS, maiaTrendSeries, probabilities } from './maia-elo-trend.js?v=20261125-position-poster';
+import { RATINGS, maiaTrendSeries, probabilities } from './maia-elo-trend.js?v=20261204-perf-r2';
 import { canvasPng, copyPng, copyShareLink, downloadPng } from './share-export.js?v=20261124-divergence-cards';
 import { getLang, t } from './i18n.js?v=20261130-lang-dock';
 

@@ -8,8 +8,8 @@
  */
 
 import { ChessBoard } from './chess-core.js';
-import { MaiaInBrowserEngine } from './maia-inbrowser.js?v=20261127-maia-simd';
-import { StockfishInBrowser } from './stockfish-inbrowser.js?v=20261124-checkup-cards-r2';
+import { MaiaInBrowserEngine } from './maia-inbrowser.js?v=20261204-perf-r2';
+import { StockfishInBrowser } from './stockfish-inbrowser.js?v=20261204-perf-r2';
 import { MAIA_VARIANTS } from './engine-variants.js';
 import { ModelCache } from './model-cache.js';
 
@@ -26,6 +26,7 @@ export class MaiaEngine {
     this.lifecycleEpoch = 0;
     this.fairPlaySuspended = false;
     this.maiaInBrowser = new MaiaInBrowserEngine();
+    this.maiaInBrowser.onBackendChange = (backend) => this._handleBackendChange(backend);
     this.cacheOnly = cacheOnly;
     this.stockfishInBrowser = stockfishInstance || new StockfishInBrowser();
     this.targetElo = 1900;
@@ -37,6 +38,7 @@ export class MaiaEngine {
     this.modelName = MAIA_VARIANTS[this.variant].name;
     this.lruCache = new Map();
     this.MAX_CACHE_SIZE = 512;
+    this._inFlight = new Map();
 
     // Web Worker state
     this.worker = null;
@@ -90,7 +92,7 @@ export class MaiaEngine {
       const isExtension = typeof chrome !== 'undefined' && chrome.runtime?.getURL && window.location.protocol === 'chrome-extension:';
       const workerUrl = isExtension
         ? chrome.runtime.getURL('engine/maia-worker.js')
-        : new URL('./maia-worker.js?v=20261127-maia-simd', import.meta.url).href;
+        : new URL('./maia-worker.js?v=20261204-perf-r2', import.meta.url).href;
 
       this.worker = new Worker(workerUrl, { type: 'module' });
       this.backendName = '浏览器端 Web Worker + Stockfish WASM';
@@ -119,6 +121,23 @@ export class MaiaEngine {
     }
   }
 
+  _handleBackendChange(backend) {
+    if (!backend) return;
+    if (this.modelMetadata) {
+      this.modelMetadata.backend = backend;
+    } else {
+      this.modelMetadata = { backend };
+    }
+    if (backend === 'webgpu') {
+      this.backendName = '浏览器端 WebGPU + Stockfish WASM';
+    } else if (backend === 'wasm-simd') {
+      this.backendName = '浏览器端 Web Worker (WASM SIMD) + Stockfish WASM';
+    } else {
+      this.backendName = '浏览器端 Float32 JS + Stockfish WASM';
+    }
+    this.notifyStatus();
+  }
+
   handleWorkerMessage(msg) {
     const { type, id, data, prog, result, error, success } = msg || {};
     if (type === 'progress') {
@@ -126,15 +145,13 @@ export class MaiaEngine {
       if (this._workerProgress && progressData) {
         this._workerProgress(progressData);
       }
+    } else if (type === 'backend_change') {
+      this._handleBackendChange(msg.backend);
     } else if (type === 'loadModel_result') {
       if (this._workerLoadResolve) {
         if (success) {
           this.modelMetadata = data;
-          if (data?.backend === 'webgpu') {
-            this.backendName = '浏览器端 WebGPU + Stockfish WASM';
-          } else if (data?.backend === 'wasm-simd') {
-            this.backendName = '浏览器端 Web Worker (WASM SIMD) + Stockfish WASM';
-          }
+          this._handleBackendChange(data?.backend);
           this._workerLoadResolve(true);
         } else {
           this._workerLoadReject(new Error(error || 'Worker model loading failed'));
@@ -147,16 +164,24 @@ export class MaiaEngine {
         const { resolve, reject } = this.workerPending.get(id);
         this.workerPending.delete(id);
         this._abortWatchers.delete(id);
-        if (error) reject(new Error(error));
-        else resolve(result);
+        if (msg.cancelled) resolve(null);
+        else if (error) reject(new Error(error));
+        else {
+          if (result?.backend) this._handleBackendChange(result.backend);
+          resolve(result);
+        }
       }
     } else if (type === 'predictBatch_result') {
       if (this.workerPending.has(id)) {
         const { resolve, reject } = this.workerPending.get(id);
         this.workerPending.delete(id);
         this._abortWatchers.delete(id);
-        if (error) reject(new Error(error));
-        else resolve(msg.results);
+        if (msg.cancelled) resolve(null);
+        else if (error) reject(new Error(error));
+        else {
+          if (msg.backend) this._handleBackendChange(msg.backend);
+          resolve(msg.results);
+        }
       }
     }
   }
@@ -328,9 +353,7 @@ export class MaiaEngine {
         } else {
           await this.maiaInBrowser.loadModel(url, onProgress, MAIA_VARIANTS[this.variant].expected, { cacheOnly: this.cacheOnly });
           this.modelMetadata = this.maiaInBrowser.meta;
-          if (this.maiaInBrowser.backend === 'webgpu') {
-            this.backendName = '浏览器端 WebGPU + Stockfish WASM';
-          }
+          this._handleBackendChange(this.maiaInBrowser.backend);
         }
         if (!current()) throw new Error('Analysis session changed');
         loaded = true;
@@ -459,7 +482,7 @@ export class MaiaEngine {
     };
   }
 
-  async predictBatch(requests, abortCheck = null) {
+  async predictBatch(requests, abortCheck = null, priority = 2) {
     if (abortCheck?.()) return null;
     if (!requests || requests.length === 0) return [];
 
@@ -558,7 +581,7 @@ export class MaiaEngine {
         this.worker.postMessage({
           type: 'predictBatch',
           id: reqId,
-          data: { items: missItems.map(m => ({ fen: m.fen, elo: m.elo, history: m.history })) }
+          data: { items: missItems.map(m => ({ fen: m.fen, elo: m.elo, history: m.history })), priority }
         });
       });
       this._clearAbortWatcher(reqId);
@@ -590,7 +613,7 @@ export class MaiaEngine {
    * Evaluates position using both Maia 3 and Stockfish
    * Supports both FEN-only and real history sequence modes.
    */
-  async predict(fen, elo = this.targetElo, sfRes = null, abortCheck = null, history = null) {
+  async predict(fen, elo = this.targetElo, sfRes = null, abortCheck = null, history = null, priority = 0) {
     if (abortCheck?.()) return null;
     const cacheKey = this._buildCacheKey(fen, elo, history);
 
@@ -667,38 +690,72 @@ export class MaiaEngine {
 
     const tStart = performance.now();
 
-    // 3. Run Maia-3 prediction (via dedicated Web Worker or direct in-thread fallback)
-    let maiaRes = null;
-    if (this.worker) {
-      const reqId = ++this.workerReqId;
-      maiaRes = await new Promise((resolve, reject) => {
-        this.workerPending.set(reqId, { resolve, reject });
-        this._registerAbortWatcher(reqId, abortCheck, () => {
-          this.worker?.postMessage({ type: 'abort', id: reqId });
-          this.workerPending.delete(reqId);
-          resolve(null);
-        });
-        this.worker.postMessage({
-          type: 'predict',
-          id: reqId,
-          data: { fen, elo, history }
-        });
+    // 3. Run Maia-3 prediction (with in-flight coalescing for identical requests)
+    let entry = this._inFlight.get(cacheKey);
+    if (!entry) {
+      entry = { waiters: 0, promise: null };
+      entry.promise = (async () => {
+        let maiaRes = null;
+        if (this.worker) {
+          const reqId = ++this.workerReqId;
+          const allWaitersAborted = () => entry.waiters <= 0;
+          maiaRes = await new Promise((resolve, reject) => {
+            this.workerPending.set(reqId, { resolve, reject });
+            this._registerAbortWatcher(reqId, allWaitersAborted, () => {
+              this.worker?.postMessage({ type: 'abort', id: reqId, data: { id: reqId } });
+              this.workerPending.delete(reqId);
+              resolve(null);
+            });
+            this.worker.postMessage({
+              type: 'predict',
+              id: reqId,
+              data: { fen, elo, history, priority }
+            });
+          });
+          this._clearAbortWatcher(reqId);
+        } else {
+          maiaRes = await this.maiaInBrowser.predict(chess, elo, () => entry.waiters <= 0, history);
+        }
+        if (!maiaRes) return null;
+        const formatted = this._formatPrediction(fen, elo, chess, maiaRes, null, tStart);
+        if (this.lruCache.size >= this.MAX_CACHE_SIZE) {
+          const firstKey = this.lruCache.keys().next().value;
+          this.lruCache.delete(firstKey);
+        }
+        this.lruCache.set(cacheKey, formatted);
+        return formatted;
+      })().finally(() => {
+        if (this._inFlight.get(cacheKey) === entry) {
+          this._inFlight.delete(cacheKey);
+        }
       });
-      this._clearAbortWatcher(reqId);
-    } else {
-      maiaRes = await this.maiaInBrowser.predict(chess, elo, abortCheck, history);
+      this._inFlight.set(cacheKey, entry);
     }
-    if (!maiaRes || abortCheck?.()) return null;
 
-    const result = this._formatPrediction(fen, elo, chess, maiaRes, sfRes, tStart);
-
-    if (this.lruCache.size >= this.MAX_CACHE_SIZE) {
-      const firstKey = this.lruCache.keys().next().value;
-      this.lruCache.delete(firstKey);
+    entry.waiters++;
+    let aborted = false;
+    let pollTimer = null;
+    if (abortCheck) {
+      pollTimer = setInterval(() => {
+        if (!aborted && abortCheck()) {
+          aborted = true;
+          entry.waiters = Math.max(0, entry.waiters - 1);
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }, 10);
     }
-    this.lruCache.set(cacheKey, result);
 
-    return result;
+    try {
+      const baseResult = await entry.promise;
+      if (!baseResult || aborted || abortCheck?.()) return null;
+      return sfRes ? this.attachStockfishResult(baseResult, sfRes, elo) : baseResult;
+    } finally {
+      if (pollTimer) clearInterval(pollTimer);
+      if (!aborted) {
+        entry.waiters = Math.max(0, entry.waiters - 1);
+      }
+    }
   }
 
   buildComparison(topMove, sfRes, elo, turn = 'w') {

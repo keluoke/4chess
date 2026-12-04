@@ -6,7 +6,7 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Ant`
-- **Base Commit**: `958fd8d`（v1.2.17 上轮基准，本轮性能提升提交紧随其后）
+- **Base Commit**: `fa60dae`（上轮 WebGPU 加速已合并，本轮完成 Coco 评审 P1/P2 修复与第二轮全栈性能优化）
 - **4chess.cc Online**: 采集 Worker 为 `64e518d2-4fd9-4c6c-ab38-7651b1b6db14`。甲联共享目录已发布 `finished` 状态，保留 10 个完赛回合。Lichess 记录的最后完赛时间为北京时间 12 月 1 日 19:25:38.110，生产 API 给出的到期时间为 12 月 4 日 19:25:38.110。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
@@ -16,6 +16,15 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-04 · `Ant` · Coco 评审 P1/P2 修复与第二轮全栈性能优化（调度抢占 + GPU 丢设备恢复 + 64×64/GEMV/QKV/合法着法内核 + 确定性复盘池）
+- **Summary**:
+  1. **P1 并发卡死修复**：`engine/maia-webgpu.js` 增加 `_submitQueue` 串行互斥与 `try/finally unmap()`；`engine/maia-worker.js` 改写为严格串行优先级队列（`priority=0` 前台切棋抢占旧前台并能在批处理块间插队，保证每条请求单次明确返回结果/`cancelled`/错误），`engine/maia-engine.js` 新增在途同请求合并（`_inFlight`）。
+  2. **P1 GPU 丢失自动恢复**：`engine/maia-inbrowser.js` 记录 `_loadSpec`，在 `device.lost`/`destroy()` 后按需从缓存重载并初始化 WASM-SIMD/JS，重试当前及后续请求并通过 `onBackendChange` 同步更新 `backendName` 与 UI 状态。
+  3. **P2 PWA 升级与缓存隔离**：全量引擎/分析/直播模块与 `analysis/sw.js`（`CACHE_NAME = '4chess-review-20261204-perf-r2'`）、`analysis/index.html` 统一升级为 `?v=20261204-perf-r2`，`maia-inbrowser.js` 启动 WASM 前防御性校验 `pack_b_n8`/`sgemm_packed`/`policy_legal_logits` 导出。
+  4. **P2 Stockfish 确定性与内存回收**：`GameAnalyzer.SCHEMA_VERSION` 升至 `12`（缓存键 `v12_`）；复用 Worker 调用 `prepareNewGame()` 发送 `ucinewgame`，Step 1 改用连续切片、`quick` 模式 Step 1.5 保持串行、`deep` 模式按实际搜索耗时扣减预算；`analysis/analysis.js` 按步数自适应保守并发（2/3/4），`StockfishPool` 增加 60 秒空闲自动回收。
+  5. **第二轮性能压榨**：WebGPU 升级为 64×64（4×4 寄存器分块）MatMul + `M<=8` 专用 `SHADER_GEMV` + 融合 `QKV` 投影 + GPU `sameBoard` 广播 + 仅回读合法着法 `SHADER_POLICY_LEGAL`；WASM-SIMD 升级为 `KC=256` 三级分块 `sgemm_packed` + `policy_legal_logits`；`predictBatch` 共享同盘 `ChessBoard` 与 8-ply 历史分词缓存；`analysis/checkup-analysis.js` 改为每 8 步微批流式接续 Stockfish 筛查。
+- **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（含 `lockMs=1.6ms` 活局 150ms 内锁定与离线重载）及 `node scripts/test_perf_benchmark.mjs` 全部通过。Chrome 实测：5M-FP32 单局 `8.86ms` / 批处理 `1.36ms/pos` / 9 Elo 趋势 `13.5ms`（`maxProbDiff=5.27e-9`）、23M-FP16 单局 `7.90ms` / 批处理 `3.17ms/pos` / 9 Elo `30.5ms`（`maxProbDiff=3.11e-8`）、79M-FP16 单局 `19.64ms` / 批处理 `10.98ms/pos` / 9 Elo `101.0ms`（`maxProbDiff=1.86e-8`）；P1 #1 后台 24 盘批处理并发下前台抢占 `fgP95=6.1ms`（0 GPU 错误）；P1 #2 `device.destroy()` 自动切换 `wasm-simd` 并保持精度；P2 #3 旧 SW 缓存升级到 `4chess-review-20261204-perf-r2`；P2 #4 `v12_` 连续快评完全确定性，58 半步 Stockfish D12 并发池 `259ms`（单核 `717ms`，2.77x）。
 
 ### 2026-12-04 · `Ant` · 全栈性能优化（WebGPU + WASM-SIMD 打包批处理 + Stockfish 并发池 + 增量回放）
 - **Summary**: 保持功能与公平竞技守卫零变更，新增 Maia-3 通用 WebGPU 计算后端（`engine/maia-webgpu.js`，FP16 紧凑存储 + `unpack2x16float` + 融合 MHA/Norm/Policy 单次提交），升级 `maia-gemm.c`/`.wasm` 为 N8 预打包 4×8 SIMD GEMM、矢量化 GELU/Softmax/Norm 与动态批处理，拆分 `token_projection` 支持同盘多 Elo 共享投影；新增 `StockfishPool` 会话级 Blob 缓存、动态分块窃取、`predictBatch` 与 Stockfish/Maia 并行重叠、Checkup 多核筛查及 `ChessBoard`/`BoardDetector` 增量回放缓存；同步更新 `analysis/sw.js` 与 `analysis/index.html` 预缓存清单，新增 `scripts/test_perf_benchmark.mjs`。
@@ -43,9 +52,3 @@
 - **Commit**: `0ba7646` 发布团体赛事功能与可复用配置，`e34487a` 优化对阵布局和历史回合采集，`4878be8` 校准移动棋盘与回放工具栏。
 - **Verification**: `npm test`、网站构建、直播浏览器回归、预计算测试通过。线上核对中英文首页、1440/390/320px 视口、两场入口、甲联切台和刷新、第四回合计划、官方成绩入口及棋王战第七局倒计时。赛事窗口和配对反色计分通过自动化验证。
 - **Delivery**: [功能提交 Pages 检查](https://github.com/keluoke/4chess/commit/4878be8/checks) 与 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46617036607)。
-
-### 2026-12-01 · `Coco` · 直播候场与完赛回放
-- **Summary**: 休赛间隔默认打开下一轮棋盘并显示大号倒计时。完赛主操作进入免费完整分析报告，关键局面折叠，PGN 与整盘 GIF 并列下载。桌面纵向和手机横向记谱均跟随当前着法，页面保持原滚动位置。
-- **Commit**: `b98e3f2` 实现候场、回放和导出。本交接提交同时细化候场引擎区和完赛标题。
-- **Verification**: `npm test`、九语校验、网站构建和直播 Chromium 回归通过。线上核对 1440px 和 360px 视口，第七局默认开盘且跨 24 小时显示倒计时。第六局 PGN 内容与接口一致，GIF 可解码为 51 帧，桌面和手机连续回退 22 步时当前着法持续可见。
-- **Delivery**: `b98e3f2` 对应 [Pages 生产部署](https://1aea8db6.4chess-review.pages.dev) 和 [GitHub Verify](https://github.com/keluoke/4chess/actions/runs/46609286210)。

@@ -246,171 +246,181 @@ void sgemm_packed(float* out, const float* A, const float* B_packed, const float
   const int add_bias = flags & 2;
   const int fuse_gelu = flags & 4;
   const int nb = (N + 7) >> 3;
+  const int KC = 256;
 
-  for (int jb = 0; jb < nb; jb++) {
-    const int j0 = jb << 3;
-    const float* bp_base = B_packed + jb * K * 8;
-    const int full_cols = (j0 + 8 <= N);
-    const int rem_cols = N - j0;
+  for (int kb = 0; kb < K; kb += KC) {
+    const int klen = (kb + KC <= K) ? KC : (K - kb);
+    const int is_first = (kb == 0);
+    const int is_last = (kb + KC >= K);
 
-    v128_t vb_bias0 = wasm_f32x4_splat(0.0f);
-    v128_t vb_bias1 = wasm_f32x4_splat(0.0f);
-    if (add_bias) {
-      if (full_cols) {
-        vb_bias0 = wasm_v128_load(bias + j0);
-        vb_bias1 = wasm_v128_load(bias + j0 + 4);
-      } else {
-        float tmp[8] = {0};
-        for (int c = 0; c < rem_cols; c++) tmp[c] = bias[j0 + c];
-        vb_bias0 = wasm_v128_load(tmp);
-        vb_bias1 = wasm_v128_load(tmp + 4);
-      }
-    }
+    for (int jb = 0; jb < nb; jb++) {
+      const int j0 = jb << 3;
+      const float* bp_base = B_packed + (jb * K + kb) * 8;
+      const int full_cols = (j0 + 8 <= N);
+      const int rem_cols = N - j0;
 
-    int i = 0;
-    for (; i + 4 <= M; i += 4) {
-      const float* a0 = A + (i + 0) * K;
-      const float* a1 = a0 + K;
-      const float* a2 = a1 + K;
-      const float* a3 = a2 + K;
-
-      v128_t c00 = wasm_f32x4_splat(0.0f), c01 = wasm_f32x4_splat(0.0f);
-      v128_t c10 = wasm_f32x4_splat(0.0f), c11 = wasm_f32x4_splat(0.0f);
-      v128_t c20 = wasm_f32x4_splat(0.0f), c21 = wasm_f32x4_splat(0.0f);
-      v128_t c30 = wasm_f32x4_splat(0.0f), c31 = wasm_f32x4_splat(0.0f);
-
-      const float* bp = bp_base;
-      int k = 0;
-      for (; k + 2 <= K; k += 2) {
-        v128_t vb0_0 = wasm_v128_load(bp);
-        v128_t vb1_0 = wasm_v128_load(bp + 4);
-        v128_t va0 = wasm_f32x4_splat(a0[k]);
-        v128_t va1 = wasm_f32x4_splat(a1[k]);
-        v128_t va2 = wasm_f32x4_splat(a2[k]);
-        v128_t va3 = wasm_f32x4_splat(a3[k]);
-
-        c00 = wasm_f32x4_add(c00, wasm_f32x4_mul(va0, vb0_0));
-        c01 = wasm_f32x4_add(c01, wasm_f32x4_mul(va0, vb1_0));
-        c10 = wasm_f32x4_add(c10, wasm_f32x4_mul(va1, vb0_0));
-        c11 = wasm_f32x4_add(c11, wasm_f32x4_mul(va1, vb1_0));
-        c20 = wasm_f32x4_add(c20, wasm_f32x4_mul(va2, vb0_0));
-        c21 = wasm_f32x4_add(c21, wasm_f32x4_mul(va2, vb1_0));
-        c30 = wasm_f32x4_add(c30, wasm_f32x4_mul(va3, vb0_0));
-        c31 = wasm_f32x4_add(c31, wasm_f32x4_mul(va3, vb1_0));
-
-        v128_t vb0_1 = wasm_v128_load(bp + 8);
-        v128_t vb1_1 = wasm_v128_load(bp + 12);
-        va0 = wasm_f32x4_splat(a0[k + 1]);
-        va1 = wasm_f32x4_splat(a1[k + 1]);
-        va2 = wasm_f32x4_splat(a2[k + 1]);
-        va3 = wasm_f32x4_splat(a3[k + 1]);
-
-        c00 = wasm_f32x4_add(c00, wasm_f32x4_mul(va0, vb0_1));
-        c01 = wasm_f32x4_add(c01, wasm_f32x4_mul(va0, vb1_1));
-        c10 = wasm_f32x4_add(c10, wasm_f32x4_mul(va1, vb0_1));
-        c11 = wasm_f32x4_add(c11, wasm_f32x4_mul(va1, vb1_1));
-        c20 = wasm_f32x4_add(c20, wasm_f32x4_mul(va2, vb0_1));
-        c21 = wasm_f32x4_add(c21, wasm_f32x4_mul(va2, vb1_1));
-        c30 = wasm_f32x4_add(c30, wasm_f32x4_mul(va3, vb0_1));
-        c31 = wasm_f32x4_add(c31, wasm_f32x4_mul(va3, vb1_1));
-
-        bp += 16;
-      }
-      for (; k < K; k++) {
-        v128_t vb0 = wasm_v128_load(bp);
-        v128_t vb1 = wasm_v128_load(bp + 4);
-        v128_t va0 = wasm_f32x4_splat(a0[k]);
-        v128_t va1 = wasm_f32x4_splat(a1[k]);
-        v128_t va2 = wasm_f32x4_splat(a2[k]);
-        v128_t va3 = wasm_f32x4_splat(a3[k]);
-
-        c00 = wasm_f32x4_add(c00, wasm_f32x4_mul(va0, vb0));
-        c01 = wasm_f32x4_add(c01, wasm_f32x4_mul(va0, vb1));
-        c10 = wasm_f32x4_add(c10, wasm_f32x4_mul(va1, vb0));
-        c11 = wasm_f32x4_add(c11, wasm_f32x4_mul(va1, vb1));
-        c20 = wasm_f32x4_add(c20, wasm_f32x4_mul(va2, vb0));
-        c21 = wasm_f32x4_add(c21, wasm_f32x4_mul(va2, vb1));
-        c30 = wasm_f32x4_add(c30, wasm_f32x4_mul(va3, vb0));
-        c31 = wasm_f32x4_add(c31, wasm_f32x4_mul(va3, vb1));
-        bp += 8;
-      }
-
-      if (add_bias) {
-        c00 = wasm_f32x4_add(c00, vb_bias0); c01 = wasm_f32x4_add(c01, vb_bias1);
-        c10 = wasm_f32x4_add(c10, vb_bias0); c11 = wasm_f32x4_add(c11, vb_bias1);
-        c20 = wasm_f32x4_add(c20, vb_bias0); c21 = wasm_f32x4_add(c21, vb_bias1);
-        c30 = wasm_f32x4_add(c30, vb_bias0); c31 = wasm_f32x4_add(c31, vb_bias1);
-      }
-      if (fuse_gelu) {
-        c00 = gelu_f32x4(c00); c01 = gelu_f32x4(c01);
-        c10 = gelu_f32x4(c10); c11 = gelu_f32x4(c11);
-        c20 = gelu_f32x4(c20); c21 = gelu_f32x4(c21);
-        c30 = gelu_f32x4(c30); c31 = gelu_f32x4(c31);
-      }
-
-      float* o0 = out + (i + 0) * N + j0;
-      float* o1 = o0 + N;
-      float* o2 = o1 + N;
-      float* o3 = o2 + N;
-      if (full_cols) {
-        if (add_residual) {
-          c00 = wasm_f32x4_add(c00, wasm_v128_load(o0)); c01 = wasm_f32x4_add(c01, wasm_v128_load(o0 + 4));
-          c10 = wasm_f32x4_add(c10, wasm_v128_load(o1)); c11 = wasm_f32x4_add(c11, wasm_v128_load(o1 + 4));
-          c20 = wasm_f32x4_add(c20, wasm_v128_load(o2)); c21 = wasm_f32x4_add(c21, wasm_v128_load(o2 + 4));
-          c30 = wasm_f32x4_add(c30, wasm_v128_load(o3)); c31 = wasm_f32x4_add(c31, wasm_v128_load(o3 + 4));
+      v128_t vb_bias0 = wasm_f32x4_splat(0.0f);
+      v128_t vb_bias1 = wasm_f32x4_splat(0.0f);
+      if (is_last && add_bias) {
+        if (full_cols) {
+          vb_bias0 = wasm_v128_load(bias + j0);
+          vb_bias1 = wasm_v128_load(bias + j0 + 4);
+        } else {
+          float tmp[8] = {0};
+          for (int c = 0; c < rem_cols; c++) tmp[c] = bias[j0 + c];
+          vb_bias0 = wasm_v128_load(tmp);
+          vb_bias1 = wasm_v128_load(tmp + 4);
         }
-        wasm_v128_store(o0, c00); wasm_v128_store(o0 + 4, c01);
-        wasm_v128_store(o1, c10); wasm_v128_store(o1 + 4, c11);
-        wasm_v128_store(o2, c20); wasm_v128_store(o2 + 4, c21);
-        wasm_v128_store(o3, c30); wasm_v128_store(o3 + 4, c31);
-      } else {
-        float tmp[4][8];
-        wasm_v128_store(tmp[0], c00); wasm_v128_store(tmp[0] + 4, c01);
-        wasm_v128_store(tmp[1], c10); wasm_v128_store(tmp[1] + 4, c11);
-        wasm_v128_store(tmp[2], c20); wasm_v128_store(tmp[2] + 4, c21);
-        wasm_v128_store(tmp[3], c30); wasm_v128_store(tmp[3] + 4, c31);
-        float* outs[4] = { o0, o1, o2, o3 };
-        for (int r = 0; r < 4; r++) {
-          for (int c = 0; c < rem_cols; c++) {
-            outs[r][c] = add_residual ? (outs[r][c] + tmp[r][c]) : tmp[r][c];
+      }
+
+      int i = 0;
+      for (; i + 4 <= M; i += 4) {
+        const float* a0 = A + (i + 0) * K + kb;
+        const float* a1 = a0 + K;
+        const float* a2 = a1 + K;
+        const float* a3 = a2 + K;
+        float* o0 = out + (i + 0) * N + j0;
+        float* o1 = o0 + N;
+        float* o2 = o1 + N;
+        float* o3 = o2 + N;
+
+        v128_t c00, c01, c10, c11, c20, c21, c30, c31;
+        if (!is_first || add_residual) {
+          if (full_cols) {
+            c00 = wasm_v128_load(o0); c01 = wasm_v128_load(o0 + 4);
+            c10 = wasm_v128_load(o1); c11 = wasm_v128_load(o1 + 4);
+            c20 = wasm_v128_load(o2); c21 = wasm_v128_load(o2 + 4);
+            c30 = wasm_v128_load(o3); c31 = wasm_v128_load(o3 + 4);
+          } else {
+            float tmp[4][8] = {{0}};
+            float* outs[4] = { o0, o1, o2, o3 };
+            for (int r = 0; r < 4; r++) {
+              for (int c = 0; c < rem_cols; c++) tmp[r][c] = outs[r][c];
+            }
+            c00 = wasm_v128_load(tmp[0]); c01 = wasm_v128_load(tmp[0] + 4);
+            c10 = wasm_v128_load(tmp[1]); c11 = wasm_v128_load(tmp[1] + 4);
+            c20 = wasm_v128_load(tmp[2]); c21 = wasm_v128_load(tmp[2] + 4);
+            c30 = wasm_v128_load(tmp[3]); c31 = wasm_v128_load(tmp[3] + 4);
+          }
+        } else {
+          c00 = wasm_f32x4_splat(0.0f); c01 = wasm_f32x4_splat(0.0f);
+          c10 = wasm_f32x4_splat(0.0f); c11 = wasm_f32x4_splat(0.0f);
+          c20 = wasm_f32x4_splat(0.0f); c21 = wasm_f32x4_splat(0.0f);
+          c30 = wasm_f32x4_splat(0.0f); c31 = wasm_f32x4_splat(0.0f);
+        }
+
+        const float* bp = bp_base;
+        int k = 0;
+        for (; k + 4 <= klen; k += 4) {
+          for (int u = 0; u < 4; u++) {
+            v128_t vb0 = wasm_v128_load(bp);
+            v128_t vb1 = wasm_v128_load(bp + 4);
+            v128_t va0 = wasm_f32x4_splat(a0[k + u]);
+            v128_t va1 = wasm_f32x4_splat(a1[k + u]);
+            v128_t va2 = wasm_f32x4_splat(a2[k + u]);
+            v128_t va3 = wasm_f32x4_splat(a3[k + u]);
+            c00 = wasm_f32x4_add(c00, wasm_f32x4_mul(va0, vb0));
+            c01 = wasm_f32x4_add(c01, wasm_f32x4_mul(va0, vb1));
+            c10 = wasm_f32x4_add(c10, wasm_f32x4_mul(va1, vb0));
+            c11 = wasm_f32x4_add(c11, wasm_f32x4_mul(va1, vb1));
+            c20 = wasm_f32x4_add(c20, wasm_f32x4_mul(va2, vb0));
+            c21 = wasm_f32x4_add(c21, wasm_f32x4_mul(va2, vb1));
+            c30 = wasm_f32x4_add(c30, wasm_f32x4_mul(va3, vb0));
+            c31 = wasm_f32x4_add(c31, wasm_f32x4_mul(va3, vb1));
+            bp += 8;
+          }
+        }
+        for (; k < klen; k++) {
+          v128_t vb0 = wasm_v128_load(bp);
+          v128_t vb1 = wasm_v128_load(bp + 4);
+          v128_t va0 = wasm_f32x4_splat(a0[k]);
+          v128_t va1 = wasm_f32x4_splat(a1[k]);
+          v128_t va2 = wasm_f32x4_splat(a2[k]);
+          v128_t va3 = wasm_f32x4_splat(a3[k]);
+          c00 = wasm_f32x4_add(c00, wasm_f32x4_mul(va0, vb0));
+          c01 = wasm_f32x4_add(c01, wasm_f32x4_mul(va0, vb1));
+          c10 = wasm_f32x4_add(c10, wasm_f32x4_mul(va1, vb0));
+          c11 = wasm_f32x4_add(c11, wasm_f32x4_mul(va1, vb1));
+          c20 = wasm_f32x4_add(c20, wasm_f32x4_mul(va2, vb0));
+          c21 = wasm_f32x4_add(c21, wasm_f32x4_mul(va2, vb1));
+          c30 = wasm_f32x4_add(c30, wasm_f32x4_mul(va3, vb0));
+          c31 = wasm_f32x4_add(c31, wasm_f32x4_mul(va3, vb1));
+          bp += 8;
+        }
+
+        if (is_last) {
+          if (add_bias) {
+            c00 = wasm_f32x4_add(c00, vb_bias0); c01 = wasm_f32x4_add(c01, vb_bias1);
+            c10 = wasm_f32x4_add(c10, vb_bias0); c11 = wasm_f32x4_add(c11, vb_bias1);
+            c20 = wasm_f32x4_add(c20, vb_bias0); c21 = wasm_f32x4_add(c21, vb_bias1);
+            c30 = wasm_f32x4_add(c30, vb_bias0); c31 = wasm_f32x4_add(c31, vb_bias1);
+          }
+          if (fuse_gelu) {
+            c00 = gelu_f32x4(c00); c01 = gelu_f32x4(c01);
+            c10 = gelu_f32x4(c10); c11 = gelu_f32x4(c11);
+            c20 = gelu_f32x4(c20); c21 = gelu_f32x4(c21);
+            c30 = gelu_f32x4(c30); c31 = gelu_f32x4(c31);
+          }
+        }
+
+        if (full_cols) {
+          wasm_v128_store(o0, c00); wasm_v128_store(o0 + 4, c01);
+          wasm_v128_store(o1, c10); wasm_v128_store(o1 + 4, c11);
+          wasm_v128_store(o2, c20); wasm_v128_store(o2 + 4, c21);
+          wasm_v128_store(o3, c30); wasm_v128_store(o3 + 4, c31);
+        } else {
+          float tmp[4][8];
+          wasm_v128_store(tmp[0], c00); wasm_v128_store(tmp[0] + 4, c01);
+          wasm_v128_store(tmp[1], c10); wasm_v128_store(tmp[1] + 4, c11);
+          wasm_v128_store(tmp[2], c20); wasm_v128_store(tmp[2] + 4, c21);
+          wasm_v128_store(tmp[3], c30); wasm_v128_store(tmp[3] + 4, c31);
+          float* outs[4] = { o0, o1, o2, o3 };
+          for (int r = 0; r < 4; r++) {
+            for (int c = 0; c < rem_cols; c++) outs[r][c] = tmp[r][c];
           }
         }
       }
-    }
 
-    for (; i < M; i++) {
-      const float* a0 = A + i * K;
-      v128_t c0 = wasm_f32x4_splat(0.0f);
-      v128_t c1 = wasm_f32x4_splat(0.0f);
-      const float* bp = bp_base;
-      for (int k = 0; k < K; k++) {
-        v128_t va = wasm_f32x4_splat(a0[k]);
-        c0 = wasm_f32x4_add(c0, wasm_f32x4_mul(va, wasm_v128_load(bp)));
-        c1 = wasm_f32x4_add(c1, wasm_f32x4_mul(va, wasm_v128_load(bp + 4)));
-        bp += 8;
-      }
-      if (add_bias) {
-        c0 = wasm_f32x4_add(c0, vb_bias0);
-        c1 = wasm_f32x4_add(c1, vb_bias1);
-      }
-      if (fuse_gelu) {
-        c0 = gelu_f32x4(c0);
-        c1 = gelu_f32x4(c1);
-      }
-      float* o0 = out + i * N + j0;
-      if (full_cols) {
-        if (add_residual) {
-          c0 = wasm_f32x4_add(c0, wasm_v128_load(o0));
-          c1 = wasm_f32x4_add(c1, wasm_v128_load(o0 + 4));
+      for (; i < M; i++) {
+        const float* a0 = A + i * K + kb;
+        float* o0 = out + i * N + j0;
+        v128_t c0, c1;
+        if (!is_first || add_residual) {
+          if (full_cols) {
+            c0 = wasm_v128_load(o0); c1 = wasm_v128_load(o0 + 4);
+          } else {
+            float tmp[8] = {0};
+            for (int c = 0; c < rem_cols; c++) tmp[c] = o0[c];
+            c0 = wasm_v128_load(tmp); c1 = wasm_v128_load(tmp + 4);
+          }
+        } else {
+          c0 = wasm_f32x4_splat(0.0f); c1 = wasm_f32x4_splat(0.0f);
         }
-        wasm_v128_store(o0, c0);
-        wasm_v128_store(o0 + 4, c1);
-      } else {
-        float tmp[8];
-        wasm_v128_store(tmp, c0);
-        wasm_v128_store(tmp + 4, c1);
-        for (int c = 0; c < rem_cols; c++) {
-          o0[c] = add_residual ? (o0[c] + tmp[c]) : tmp[c];
+        const float* bp = bp_base;
+        for (int k = 0; k < klen; k++) {
+          v128_t va = wasm_f32x4_splat(a0[k]);
+          c0 = wasm_f32x4_add(c0, wasm_f32x4_mul(va, wasm_v128_load(bp)));
+          c1 = wasm_f32x4_add(c1, wasm_f32x4_mul(va, wasm_v128_load(bp + 4)));
+          bp += 8;
+        }
+        if (is_last) {
+          if (add_bias) {
+            c0 = wasm_f32x4_add(c0, vb_bias0);
+            c1 = wasm_f32x4_add(c1, vb_bias1);
+          }
+          if (fuse_gelu) {
+            c0 = gelu_f32x4(c0);
+            c1 = gelu_f32x4(c1);
+          }
+        }
+        if (full_cols) {
+          wasm_v128_store(o0, c0);
+          wasm_v128_store(o0 + 4, c1);
+        } else {
+          float tmp[8];
+          wasm_v128_store(tmp, c0);
+          wasm_v128_store(tmp + 4, c1);
+          for (int c = 0; c < rem_cols; c++) o0[c] = tmp[c];
         }
       }
     }
@@ -692,6 +702,25 @@ void mha_batch_fused(
 
       mha_head_av(Sb, scoresScratch, Vb, D, hOffset, headDim);
     }
+  }
+}
+
+void policy_legal_logits(
+    float* outLogits, const int* legalSpecs, int numLegal,
+    const float* sqFrom, const float* sqTo, const float* promoW,
+    int D, float invSqrtD, float sqrtD) {
+  for (int m = 0; m < numLegal; m++) {
+    int b = legalSpecs[m * 4 + 0];
+    int fromSq = legalSpecs[m * 4 + 1];
+    int toSq = legalSpecs[m * 4 + 2];
+    int promo = legalSpecs[m * 4 + 3];
+    const float* fRow = sqFrom + (b * 64 + fromSq) * D;
+    const float* tRow = sqTo + (b * 64 + toSq) * D;
+    float val = dot_f32(fRow, tRow, D) * invSqrtD;
+    if (promo >= 0 && promo < 4) {
+      val += dot_f32(promoW + promo * D, tRow, D) * sqrtD;
+    }
+    outLogits[m] = val;
   }
 }
 

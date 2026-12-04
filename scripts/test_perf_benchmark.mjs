@@ -106,6 +106,19 @@ assert(chainMs < 1.5, `Expected buildPositionChain < 1.5ms, got ${chainMs.toFixe
 
 // 2. Node WASM-SIMD single & batch
 const b = new ChessBoard('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1');
+const distinctFens = [
+  'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
+  'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2',
+  'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2',
+  'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3',
+  'r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3',
+  'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',
+  'r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 4',
+  'r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 5',
+  'r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 5',
+];
+const distinctBoards = distinctFens.map(f => new ChessBoard(f));
+let node79MBatch9Ms = 0;
 for (const [name, args] of [
   ['5M-FP32', [256, 8, 8, 1024, 0, 32, 512, 'float32']],
   ['23M-FP16', [512, 16, 8, 2048, 16, 128, 1024, 'float16']],
@@ -118,20 +131,31 @@ for (const [name, args] of [
   const t0 = performance.now();
   for (let i = 0; i < N; i++) await eng.predict(b, 1900);
   const singleMs = (performance.now() - t0) / N;
-  const batch8 = Array.from({ length: 8 }, (_, k) => ({ chessBoard: b, targetElo: 1200 + k * 100 }));
-  await eng.predictBatch(batch8);
+  const batch9 = distinctBoards.map((cb, k) => ({ chessBoard: cb, targetElo: 1200 + k * 100 }));
+  await eng.predictBatch(batch9);
   const t1 = performance.now();
-  await eng.predictBatch(batch8);
-  const batchPerPos = (performance.now() - t1) / 8;
-  console.log(`PASS Node WASM-SIMD [${name}]: single=${singleMs.toFixed(2)}ms/pos, batch8=${batchPerPos.toFixed(2)}ms/pos`);
+  await eng.predictBatch(batch9);
+  const batch9Ms = performance.now() - t1;
+  if (name === '79M-FP16') node79MBatch9Ms = batch9Ms;
+  console.log(`PASS Node WASM-SIMD [${name}]: single=${singleMs.toFixed(2)}ms/pos, batch9=${batch9Ms.toFixed(1)}ms (${(batch9Ms / 9).toFixed(2)}ms/pos)`);
 }
+assert(node79MBatch9Ms > 0);
 
 // 3. Chrome WebGPU + Stockfish Pool + End-to-End GameAnalyzer
 const root = process.cwd();
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css' };
+const synth5mNodeBuf = Buffer.from(buildSynthetic(256, 8, 8, 1024, 0, 32, 512, 'float32'));
 const srv = http.createServer((req, res) => {
   const clean = req.url.split('?')[0];
-  const fp = path.join(root, clean === '/' ? 'index.html' : clean);
+  if (clean === '/__synth_5m.bin') {
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': synth5mNodeBuf.length });
+    res.end(synth5mNodeBuf);
+    return;
+  }
+  let fp = path.join(root, clean === '/' ? 'index.html' : clean);
+  if (fs.existsSync(fp) && fs.statSync(fp).isDirectory()) {
+    fp = path.join(fp, 'index.html');
+  }
   if (fs.existsSync(fp) && fs.statSync(fp).isFile()) {
     res.writeHead(200, { 'content-type': mime[path.extname(fp)] || 'application/octet-stream' });
     fs.createReadStream(fp).pipe(res);
@@ -221,6 +245,13 @@ try {
       const backend = gpu.backend;
       const rW = await wasm.predict(b, 1900);
       const rG = await gpu.predict(b, 1900);
+      let wasm9Ms = null;
+      if (name === '79M-FP16') {
+        const b9 = Array.from({ length: 9 }, (_, k) => ({ chessBoard: b, targetElo: 1100 + k * 100 }));
+        const tw = performance.now();
+        await wasm.predictBatch(b9);
+        wasm9Ms = performance.now() - tw;
+      }
       let maxProbDiff = 0;
       const gMap = new Map(rG.moves.map(m => [m.uci, m.rawProb]));
       for (const m of rW.moves) maxProbDiff = Math.max(maxProbDiff, Math.abs(m.rawProb - gMap.get(m.uci)));
@@ -241,12 +272,96 @@ try {
       const batch16PerPos = (performance.now() - t16) / 16;
 
       wasm.reset();
+      if (name === '5M-FP32') {
+        // P1 #2: WebGPU device.destroy() mid-flight auto-recovery to WASM-SIMD
+        const backendChanges = [];
+        gpu.onBackendChange = (bk) => backendChanges.push(bk);
+        gpu._webgpu.device.destroy();
+        const recoveredSingle = await gpu.predict(b, 1900);
+        const recoveredBatch = await gpu.predictBatch(trendRatings.slice(0, 3));
+        if (!recoveredSingle?.moves?.length) throw new Error('Recovered single predict must return moves');
+        if (recoveredBatch?.length !== 3 || recoveredBatch.some(x => !x?.moves?.length)) throw new Error('Recovered batch must return moves');
+        let recDiff = 0;
+        const recMap = new Map(recoveredSingle.moves.map(m => [m.uci, m.rawProb]));
+        for (const m of rW.moves) recDiff = Math.max(recDiff, Math.abs(m.rawProb - recMap.get(m.uci)));
+        if (gpu.backend !== 'wasm-simd') throw new Error(`Expected backend wasm-simd after device loss, got ${gpu.backend}`);
+        if (!backendChanges.includes('wasm-simd')) throw new Error('Expected onBackendChange(wasm-simd) callback');
+        if (recDiff >= 1e-4) throw new Error(`Recovered parity diff too large: ${recDiff}`);
+      }
       gpu.reset();
-      maiaResults.push({ name, backend, maxProbDiff, singleMs, trend9Ms, batch16PerPos });
+      maiaResults.push({ name, backend, maxProbDiff, singleMs, trend9Ms, batch16PerPos, wasm9Ms });
     }
 
-    // Stockfish 58-ply warm pool benchmark
+    // P1 #1: Worker concurrency + foreground preemption (24-pos batch + 8 foreground bursts)
+    const worker = new Worker('/engine/maia-worker.js?v=20261204-perf-r2', { type: 'module' });
+    const pending = new Map();
+    let loadRes, loadRej;
+    const loadPromise = new Promise((res, rej) => { loadRes = res; loadRej = rej; });
+    worker.onmessage = (e) => {
+      const msg = e.data || {};
+      if (msg.type === 'loadModel_result') {
+        if (msg.success) loadRes(msg.data);
+        else loadRej(new Error(msg.error || 'loadModel failed'));
+      } else if (msg.type === 'predict_result' || msg.type === 'predictBatch_result') {
+        const entry = pending.get(msg.id);
+        if (entry) {
+          pending.delete(msg.id);
+          if (msg.error) entry.reject(new Error(msg.error));
+          else entry.resolve(msg);
+        }
+      }
+    };
+    worker.postMessage({ type: 'loadModel', data: { url: `${location.origin}/__synth_5m.bin` } });
+    await loadPromise;
+
+    const fens24 = Array.from({ length: 24 }, (_, k) =>
+      k % 2 === 0
+        ? 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1'
+        : 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2'
+    );
+    let nextId = 1;
+    const callWorker = (type, data) => new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject, sentAt: performance.now() });
+      worker.postMessage({ type, id, data });
+    });
+
+    const batchPromise = callWorker('predictBatch', {
+      items: fens24.map((fen, k) => ({ fen, elo: 1200 + (k % 8) * 100 })),
+      priority: 2,
+    });
+
+    const fgLatencies = [];
+    const fgPromises = [];
+    for (let i = 0; i < 8; i++) {
+      const tSent = performance.now();
+      const p = callWorker('predict', {
+        fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
+        elo: 1900,
+        priority: 0,
+      }).then((res) => {
+        if (!res.cancelled) fgLatencies.push(performance.now() - tSent);
+        return res;
+      });
+      fgPromises.push(p);
+      await new Promise(r => setTimeout(r, 4));
+    }
+    const [batchMsg, ...fgMsgs] = await Promise.all([batchPromise, ...fgPromises]);
+    worker.terminate();
+
+    if (!batchMsg.results || batchMsg.results.length !== 24 || batchMsg.results.some(r => !r?.moves?.length)) {
+      throw new Error('P1 #1 background batch failed to return all 24 valid results');
+    }
+    const lastFg = fgMsgs[fgMsgs.length - 1];
+    if (!lastFg?.result?.moves?.length) {
+      throw new Error('P1 #1 final foreground predict did not return valid moves');
+    }
+    fgLatencies.sort((a, b) => a - b);
+    const fgP95 = fgLatencies.length ? fgLatencies[Math.min(fgLatencies.length - 1, Math.floor(fgLatencies.length * 0.95))] : 0;
+
+    // P2 #4: Stockfish 58-ply determinism + v12_ schema key
     const moves = GameAnalyzer.parsePgn(pgnText);
+    const gameKey = GameAnalyzer.getGameKey(moves, 'https://lichess.org/testgame123');
     const sf = new StockfishInBrowser({ variant: 'lite' });
     await sf.initialize();
     const pool = new StockfishPool({ variant: 'lite', maxWorkers: 6 });
@@ -255,7 +370,11 @@ try {
     await analyzer.analyzeGame(moves, { depth: 12, engineOnly: true, forceRefresh: true, concurrency: 1 });
     const seqMs = performance.now() - tSeq;
 
-    // Warm up pool
+    await pool.acquire(3, sf);
+    const q1 = await analyzer.analyzeGame(moves, { depth: 12, reviewMode: 'quick', engineOnly: true, forceRefresh: true, concurrency: 3, workerPool: pool });
+    const q2 = await analyzer.analyzeGame(moves, { depth: 12, reviewMode: 'quick', engineOnly: true, forceRefresh: true, concurrency: 3, workerPool: pool });
+    const deterministicQuick = q1?.accuracyWhite === q2?.accuracyWhite && q1?.accuracyBlack === q2?.accuracyBlack;
+
     await pool.acquire(6, sf);
     const tPool = performance.now();
     await analyzer.analyzeGame(moves, { depth: 12, engineOnly: true, forceRefresh: true, concurrency: 6, workerPool: pool });
@@ -263,14 +382,53 @@ try {
 
     pool.disposeAll();
     sf.reset();
-    return { maiaResults, stockfish: { seqMs: Math.round(seqMs), poolMs: Math.round(poolMs) } };
+    return {
+      maiaResults,
+      p1Concurrency: { fgCount: fgMsgs.length, fgCompleted: fgLatencies.length, fgP95: Math.round(fgP95 * 10) / 10, batchCount: batchMsg.results.length },
+      p2Schema: { schemaVersion: GameAnalyzer.SCHEMA_VERSION, gameKey, deterministicQuick },
+      stockfish: { seqMs: Math.round(seqMs), poolMs: Math.round(poolMs) },
+    };
   }, pgn);
+
+  // P2 #3: PWA Service Worker upgrade from old cache
+  const swPage = await browser.newPage();
+  await swPage.goto(`http://127.0.0.1:${port}/analysis/`);
+  await swPage.evaluate(async () => {
+    const oldCache = await caches.open('4chess-review-20261204-perf10x');
+    await oldCache.put('../engine/maia-gemm.wasm?v=20261127-maia-simd', new Response(new Uint8Array([0, 97, 115, 109]), { status: 200 }));
+  });
+  await swPage.reload({ waitUntil: 'networkidle' });
+  const pwaUpgrade = await swPage.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    const keys = await caches.keys();
+    const res = await fetch('../engine/maia-gemm.wasm?v=20261204-perf-r2');
+    const wasmBytes = await res.arrayBuffer();
+    const mod = await WebAssembly.compile(wasmBytes);
+    const exports = WebAssembly.Module.exports(mod).map(e => e.name);
+    return {
+      swUrl: reg.active?.scriptURL || '',
+      hasNewCache: keys.includes('4chess-review-20261204-perf-r2'),
+      hasPackB: exports.includes('pack_b_n8'),
+      hasPolicyLegal: exports.includes('policy_legal_logits'),
+    };
+  });
+  await swPage.close();
 
   for (const r of chromeRes.maiaResults) {
     assert.equal(r.backend, 'webgpu', `${r.name} should use webgpu`);
     assert(r.maxProbDiff < 1e-4, `${r.name} maxProbDiff=${r.maxProbDiff} >= 1e-4`);
-    console.log(`PASS Chrome WebGPU [${r.name}]: maxProbDiff=${r.maxProbDiff.toExponential(2)}, single=${r.singleMs.toFixed(2)}ms, trend9=${r.trend9Ms.toFixed(1)}ms, batch16=${r.batch16PerPos.toFixed(2)}ms/pos`);
+    console.log(`PASS Chrome WebGPU [${r.name}]: maxProbDiff=${r.maxProbDiff.toExponential(2)}, single=${r.singleMs.toFixed(2)}ms, trend9=${r.trend9Ms.toFixed(1)}ms, batch16=${r.batch16PerPos.toFixed(2)}ms/pos${r.wasm9Ms ? `, wasm9=${r.wasm9Ms.toFixed(1)}ms` : ''}`);
   }
+  console.log(`PASS P1 #1 Worker Concurrency: batch24=24/24, fgCompleted=${chromeRes.p1Concurrency.fgCompleted}/8, fgP95=${chromeRes.p1Concurrency.fgP95}ms`);
+  console.log(`PASS P1 #2 WebGPU Device-Lost Recovery -> wasm-simd verified`);
+  assert(pwaUpgrade.swUrl.includes('sw.js?v=20261204-perf-r2'), `Expected sw.js?v=20261204-perf-r2, got ${pwaUpgrade.swUrl}`);
+  assert(pwaUpgrade.hasNewCache, 'Expected 4chess-review-20261204-perf-r2 cache');
+  assert(pwaUpgrade.hasPackB && pwaUpgrade.hasPolicyLegal, 'Expected upgraded WASM exports pack_b_n8 & policy_legal_logits');
+  console.log(`PASS P2 #3 PWA Upgrade: cache=4chess-review-20261204-perf-r2, exports=[pack_b_n8, policy_legal_logits]`);
+  assert.equal(chromeRes.p2Schema.schemaVersion, 12);
+  assert(chromeRes.p2Schema.gameKey.startsWith('v12_'), `Expected v12_ key, got ${chromeRes.p2Schema.gameKey}`);
+  assert(chromeRes.p2Schema.deterministicQuick, 'Expected deterministic quick review across repeated runs');
+  console.log(`PASS P2 #4 Stockfish Determinism: schema=v${chromeRes.p2Schema.schemaVersion}, key=${chromeRes.p2Schema.gameKey}, deterministicQuick=true`);
   console.log(`PASS Chrome Stockfish (58 plies, depth 12): seq=${chromeRes.stockfish.seqMs}ms, warmPool6=${chromeRes.stockfish.poolMs}ms (${(chromeRes.stockfish.seqMs / chromeRes.stockfish.poolMs).toFixed(2)}x)`);
 } finally {
   await browser.close();

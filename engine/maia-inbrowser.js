@@ -10,6 +10,7 @@ import { ChessBoard } from './chess-core.js';
 const SIMD_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]);
 const IS_MAIN_THREAD = typeof window !== 'undefined' && typeof document !== 'undefined';
 const PIECE_MAP = { p: 1, n: 2, b: 3, r: 4, q: 5, k: 6 };
+const PROMO_MAP = { q: 0, r: 1, b: 2, n: 3 };
 const MIRROR_RANK = { '1': '8', '2': '7', '3': '6', '4': '5', '5': '4', '6': '3', '7': '2', '8': '1' };
 const MAX_WASM_BATCH = 8;
 const MAX_WEBGPU_BATCH = 16;
@@ -45,7 +46,7 @@ async function loadGemmWasmModule() {
   if (!cachedGemmModulePromise) {
     cachedGemmModulePromise = (async () => {
       try {
-        const wasmUrl = new URL('./maia-gemm.wasm?v=20261127-maia-simd', import.meta.url);
+        const wasmUrl = new URL('./maia-gemm.wasm?v=20261204-perf-r2', import.meta.url);
         let bytes;
         if (wasmUrl.protocol === 'file:') {
           const { readFileSync } = await import('node:fs');
@@ -101,6 +102,9 @@ export class MaiaInBrowserEngine {
     this._useWebGpu = useWebGpu;
     this._wasm = null;
     this._webgpu = null;
+    this._loadSpec = null;
+    this._fallbackPromise = null;
+    this.onBackendChange = null;
     this.backend = 'js';
   }
 
@@ -115,6 +119,8 @@ export class MaiaInBrowserEngine {
     this._wasm = null;
     this._webgpu?.destroy?.();
     this._webgpu = null;
+    this._loadSpec = null;
+    this._fallbackPromise = null;
     this.backend = 'js';
   }
 
@@ -160,6 +166,7 @@ export class MaiaInBrowserEngine {
 
     this.initPromise = (async () => {
       try {
+        this._loadSpec = { urlOrBuffer, expected, options };
         let arrayBuffer;
         if (urlOrBuffer instanceof ArrayBuffer) {
           arrayBuffer = urlOrBuffer;
@@ -201,7 +208,7 @@ export class MaiaInBrowserEngine {
         let backendReady = false;
         if (this._useWebGpu && hasTransformer && typeof navigator !== 'undefined' && navigator.gpu) {
           try {
-            const { MaiaWebGpuBackend } = await import('./maia-webgpu.js?v=20261204-perf10x');
+            const { MaiaWebGpuBackend } = await import('./maia-webgpu.js?v=20261204-perf-r2');
             const gpuBackend = await MaiaWebGpuBackend.create(this.meta, payloadBytes, isFp16);
             if (gpuBackend) {
               this._webgpu = gpuBackend;
@@ -216,42 +223,8 @@ export class MaiaInBrowserEngine {
           }
         }
 
-        const wasmModule = !backendReady && this._useWasm && hasTransformer ? await loadGemmWasmModule() : null;
-        if (wasmModule) {
-          try {
-            this._setupWasmBackend(wasmModule, arrayBuffer, payloadBytes, isFp16, tensorEntries);
-            this.backend = 'wasm-simd';
-            backendReady = true;
-          } catch (err) {
-            console.warn('[Maia-3 InBrowser] WASM SIMD setup failed, falling back to JS:', err);
-            this._wasm = null;
-            this.tensors = {};
-            this.backend = 'js';
-          }
-        }
-
         if (!backendReady) {
-          this.backend = 'js';
-          for (const [name, info] of tensorEntries) {
-            const totalOffset = payloadBytes.byteOffset + info.offset;
-            if (isFp16) {
-              const encoded = totalOffset % 2 === 0
-                ? new Uint16Array(arrayBuffer, totalOffset, info.numel)
-                : new Uint16Array(arrayBuffer.slice(totalOffset, totalOffset + info.numel * 2));
-              this.tensors[name] = decodeFp16Into(encoded, new Float32Array(info.numel));
-            } else {
-              if (totalOffset % 4 === 0) {
-                this.tensors[name] = new Float32Array(
-                  payloadBytes.buffer,
-                  totalOffset,
-                  info.numel
-                );
-              } else {
-                const slice = payloadBytes.buffer.slice(totalOffset, totalOffset + info.numel * 4);
-                this.tensors[name] = new Float32Array(slice);
-              }
-            }
-          }
+          await this._initCpuBackend(arrayBuffer, payloadBytes, isFp16, tensorEntries, hasTransformer);
         }
 
         this.initVocab();
@@ -265,6 +238,77 @@ export class MaiaInBrowserEngine {
     })();
 
     return this.initPromise;
+  }
+
+  async _initCpuBackend(arrayBuffer, payloadBytes, isFp16, tensorEntries, hasTransformer) {
+    const wasmModule = this._useWasm && hasTransformer ? await loadGemmWasmModule() : null;
+    if (wasmModule) {
+      try {
+        this._setupWasmBackend(wasmModule, arrayBuffer, payloadBytes, isFp16, tensorEntries);
+        this.backend = 'wasm-simd';
+        return;
+      } catch (err) {
+        console.warn('[Maia-3 InBrowser] WASM SIMD setup failed, falling back to JS:', err);
+        this._wasm = null;
+        this.tensors = {};
+      }
+    }
+
+    this.backend = 'js';
+    this.tensors = {};
+    for (const [name, info] of tensorEntries) {
+      const totalOffset = payloadBytes.byteOffset + info.offset;
+      if (isFp16) {
+        const encoded = totalOffset % 2 === 0
+          ? new Uint16Array(arrayBuffer, totalOffset, info.numel)
+          : new Uint16Array(arrayBuffer.slice(totalOffset, totalOffset + info.numel * 2));
+        this.tensors[name] = decodeFp16Into(encoded, new Float32Array(info.numel));
+      } else if (totalOffset % 4 === 0) {
+        this.tensors[name] = new Float32Array(payloadBytes.buffer, totalOffset, info.numel);
+      } else {
+        this.tensors[name] = new Float32Array(payloadBytes.buffer.slice(totalOffset, totalOffset + info.numel * 4));
+      }
+    }
+  }
+
+  async _fallbackFromWebGpu() {
+    if (this._fallbackPromise) return this._fallbackPromise;
+    this._fallbackPromise = (async () => {
+      try {
+        this._webgpu?.destroy?.();
+      } catch {}
+      this._webgpu = null;
+      this._useWebGpu = false;
+      const spec = this._loadSpec;
+      if (!spec) throw new Error('WebGPU lost and no model reload source available');
+
+      let arrayBuffer;
+      if (spec.urlOrBuffer instanceof ArrayBuffer) {
+        arrayBuffer = spec.urlOrBuffer;
+      } else {
+        const loaded = await loadModelBytes(spec.urlOrBuffer, null, spec.expected, spec.options);
+        arrayBuffer = loaded.buffer;
+      }
+      if (!arrayBuffer) throw new Error('Failed to reload model bytes for WASM fallback');
+
+      const view = new DataView(arrayBuffer);
+      const metaLen = view.getUint32(4, true);
+      const payloadBytes = new Uint8Array(arrayBuffer, 8 + metaLen);
+      const isFp16 = this.meta.dtype === 'float16';
+      const tensorEntries = Object.entries(this.meta.tensors || {});
+      const hasTransformer = tensorEntries.length > 0 &&
+        this.meta.dim_vit > 0 &&
+        this.meta.num_heads > 0 &&
+        !!this.meta.tensors['transformer.layers.0.linear1.bias'];
+
+      await this._initCpuBackend(arrayBuffer, payloadBytes, isFp16, tensorEntries, hasTransformer);
+      console.warn(`[Maia-3 InBrowser] WebGPU lost; switched to ${this.backend}`);
+      this.onBackendChange?.(this.backend);
+      return this.backend;
+    })().finally(() => {
+      this._fallbackPromise = null;
+    });
+    return this._fallbackPromise;
   }
 
   initVocab() {
@@ -324,6 +368,9 @@ export class MaiaInBrowserEngine {
     const memory = new WebAssembly.Memory({ initial: pages });
     const instance = new WebAssembly.Instance(wasmModule, { env: { memory } });
     const w = instance.exports;
+    if (typeof w.pack_b_n8 !== 'function' || typeof w.sgemm_packed !== 'function' || typeof w.policy_legal_logits !== 'function') {
+      throw new Error('Incompatible maia-gemm.wasm exports');
+    }
 
     const tempF32Off = weightsEnd;
     const tempU16Off = align16(weightsEnd + maxNumel * 4);
@@ -388,7 +435,7 @@ export class MaiaInBrowserEngine {
     this._ensureWasmBatchScratch(1);
   }
 
-  _computeWasmScratchLayout(baseOffset, batchCap, { D, numHeads, ffDim, pDim, sm2OutDim, sm3OutDim }) {
+  _computeWasmScratchLayout(baseOffset, batchCap, { D, numHeads, ffDim, pDim, sm2OutDim, sm3OutDim }, legalCap = Math.max(256, batchCap * 128)) {
     const align16 = n => (n + 15) & ~15;
     let offset = align16(baseOffset);
     const alloc = floats => {
@@ -414,18 +461,19 @@ export class MaiaInBrowserEngine {
       gabBias: alloc(batchCap * numHeads * 4096),
       attnScores: alloc(4096),
       ffMid: alloc(batchCap * 64 * ffDim),
-      scoresBase: alloc(batchCap * 4096),
-      allLogits: alloc(batchCap * 4352)
+      legalSpecs: alloc(legalCap * 4),
+      legalLogits: alloc(legalCap)
     };
-    return { offsets, end: offset };
+    return { offsets, end: offset, legalCap };
   }
 
-  _ensureWasmBatchScratch(neededBatch) {
+  _ensureWasmBatchScratch(neededBatch, neededLegals = 256) {
     const wasm = this._wasm;
     if (!wasm) return;
-    if (neededBatch <= wasm.batchCapacity && wasm.scratchViews) return;
+    if (neededBatch <= wasm.batchCapacity && neededLegals <= (wasm.legalCapacity || 0) && wasm.scratchViews) return;
     const batchCap = Math.max(neededBatch, wasm.batchCapacity || 1);
-    const layout = this._computeWasmScratchLayout(wasm.weightsEnd, batchCap, wasm.dims);
+    const legalCap = Math.max(neededLegals, wasm.legalCapacity || 256, batchCap * 128);
+    const layout = this._computeWasmScratchLayout(wasm.weightsEnd, batchCap, wasm.dims, legalCap);
     const currentBytes = wasm.memory.buffer.byteLength;
     if (layout.end > currentBytes) {
       const extraPages = Math.ceil((layout.end - currentBytes) / 65536);
@@ -435,6 +483,7 @@ export class MaiaInBrowserEngine {
     const { D, numHeads, ffDim, pDim, sm2OutDim, sm3OutDim } = wasm.dims;
     const o = layout.offsets;
     wasm.batchCapacity = batchCap;
+    wasm.legalCapacity = legalCap;
     wasm.scratchOffsets = o;
     wasm.scratchViews = {
       boardTokens: new Float32Array(buf, o.boardTokens, batchCap * 64 * 96),
@@ -454,8 +503,8 @@ export class MaiaInBrowserEngine {
       gabBias: new Float32Array(buf, o.gabBias, batchCap * numHeads * 4096),
       attnScores: new Float32Array(buf, o.attnScores, 4096),
       ffMid: new Float32Array(buf, o.ffMid, batchCap * 64 * ffDim),
-      scoresBase: new Float32Array(buf, o.scoresBase, batchCap * 4096),
-      allLogits: new Float32Array(buf, o.allLogits, batchCap * 4352)
+      legalSpecs: new Int32Array(buf, o.legalSpecs, legalCap * 4),
+      legalLogits: new Float32Array(buf, o.legalLogits, legalCap)
     };
     this.tensors = {};
     for (const [name, off] of Object.entries(wasm.unpackedOffsets)) {
@@ -514,30 +563,56 @@ export class MaiaInBrowserEngine {
     return boardTokens;
   }
 
-  _prepareItemInput(chessBoard, targetElo, history, boardTokensOut, boardTokensOffset, eloOut, eloOffset) {
-    const currentTokens = MaiaInBrowserEngine.tokenizeBoard(chessBoard);
+  _prepareItemInput(chessBoard, targetElo, history, boardTokensOut, boardTokensOffset, eloOut, eloOffset, tokenizedCache = null) {
+    const getTokenized = (b, fenKey = null) => {
+      if (tokenizedCache && fenKey) {
+        let t = tokenizedCache.get(fenKey);
+        if (!t) {
+          t = MaiaInBrowserEngine.tokenizeBoard(b);
+          tokenizedCache.set(fenKey, t);
+        }
+        return t;
+      }
+      return MaiaInBrowserEngine.tokenizeBoard(b);
+    };
+
+    const currentFenKey = chessBoard.getFen ? null : null;
+    const currentTokens = getTokenized(chessBoard, chessBoard._cachedFen || null);
     const planes = [];
 
     if (history && Array.isArray(history) && history.length > 0) {
-      const historyBoards = [];
+      const historyTokenized = [];
       for (const item of history) {
         if (item instanceof ChessBoard) {
-          historyBoards.push(item);
+          historyTokenized.push(getTokenized(item, item._cachedFen || null));
         } else if (typeof item === 'string') {
-          const b = new ChessBoard(item);
-          if (b.isValid) historyBoards.push(b);
+          let t = tokenizedCache?.get(item);
+          if (!t) {
+            const b = new ChessBoard(item);
+            if (b.isValid) {
+              t = MaiaInBrowserEngine.tokenizeBoard(b);
+              tokenizedCache?.set(item, t);
+            }
+          }
+          if (t) historyTokenized.push(t);
         } else if (item && item.fen) {
-          const b = new ChessBoard(item.fen);
-          if (b.isValid) historyBoards.push(b);
+          let t = tokenizedCache?.get(item.fen);
+          if (!t) {
+            const b = new ChessBoard(item.fen);
+            if (b.isValid) {
+              t = MaiaInBrowserEngine.tokenizeBoard(b);
+              tokenizedCache?.set(item.fen, t);
+            }
+          }
+          if (t) historyTokenized.push(t);
         }
       }
-      historyBoards.push(chessBoard);
+      historyTokenized.push(currentTokens);
 
-      const recent = historyBoards.slice(-8);
-      const tokenized = recent.map(b => (b === chessBoard ? currentTokens : MaiaInBrowserEngine.tokenizeBoard(b)));
-      const padCount = 8 - tokenized.length;
-      for (let i = 0; i < padCount; i++) planes.push(tokenized[0]);
-      for (const t of tokenized) planes.push(t);
+      const recent = historyTokenized.slice(-8);
+      const padCount = 8 - recent.length;
+      for (let i = 0; i < padCount; i++) planes.push(recent[0]);
+      for (let i = 0; i < recent.length; i++) planes.push(recent[i]);
     } else {
       for (let h = 0; h < 8; h++) planes.push(currentTokens);
     }
@@ -557,6 +632,83 @@ export class MaiaInBrowserEngine {
     const eloEmb = this.interpolateElo(targetElo);
     eloOut.set(eloEmb, eloOffset);
     eloOut.set(eloEmb, eloOffset + 128);
+  }
+
+  _packLegalSpecs(legalMovesList, startIdx, chunkLen, items, activeIndices) {
+    let totalLegal = 0;
+    for (let k = 0; k < chunkLen; k++) {
+      totalLegal += legalMovesList[startIdx + k].length;
+    }
+    const specs = new Uint32Array(totalLegal * 4);
+    const intSpecs = new Int32Array(specs.buffer);
+    let ptr = 0;
+    for (let k = 0; k < chunkLen; k++) {
+      const moves = legalMovesList[startIdx + k];
+      const isBlack = items[activeIndices[startIdx + k]].chessBoard.turn === 'b';
+      for (let i = 0; i < moves.length; i++) {
+        const m = moves[i];
+        const fromSq = isBlack ? (m.from ^ 56) : m.from;
+        const toSq = isBlack ? (m.to ^ 56) : m.to;
+        const promo = m.promo ? PROMO_MAP[m.promo] : -1;
+        specs[ptr] = k;
+        specs[ptr + 1] = fromSq;
+        specs[ptr + 2] = toSq;
+        intSpecs[ptr + 3] = promo;
+        ptr += 4;
+      }
+    }
+    return { specs, intSpecs, totalLegal };
+  }
+
+  _postProcessLegalLogits(legalLogits, logitsOffset, legalMoves, tStart) {
+    const validCount = legalMoves.length;
+    let maxL = -Infinity;
+    for (let i = 0; i < validCount; i++) {
+      const l = legalLogits[logitsOffset + i];
+      if (l > maxL) maxL = l;
+    }
+
+    const exps = new Float32Array(validCount);
+    let sumL = 0;
+    for (let i = 0; i < validCount; i++) {
+      const e = Math.exp(legalLogits[logitsOffset + i] - maxL);
+      exps[i] = e;
+      sumL += e;
+    }
+    const invSum = sumL > 0 ? 1.0 / sumL : 0;
+
+    const scored = new Array(validCount);
+    const squareWeights = this._squareWeights ||= new Float32Array(64);
+    squareWeights.fill(0);
+
+    for (let i = 0; i < validCount; i++) {
+      const m = legalMoves[i];
+      const p = exps[i] * invSum;
+      scored[i] = {
+        ...m,
+        prob: Math.round(p * 10000) / 100,
+        rawProb: p
+      };
+      squareWeights[m.to] += p;
+    }
+
+    scored.sort((a, b) => b.prob - a.prob);
+
+    let maxW = 0.0001;
+    for (let i = 0; i < 64; i++) {
+      if (squareWeights[i] > maxW) maxW = squareWeights[i];
+    }
+    const heatmap = new Float32Array(64);
+    const invMaxW = 1.0 / maxW;
+    for (let i = 0; i < 64; i++) {
+      heatmap[i] = Math.round(squareWeights[i] * invMaxW * 1000) / 1000;
+    }
+
+    return {
+      moves: scored,
+      heatmap,
+      latencyMs: Math.round(performance.now() - tStart)
+    };
   }
 
   _postProcessLogits(allLogits, logitsOffset, chessBoard, legalMoves, tStart) {
@@ -622,8 +774,8 @@ export class MaiaInBrowserEngine {
     };
   }
 
-  _forwardWasmBatch(boardTokens, eloVecs, batchSize, sameBoard = false) {
-    this._ensureWasmBatchScratch(batchSize);
+  _forwardWasmBatch(boardTokens, eloVecs, batchSize, sameBoard = false, intLegalSpecs = null, totalLegal = 0) {
+    this._ensureWasmBatchScratch(batchSize, Math.max(1, totalLegal));
     const wasm = this._wasm;
     const w = wasm.exports;
     const po = wasm.packedOffsets;
@@ -637,6 +789,9 @@ export class MaiaInBrowserEngine {
 
     sv.boardTokens.set(boardTokens.subarray(0, (sameBoard ? 1 : batchSize) * 64 * 96), 0);
     sv.eloVecs.set(eloVecs.subarray(0, batchSize * 256), 0);
+    if (intLegalSpecs && totalLegal > 0) {
+      sv.legalSpecs.set(intLegalSpecs.subarray(0, totalLegal * 4), 0);
+    }
 
     w.sgemm_packed(so.eloBias, so.eloVecs, po['tp_elo_w'], uo['token_projection.bias'], batchSize, D, 256, 2);
     if (sameBoard && batchSize > 1) {
@@ -703,15 +858,14 @@ export class MaiaInBrowserEngine {
 
     w.sgemm_packed(so.sqFrom, so.X, po['proj_sq_from.weight'], 0, rowsTotal, D, D, 0);
     w.sgemm_packed(so.sqTo, so.X, po['proj_sq_to.weight'], 0, rowsTotal, D, D, 0);
-    const pScale = 1.0 / Math.sqrt(D);
-    for (let b = 0; b < batchSize; b++) {
-      w.sgemm_nt_scale(so.scoresBase + b * 4096 * 4, so.sqFrom + b * 64 * D * 4, so.sqTo + b * 64 * D * 4, 64, 64, D, pScale);
-    }
-    w.policy_promo_logits(so.allLogits, so.scoresBase, so.sqTo, uo['promo_bias_proj.weight'], batchSize, D, Math.sqrt(D));
-    return sv.allLogits.subarray(0, batchSize * 4352);
+
+    const invSqrtD = 1.0 / Math.sqrt(D);
+    const sqrtD = Math.sqrt(D);
+    w.policy_legal_logits(so.legalLogits, so.legalSpecs, totalLegal, so.sqFrom, so.sqTo, uo['promo_bias_proj.weight'], D, invSqrtD, sqrtD);
+    return sv.legalLogits.subarray(0, totalLegal);
   }
 
-  async predictBatch(items, abortCheck = null) {
+  async predictBatch(items, abortCheck = null, { maxChunk = null, onChunkDone = null } = {}) {
     if (abortCheck?.()) return null;
     if (!this.isReady) {
       throw new Error('Maia-3 In-Browser model is not loaded');
@@ -722,22 +876,38 @@ export class MaiaInBrowserEngine {
     const results = new Array(items.length);
     const activeIndices = [];
     const activeLegals = [];
+    const activeBoardKeys = [];
+    const legalsByBoard = new Map();
 
     for (let i = 0; i < items.length; i++) {
-      const { chessBoard } = items[i];
-      const legalMoves = chessBoard.getLegalMoves();
+      const { chessBoard, history = null } = items[i];
+      const fen = chessBoard._cachedFen || (chessBoard._cachedFen = chessBoard.getFen());
+      let legalMoves = legalsByBoard.get(fen);
+      if (!legalMoves) {
+        legalMoves = chessBoard.getLegalMoves();
+        legalsByBoard.set(fen, legalMoves);
+      }
       if (legalMoves.length === 0) {
         results[i] = { moves: [], heatmap: new Float32Array(64), latencyMs: 0 };
       } else {
         activeIndices.push(i);
         activeLegals.push(legalMoves);
+        const histKey = Array.isArray(history) && history.length
+          ? history.map(h => (typeof h === 'string' ? h : (h?.fen || ''))).join(';')
+          : '';
+        activeBoardKeys.push(`${fen}|${histKey}`);
       }
     }
 
     if (activeIndices.length === 0) return results;
 
-    const useGpu = !!this._webgpu && !this._webgpu.lost;
-    const useWasm = !useGpu && !!this._wasm;
+    if (this._webgpu?.lost) {
+      await this._fallbackFromWebGpu();
+      if (abortCheck?.()) return null;
+    }
+
+    let useGpu = !!this._webgpu && !this._webgpu.lost;
+    let useWasm = !useGpu && !!this._wasm;
     if (!useGpu && !useWasm) {
       for (let k = 0; k < activeIndices.length; k++) {
         if (abortCheck?.()) return null;
@@ -749,22 +919,22 @@ export class MaiaInBrowserEngine {
       return results;
     }
 
-    const maxChunk = useGpu ? MAX_WEBGPU_BATCH : MAX_WASM_BATCH;
-    for (let start = 0; start < activeIndices.length; start += maxChunk) {
+    const tokenizedCache = new Map();
+    const effectiveChunk = maxChunk || (useGpu ? MAX_WEBGPU_BATCH : MAX_WASM_BATCH);
+
+    for (let start = 0; start < activeIndices.length; start += effectiveChunk) {
       if (abortCheck?.()) return null;
-      const chunkLen = Math.min(maxChunk, activeIndices.length - start);
+      const chunkLen = Math.min(effectiveChunk, activeIndices.length - start);
       const boardTokens = new Float32Array(chunkLen * 64 * 96);
       const eloVecs = new Float32Array(chunkLen * 256);
 
       let sameBoard = chunkLen > 1;
-      const firstItem = items[activeIndices[start]];
-      const firstBoard = firstItem.chessBoard;
-      const firstHist = firstItem.history || null;
+      const firstKey = activeBoardKeys[start];
       for (let k = 0; k < chunkLen; k++) {
-        const item = items[activeIndices[start + k]];
-        if (k > 0 && (item.chessBoard !== firstBoard || item.history !== firstHist)) {
+        if (k > 0 && activeBoardKeys[start + k] !== firstKey) {
           sameBoard = false;
         }
+        const item = items[activeIndices[start + k]];
         this._prepareItemInput(
           item.chessBoard,
           item.targetElo ?? 1900,
@@ -772,33 +942,50 @@ export class MaiaInBrowserEngine {
           boardTokens,
           k * 64 * 96,
           eloVecs,
-          k * 256
+          k * 256,
+          tokenizedCache
         );
       }
 
-      let logits;
+      const { specs, intSpecs, totalLegal } = this._packLegalSpecs(activeLegals, start, chunkLen, items, activeIndices);
+
+      let legalLogits;
       if (useGpu) {
         try {
-          logits = await this._webgpu.forwardBatch(boardTokens, eloVecs, chunkLen, sameBoard);
+          legalLogits = await this._webgpu.forwardBatch(boardTokens, eloVecs, chunkLen, sameBoard, specs, totalLegal);
         } catch (err) {
-          this._webgpu.lost = true;
-          this._useWebGpu = false;
-          if (this._wasm) {
-            console.warn('[Maia-3 InBrowser] WebGPU forward failed, falling back to WASM-SIMD:', err);
-            logits = this._forwardWasmBatch(boardTokens, eloVecs, chunkLen, sameBoard);
+          console.warn('[Maia-3 InBrowser] WebGPU forward failed, recovering to CPU backend:', err);
+          await this._fallbackFromWebGpu();
+          if (abortCheck?.()) return null;
+          useGpu = false;
+          useWasm = !!this._wasm;
+          if (useWasm) {
+            legalLogits = this._forwardWasmBatch(boardTokens, eloVecs, chunkLen, sameBoard, intSpecs, totalLegal);
           } else {
-            throw err;
+            for (let k = 0; k < chunkLen; k++) {
+              const idx = activeIndices[start + k];
+              const item = items[idx];
+              results[idx] = await this._predictJs(item.chessBoard, item.targetElo ?? 1900, abortCheck, item.history ?? null, activeLegals[start + k]);
+              if (!results[idx]) return null;
+            }
+            if (onChunkDone) await onChunkDone(start + chunkLen);
+            continue;
           }
         }
       } else {
-        logits = this._forwardWasmBatch(boardTokens, eloVecs, chunkLen, sameBoard);
+        legalLogits = this._forwardWasmBatch(boardTokens, eloVecs, chunkLen, sameBoard, intSpecs, totalLegal);
       }
 
       if (abortCheck?.()) return null;
+      let lOff = 0;
       for (let k = 0; k < chunkLen; k++) {
         const idx = activeIndices[start + k];
-        results[idx] = this._postProcessLogits(logits, k * 4352, items[idx].chessBoard, activeLegals[start + k], tStart);
+        const legals = activeLegals[start + k];
+        results[idx] = this._postProcessLegalLogits(legalLogits, lOff, legals, tStart);
+        lOff += legals.length;
       }
+
+      if (onChunkDone) await onChunkDone(start + chunkLen);
     }
 
     return results;

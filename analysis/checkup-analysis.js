@@ -1,8 +1,8 @@
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-ux-r2';
-import { MaiaEngine } from '../engine/maia-engine.js?v=20261128-v1215';
-import { StockfishInBrowser, StockfishPool } from '../engine/stockfish-inbrowser.js?v=20261124-checkup-cards-r2';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r2';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r2';
+import { StockfishInBrowser, StockfishPool } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r2';
 import { readPgnTags } from '../engine/chess-notation.js?v=20261120-import';
 import { expectedScore, isLessLikelyChoice, positiveIntuition } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { buildTrapRecord, normalizeAlias } from './study-store.js?v=20261124-checkup-cards-r2';
@@ -342,22 +342,98 @@ export async function runIntuitionCheckup({
 
     const maiaByDecision = new Map();
     const fitScoresByDecision = new Map();
+    const sfScreenResults = new Array(decisions.length).fill(null);
+
     if (canBatchMaia && decisions.length) {
+      const MICRO_BATCH = 8;
       const mainReqs = [];
       const mainTargets = [];
-      for (const decision of decisions) {
+      const mainIndices = [];
+      const sfQueue = [];
+      let maiaDone = false;
+      let sfWaiters = [];
+      const notifySf = () => {
+        const waiters = sfWaiters;
+        sfWaiters = [];
+        for (const w of waiters) w();
+      };
+      const waitSf = () => new Promise(resolve => sfWaiters.push(resolve));
+
+      for (let di = 0; di < decisions.length; di++) {
+        const decision = decisions[di];
         const pre = prefit.get(decision)?.predictions;
-        if (pre?.has(elo)) maiaByDecision.set(decision, pre.get(elo));
-        else {
+        if (pre?.has(elo)) {
+          const pred = pre.get(elo);
+          maiaByDecision.set(decision, pred);
+          if (playedProbability(pred, decision.move.uci) >= 0.12) {
+            sfQueue.push({ di, decision });
+          }
+        } else {
           mainTargets.push(decision);
+          mainIndices.push(di);
           mainReqs.push({ fen: decision.fenBefore, elo, history: decision.historySlice });
         }
       }
-      if (mainReqs.length) {
-        const mainRes = await batchPredictMap(mainReqs);
-        if (cancelled()) { partial = true; break; }
-        for (let k = 0; k < mainTargets.length; k++) maiaByDecision.set(mainTargets[k], mainRes[k]);
-      }
+
+      const maiaStreamTask = (async () => {
+        try {
+          for (let off = 0; off < mainReqs.length; off += MICRO_BATCH) {
+            if (cancelled()) break;
+            const sliceReqs = mainReqs.slice(off, off + MICRO_BATCH);
+            const sliceRes = await batchPredictMap(sliceReqs);
+            if (!sliceRes || cancelled()) break;
+            for (let k = 0; k < sliceRes.length; k++) {
+              const dec = mainTargets[off + k];
+              const di = mainIndices[off + k];
+              const pred = sliceRes[k];
+              maiaByDecision.set(dec, pred);
+              if (playedProbability(pred, dec.move.uci) >= 0.12) {
+                sfQueue.push({ di, decision: dec });
+              }
+            }
+            notifySf();
+          }
+        } finally {
+          maiaDone = true;
+          notifySf();
+        }
+      })();
+
+      const sfStreamTask = (sfWorkers.length > 1 && decisions.length > 1)
+        ? Promise.all(sfWorkers.map(async (worker) => {
+          while (!cancelled()) {
+            const job = sfQueue.shift();
+            if (!job) {
+              if (maiaDone) break;
+              await waitSf();
+              continue;
+            }
+            const { di, decision } = job;
+            const sfBefore = await worker.evaluate(decision.fenBefore, 10, 4000, 2);
+            if (cancelled()) break;
+            let sfAfter = null, verifyRoot = null, verifyAfter = null;
+            if (sfBefore?.bestMove && sfBefore.bestMove.uci !== decision.move.uci) {
+              sfAfter = await worker.evaluate(decision.move.fen, 10, 4000, 1);
+              if (cancelled()) break;
+              if (sfAfter && Number.isFinite(sfAfter.scoreCp)) {
+                const screenEsl = Math.max(0, expectedScore(sfBefore.scoreCp) - expectedScore(-sfAfter.scoreCp)) * 100;
+                if (screenEsl >= 6) {
+                  verifyRoot = await worker.evaluate(decision.fenBefore, 14, 6000, 2);
+                  if (cancelled()) break;
+                  if (isReliableVerificationRoot(verifyRoot) && verifyRoot.bestMove.uci !== decision.move.uci) {
+                    verifyAfter = await worker.evaluate(decision.move.fen, 14, 6000, 1);
+                  }
+                }
+              }
+            }
+            sfScreenResults[di] = { sfBefore, sfAfter, verifyRoot, verifyAfter };
+          }
+        }))
+        : Promise.resolve();
+
+      await Promise.all([maiaStreamTask, sfStreamTask]);
+      if (cancelled()) { partial = true; break; }
+
       if (!needsEarlyFit && fitPlan[gi].size) {
         const fitReqs = [];
         const fitPairs = [];
@@ -391,10 +467,7 @@ export async function runIntuitionCheckup({
           if (ok) fitScoresByDecision.set(decision, vals);
         }
       }
-    }
-
-    const sfScreenResults = new Array(decisions.length).fill(null);
-    if (sfWorkers.length > 1 && decisions.length > 1) {
+    } else if (sfWorkers.length > 1 && decisions.length > 1) {
       let dIdx = 0;
       await Promise.all(sfWorkers.map(async (worker) => {
         while (!cancelled()) {

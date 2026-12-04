@@ -336,6 +336,10 @@ export class StockfishInBrowser {
     }
   }
 
+  prepareNewGame() {
+    this._needsNewGame = true;
+  }
+
   executeDirectSearch(req) {
     if (!this.worker) return;
     this.isSearching = true;
@@ -343,6 +347,11 @@ export class StockfishInBrowser {
     this.activeRequest = req;
     this.lastInfo = null;
     this.multiPvMap.clear();
+
+    if (this._needsNewGame) {
+      this._needsNewGame = false;
+      this.worker.postMessage('ucinewgame');
+    }
 
     const targetPv = req.multipv > 1 ? req.multipv : 1;
     if (targetPv !== this._lastMultiPv) {
@@ -725,13 +734,33 @@ export class StockfishInBrowser {
 }
 
 export class StockfishPool {
-  constructor({ variant = 'lite', maxWorkers = 6 } = {}) {
+  constructor({ variant = 'lite', maxWorkers = 6, idleMs = 60000 } = {}) {
     this.variant = variant;
     this.maxWorkers = maxWorkers;
+    this.idleMs = idleMs;
     this.helpers = [];
+    this._idleTimer = null;
+  }
+
+  _touchIdleTimer() {
+    if (this._idleTimer) {
+      clearTimeout(this._idleTimer);
+      this._idleTimer = null;
+    }
+    if (this.idleMs > 0 && this.helpers.length > 0) {
+      this._idleTimer = setTimeout(() => {
+        this._idleTimer = null;
+        this.disposeAll();
+      }, this.idleMs);
+      if (typeof this._idleTimer.unref === 'function') this._idleTimer.unref();
+    }
   }
 
   async acquire(count, primaryEngine = null) {
+    if (this._idleTimer) {
+      clearTimeout(this._idleTimer);
+      this._idleTimer = null;
+    }
     const targetTotal = Math.min(this.maxWorkers, Math.max(1, count));
     const neededHelpers = Math.max(0, targetTotal - (primaryEngine ? 1 : 0));
     while (this.helpers.length < neededHelpers) {
@@ -740,6 +769,7 @@ export class StockfishPool {
     const selected = this.helpers.slice(0, neededHelpers);
     const all = primaryEngine ? [primaryEngine, ...selected] : selected;
     await Promise.allSettled(all.map(w => (w.isReady ? Promise.resolve(true) : w.initialize())));
+    this._touchIdleTimer();
     return all.filter(w => w?.isReady);
   }
 
@@ -747,9 +777,14 @@ export class StockfishPool {
     for (const helper of this.helpers) {
       try { helper.stop?.(); } catch {}
     }
+    this._touchIdleTimer();
   }
 
   disposeAll() {
+    if (this._idleTimer) {
+      clearTimeout(this._idleTimer);
+      this._idleTimer = null;
+    }
     for (const helper of this.helpers) {
       try { helper.reset?.(); } catch {}
     }

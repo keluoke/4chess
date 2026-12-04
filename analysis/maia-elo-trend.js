@@ -1,6 +1,6 @@
 import { t } from './i18n.js?v=20261130-lang-dock';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
-import { MaiaEngine } from '../engine/maia-engine.js?v=20261128-v1215';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r2';
 import { RATINGS, TREND_WIDTH, TREND_HEIGHT, TREND_TICKS, trendX as x, trendY as y } from './maia-trend-geometry.js';
 
 export { RATINGS };
@@ -308,7 +308,8 @@ export class MaiaEloTrend {
       if (missing.length > 1 && typeof engine.predictBatch === 'function' && engine.predict === MaiaEngine.prototype.predict) {
         const predictions = await engine.predictBatch(
           missing.map(rating => ({ fen: ctx.fen, elo: rating, history: ctx.history })),
-          invalid
+          invalid,
+          1
         );
         if (invalid()) return;
         if (predictions) {

@@ -1,6 +1,6 @@
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261130-ux-r2';
-import { MaiaEngine } from '../engine/maia-engine.js?v=20261128-v1215';
-import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261124-checkup-cards-r2';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r2';
+import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r2';
+import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r2';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { t } from './i18n.js?v=20261130-lang-dock';
 
@@ -116,7 +116,7 @@ export class IntuitionReview {
             }
           }
           if (reqs.length) {
-            const results = await maia.predictBatch(reqs, () => !active());
+            const results = await maia.predictBatch(reqs, () => !active(), 2);
             if (active() && results) {
               for (let k = 0; k < results.length; k++) {
                 if (results[k]?.moves?.length) this.predictions.set(keys[k], results[k]);
@@ -193,7 +193,7 @@ export class IntuitionReview {
             }
           }
           if (misses.length) {
-            const res = await maia.predictBatch(misses, () => !current() || invalid());
+            const res = await maia.predictBatch(misses, () => !current() || invalid(), 2);
             if (!res || !current() || invalid()) return null;
             for (let k = 0; k < res.length; k++) {
               out[missIndices[k]] = res[k];
