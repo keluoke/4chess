@@ -161,7 +161,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     chrome.storage.local.get(['useWebReview', 'webReviewBaseUrl', 'defaultElo', 'maia3_lang', 'maiaVariant', 'stockfishVariant', 'cloudflareCdnUrl'], (settings) => {
       if (chrome.runtime.lastError) { sendResponse({ ok: false, error: 'Preferences unavailable' }); return; }
-      chrome.storage.local.set({ active_analysis_game: gameData }, () => {
+      const storedGame = { ...gameData, ...(platform ? { originSource: gameData.originSource || platform } : {}) };
+      chrome.storage.local.set({ active_analysis_game: storedGame }, () => {
         if (chrome.runtime.lastError) { sendResponse({ ok: false, error: 'Could not save analysis input' }); return; }
         // Default to true: open 4chess.cc web review directly!
         const useWeb = settings?.useWebReview !== false;

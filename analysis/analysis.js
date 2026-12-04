@@ -40,7 +40,7 @@ import { normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
 
-const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'checkupSource', 'overview', 'ply', 'broadcast'];
+const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'source', 'checkupSource', 'overview', 'ply', 'broadcast'];
 const STUDIO_SESSION = 'divergeStudioSession';
 
 const POSITION_TOGGLES = [
@@ -1174,10 +1174,11 @@ class AnalysisStudioApp {
       if (!fen && !pgn && !sourceUrl && !empty) {
         const session = hash.has('scan') ? null : history.state?.[STUDIO_SESSION];
         if (session) {
-          const { input, orientation: savedOrientation, elo: savedElo, eloProfileId, fallbackElo: savedFallback, ratingMatch } = session;
+          const { input, orientation: savedOrientation, elo: savedElo, eloProfileId, fallbackElo: savedFallback, ratingMatch, originSource: savedOrigin } = session;
           const restored = {
             ...input, orientation: orientation || savedOrientation, elo: elo || savedElo,
-            eloProfileId: elo ? null : eloProfileId, fallbackElo: fallbackElo || savedFallback, ratingMatch
+            eloProfileId: elo ? null : eloProfileId, fallbackElo: fallbackElo || savedFallback, ratingMatch,
+            originSource: originSource || savedOrigin || null
           };
           if (restored.moves && restored.startFen) restored.moves.startFen = restored.startFen;
           if ((restored.fen || FairPlayGuard.verifyConcludedGame(restored).ok) && this.startNewSession(restored)) return;
@@ -1192,6 +1193,7 @@ class AnalysisStudioApp {
             if (!conclusion.ok) this.showToast(t('toastFairPlay', { reason: conclusion.reason }), 7000);
             else if (this.startNewSession({
               ...game, ...external, orientation: orientation || game.orientation, result: conclusion.result,
+              originSource: originSource || game.originSource || null,
               fallbackElo: fallbackElo || parseStudioElo(stored.defaultElo), autoReview: !game.cachedReview
             })) return;
           }
@@ -1732,6 +1734,7 @@ class AnalysisStudioApp {
     const session = {
       input: this.sessionInput,
       orientation: this.sessionOrientation,
+      originSource: this.originSource,
       elo: this.sessionElo?.explicit ? this.sessionElo.value : null,
       eloProfileId: this.sessionElo?.profileId,
       fallbackElo: this.sessionFallbackElo,

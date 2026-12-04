@@ -54,17 +54,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       statusPill.textContent = message('reviewOnly');
       return;
     }
-    const { phase, platform, closed, actionMode } = tabContext;
+    const { phase, platform, closed, actionMode, hasBoard } = tabContext;
+    const effectivePhase = (phase === 'study' && !hasBoard) ? 'lobby' : phase;
     const platformLabel = platform === 'lichess' ? 'Lichess' : 'Chess.com';
     const platformUrl = platform === 'lichess' ? 'https://lichess.org/analysis' : 'https://www.chess.com/analysis';
     popupPage?.classList.add('has-tab-context');
-    statusPill.dataset.phase = phase;
-    contextCard.dataset.phase = phase;
+    statusPill.dataset.phase = effectivePhase;
+    contextCard.dataset.phase = effectivePhase;
     contextCard.hidden = false;
 
-    if (phase === 'study') {
+    if (effectivePhase === 'study') {
       statusPill.textContent = `● ${platformLabel}`;
-    } else if (phase === 'live') {
+    } else if (effectivePhase === 'live') {
       statusPill.textContent = message('ctxPillLive', '🛡️ Fair Play');
     } else {
       statusPill.textContent = message('ctxPillStandby', 'Standby');
@@ -76,38 +77,48 @@ document.addEventListener('DOMContentLoaded', async () => {
     dot.className = 'ctx-dot';
     dot.setAttribute('aria-hidden', 'true');
     const title = document.createElement('span');
-    title.textContent = phase === 'study'
+    title.textContent = effectivePhase === 'study'
       ? message('ctxStudyTitle', '{platform} · Ready to study').replace('{platform}', platformLabel)
-      : phase === 'live'
+      : effectivePhase === 'live'
         ? message('ctxLiveTitle', 'Fair Play Guard Active')
         : message('ctxLobbyTitle', '{platform} · Waiting for a board').replace('{platform}', platformLabel);
     head.append(dot, title);
 
     const desc = document.createElement('p');
     desc.className = 'ctx-desc';
-    desc.textContent = phase === 'study'
+    desc.textContent = effectivePhase === 'study'
       ? message('ctxStudyDesc', 'Compare Stockfish and Maia live on this board, or open the full studio.')
-      : phase === 'live'
+      : effectivePhase === 'live'
         ? message('ctxLiveDesc', 'Analysis stays locked during live games and unlocks automatically when finished.')
         : message('ctxLobbyDesc', 'Open an analysis board or a completed game to start dual-engine review.');
 
     const actions = document.createElement('div');
     actions.className = 'ctx-actions';
 
-    if (phase === 'study') {
+    if (effectivePhase === 'study') {
       const studioBtn = document.createElement('button');
       studioBtn.type = 'button';
       studioBtn.className = 'ctx-btn-primary';
       studioBtn.textContent = message(actionMode === 'position' ? 'ctxReviewPosition' : 'ctxReviewGame', 'Open in Studio ↗');
       studioBtn.addEventListener('click', () => {
-        if (!activeTabId) return;
-        chrome.tabs.sendMessage(activeTabId, { type: 'OPEN_STUDIO_FROM_POPUP' }, () => {
-          void chrome.runtime.lastError;
-          window.close();
+        if (!activeTabId || studioBtn.disabled) return;
+        studioBtn.disabled = true;
+        chrome.tabs.sendMessage(activeTabId, { type: 'OPEN_STUDIO_FROM_POPUP' }, (response) => {
+          if (!chrome.runtime.lastError && response?.ok === true) {
+            window.close();
+            return;
+          }
+          studioBtn.disabled = false;
+          if (typeof response?.hasBoard === 'boolean') {
+            tabContext.hasBoard = response.hasBoard;
+          } else {
+            tabContext.hasBoard = false;
+          }
+          renderTabContext();
         });
       });
       actions.append(studioBtn);
-    } else if (phase === 'lobby' || phase === 'unknown') {
+    } else if (effectivePhase === 'lobby' || effectivePhase === 'unknown') {
       const openBoard = document.createElement('a');
       openBoard.className = 'ctx-btn-primary';
       openBoard.href = platformUrl;
@@ -117,7 +128,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       actions.append(openBoard);
     }
 
-    if (phase !== 'live' && typeof closed === 'boolean') {
+    if (effectivePhase !== 'live' && typeof closed === 'boolean') {
       const toggleBtn = document.createElement('button');
       toggleBtn.type = 'button';
       toggleBtn.className = 'ctx-btn-secondary';

@@ -1147,11 +1147,12 @@ export class IntuitionPanel {
   setActionBusy(state) { this.actionBusy = state; this.syncAction(); }
 
   async openStandalone(mode = this.actionMode) {
-    if (this.actionBusy || (mode === 'empty' ? FairPlayGuard.phase() === 'live' : (this.isFairPlayLocked || FairPlayGuard.isLiveGameInProgress()))) return;
+    if (this.actionBusy || (mode === 'empty' ? FairPlayGuard.phase() === 'live' : (this.isFairPlayLocked || FairPlayGuard.isLiveGameInProgress()))) return false;
     this.container.querySelector('#panel-action-recovery').hidden = true;
     this.setActionBusy(mode === 'position' ? 'opening' : 'extracting');
     try {
-      await this.onOpenStandaloneAnalysis?.(mode);
+      const opened = await this.onOpenStandaloneAnalysis?.(mode);
+      return opened !== false;
     } catch (error) {
       if (!this.isFairPlayLocked) {
         const recovery = this.container.querySelector('#panel-action-recovery');
@@ -1163,6 +1164,7 @@ export class IntuitionPanel {
           retry.addEventListener('click', () => this.openStandalone(target)); recovery.append(retry);
         }
       }
+      return false;
     } finally { this.setActionBusy(null); }
   }
   protectionCopy() {

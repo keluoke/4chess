@@ -6,16 +6,24 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Ant`
-- **Base Commit**: `97f5404`（本轮完成 Popup / 悬浮窗 / 分析工作台三端产品体验重构，缓存版本 `20261204-ux10x`）
+- **Base Commit**: `021ff27`（本轮修复 `021ff27` 评审的 4 项 P2 问题，缓存版本 `20261204-ux10x-r2`）
 - **4chess.cc Online**: 采集 Worker 为 `64e518d2-4fd9-4c6c-ab38-7651b1b6db14`。甲联共享目录已发布 `finished` 状态，保留 10 个完赛回合。Lichess 记录的最后完赛时间为北京时间 12 月 1 日 19:25:38.110，生产 API 给出的到期时间为 12 月 4 日 19:25:38.110。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
-  - 扩展商店待上传版本：`releases/diverge-extension-v1.2.17.zip`（含 Chess.com 右侧栏停靠/广告覆盖边界修复及 9 语完整支持）。
+  - Chrome 应用商店当前公开版本为 `v1.2.17`（对应 `2af0c8f`）；本轮及近几轮扩展端优化已在 `main` 完成验证，待明确要求发版时再统一升版本并打包发布。
 
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-04 · `Ant` · 修复 `021ff27` 评审 4 项 P2（`20261204-ux10x-r2`）
+- **Summary**:
+  1. **P2 · 悬浮窗「导入棋谱」按钮无效**：`content/main-module.js` 单独处理 `mode === 'empty'`（仅在 `FairPlayGuard.phase() === 'live'` 时拦截，放行 `lobby`/`unknown` 打开空白工作台）；`content/intuition-panel.js` `openStandalone()` 返回布尔结果。
+  2. **P2 · Popup 在棋盘未就绪时误报可复盘**：`GET_PANEL_STATE` 使用真实 `extractFen()` 计算 `hasBoard`，`OPEN_STUDIO_FROM_POPUP` 异步等待实际开页结果；`popup/popup.js` 在 `phase === 'study' && !hasBoard` 时回落为待命态，且仅在 `response?.ok === true` 时关闭 Popup。
+  3. **P2 · 工作台刷新丢失来源标识**：`analysis/analysis.js` 将 `'source'` 纳入 `STUDIO_INPUT_PARAMS`，并在 `rememberSession()` / `history.state` / `active_analysis_game` 与 `background.js` 中持久化 `originSource`。
+  4. **P2 · 无 GPU 的 79M Elo 趋势阻塞前台**：`engine/maia-worker.js` 将非 WebGPU 下的 `priority <= 1` 批处理同样按 `dim_vit <= 256 ? 2 : 1` 拆小批并在块间让出事件循环；同步将 SW 缓存升至 `4chess-review-20261204-ux10x-r2`。
+- **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（`lockMs=1.2ms`）、Chromium 源码扩展端到端验真（`lobby`/`unknown` 实点导入按钮打开 `empty=1`、空盘拦截+真盘放行 `OPEN_STUDIO_FROM_POPUP`、`source=chesscom` 刷新保留 `来自 Chess.com`）及 `node scripts/test_perf_benchmark.mjs`（含 23M WASM 6 档 Elo 趋势下前台抢占 `62.5ms` 早于趋势完成、`4chess-review-20261204-ux10x-r2` SW 升级、5M 9 异盘 `11.0ms`、23M `30.4ms`、79M `102.3ms`）全部通过。
 
 ### 2026-12-04 · `Ant` · Popup / 悬浮窗 / 工作台三端体验重构（`20261204-ux10x`）
 - **Summary**:
@@ -48,9 +56,3 @@
 ### 2026-12-04 · `Ant` · 全栈性能优化（WebGPU + WASM-SIMD 打包批处理 + Stockfish 并发池 + 增量回放）
 - **Summary**: 保持功能与公平竞技守卫零变更，新增 Maia-3 通用 WebGPU 计算后端（`engine/maia-webgpu.js`，FP16 紧凑存储 + `unpack2x16float` + 融合 MHA/Norm/Policy 单次提交），升级 `maia-gemm.c`/`.wasm` 为 N8 预打包 4×8 SIMD GEMM、矢量化 GELU/Softmax/Norm 与动态批处理，拆分 `token_projection` 支持同盘多 Elo 共享投影；新增 `StockfishPool` 会话级 Blob 缓存、动态分块窃取、`predictBatch` 与 Stockfish/Maia 并行重叠、Checkup 多核筛查及 `ChessBoard`/`BoardDetector` 增量回放缓存；同步更新 `analysis/sw.js` 与 `analysis/index.html` 预缓存清单，新增 `scripts/test_perf_benchmark.mjs`。
 - **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（`test_release_browser.mjs`、`test_review_share_browser.mjs`、`test_checkup_browser.mjs`）及 `node scripts/test_perf_benchmark.mjs` 全部通过。Chrome WebGPU 实测：5M 单局 6.08ms / 批处理 1.46ms/pos / 9 段趋势 13.1ms（`maxProbDiff=3.08e-9`）、23M-FP16 单局 9.04ms / 批处理 4.69ms/pos（`maxProbDiff=6.84e-9`）、79M-FP16 单局 21.24ms / 批处理 17.23ms/pos（`maxProbDiff=1.59e-8`）；58 回合半步 Stockfish D12 并发池 209ms（单核 712ms，3.41x）；`buildPositionChain` 1.15ms（原 2.53ms）。
-
-### 2026-12-02 · `Coco` · 甲联提前收官及回看窗口
-- **Summary**: 按[新华社赛果](https://www.xinhuanet.com/sports/20261202/c8aa26ad49d645328caeea25fe06bb86/c.html)和[Lichess 完赛时间](https://lichess.org/api/broadcast/TemMv6c8)更新原赛事。手工确认完赛保留已发现的轮次，清完赛事数据后再标记清理完成。
-- **Commit**: `0f93c47`。
-- **Verification**: `npm test`、网站构建、直播 Chromium 回归通过。生产 API 核验完赛状态、截止时刻和已采集台次，模拟时钟覆盖截止瞬间的目录消失、410 和清理中断后的续跑。
-- **Delivery**: [Pages 与 CI 检查](https://github.com/keluoke/4chess/commit/0f93c47/checks)。

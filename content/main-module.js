@@ -93,9 +93,30 @@ export async function initMaiaExtension() {
       await applyEnginePreferences();
     },
     onOpenStandaloneAnalysis: async (mode = 'auto') => {
-      if (mode === 'empty' ? FairPlayGuard.phase() === 'live' : FairPlayGuard.isLiveGameInProgress()) {
+      if (mode === 'empty') {
+        if (FairPlayGuard.phase() === 'live') {
+          panel.showToast(panel.t('liveGameToast'));
+          return false;
+        }
+        const sourcePath = location.pathname;
+        if (!globalThis.chrome?.runtime?.sendMessage) throw new Error(panel.t('openFailed'));
+        panel.setActionBusy('opening');
+        await new Promise((resolve, reject) => {
+          chrome.runtime.sendMessage({ type: 'OPEN_ANALYSIS_TAB', gameData: { empty: true, lang: panel.lang } }, response => {
+            const failure = chrome.runtime.lastError;
+            if (failure || !response?.ok || !response.tabId) reject(new Error(panel.t('openFailed')));
+            else resolve(response);
+          });
+        });
+        if (location.pathname === sourcePath && FairPlayGuard.phase() !== 'live') {
+          panel.showToast(panel.t('studioOpened'));
+        }
+        return true;
+      }
+
+      if (FairPlayGuard.isLiveGameInProgress()) {
         panel.showToast(panel.t('liveGameToast'));
-        return;
+        return false;
       }
 
       const sourcePath = location.pathname;
@@ -107,7 +128,7 @@ export async function initMaiaExtension() {
       const openingOrientation = hasSourceBoard ? detector.orientation : currentFen ? currentOrientation : null;
       const openStudio = async gameData => {
         // Extraction and engine work may yield while a new live game starts.
-        if (location.pathname !== sourcePath || FairPlayGuard.isLiveGameInProgress()) return;
+        if (location.pathname !== sourcePath || FairPlayGuard.isLiveGameInProgress()) return false;
         panel.setActionBusy('opening');
         if (!globalThis.chrome?.runtime?.sendMessage) throw new Error(panel.t('openFailed'));
         if (openingOrientation) gameData = { ...gameData, orientation: openingOrientation };
@@ -118,10 +139,10 @@ export async function initMaiaExtension() {
             else resolve(response);
           });
         });
-        panel.showToast(panel.t(gameData.fen ? 'positionOpened' : gameData.empty ? 'studioOpened' : 'gameOpened'));
+        panel.showToast(panel.t(gameData.fen ? 'positionOpened' : 'gameOpened'));
+        return true;
       };
-      if (mode === 'position' || mode === 'empty') {
-        if (mode === 'empty') return openStudio({ empty: true, lang: panel.lang });
+      if (mode === 'position') {
         const fen = hasSourceBoard ? detector.extractFen() : currentFen;
         if (!fen) throw new Error(panel.t('noMoves'));
         return openStudio({ fen, orientation: currentOrientation, lang: panel.lang });
@@ -572,21 +593,29 @@ export async function initMaiaExtension() {
         }
         sendResponse({ closed: panel.isPanelClosed() });
       } else if (msg.type === 'GET_PANEL_STATE') {
+        const readableFen = currentFen || (detector?.findBoard() ? detector.extractFen() : null);
         sendResponse({
           closed: panel.isPanelClosed(),
           liveEvaluation: liveEvaluationEnabled,
           platform: detector?.platform || (location.hostname.includes('lichess') ? 'lichess' : 'chesscom'),
           phase: panel.isFairPlayLocked ? (panel.fairPlayPhase || FairPlayGuard.phase()) : 'study',
-          hasBoard: Boolean(currentFen || detector?.findBoard()),
+          hasBoard: Boolean(readableFen),
           actionMode: panel.actionMode || 'auto',
         });
       } else if (msg.type === 'OPEN_STUDIO_FROM_POPUP') {
-        if (panel.isFairPlayLocked || FairPlayGuard.isLiveGameInProgress()) {
-          sendResponse({ ok: false, locked: true });
-        } else {
-          void panel.openStandalone(panel.actionMode);
-          sendResponse({ ok: true });
+        const readableFen = currentFen || (detector?.findBoard() ? detector.extractFen() : null);
+        if (panel.isFairPlayLocked || FairPlayGuard.isLiveGameInProgress() || !readableFen) {
+          sendResponse({
+            ok: false,
+            locked: panel.isFairPlayLocked || FairPlayGuard.isLiveGameInProgress(),
+            hasBoard: Boolean(readableFen),
+          });
+          return false;
         }
+        Promise.resolve(panel.openStandalone(panel.actionMode))
+          .then((opened) => sendResponse({ ok: opened === true }))
+          .catch(() => sendResponse({ ok: false }));
+        return true;
       } else if (msg.type === 'OPEN_PANEL') {
         panel.open();
         sendResponse({ closed: false });

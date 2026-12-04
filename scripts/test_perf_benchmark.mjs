@@ -145,11 +145,17 @@ assert(node79MBatch9Ms > 0);
 const root = process.cwd();
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css' };
 const synth5mNodeBuf = Buffer.from(buildSynthetic(256, 8, 8, 1024, 0, 32, 512, 'float32'));
+const synth23mNodeBuf = Buffer.from(buildSynthetic(512, 16, 4, 2048, 16, 128, 1024, 'float16'));
 const srv = http.createServer((req, res) => {
   const clean = req.url.split('?')[0];
   if (clean === '/__synth_5m.bin') {
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': synth5mNodeBuf.length });
     res.end(synth5mNodeBuf);
+    return;
+  }
+  if (clean === '/__synth_23m.bin') {
+    res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': synth23mNodeBuf.length });
+    res.end(synth23mNodeBuf);
     return;
   }
   let fp = path.join(root, clean === '/' ? 'index.html' : clean);
@@ -311,7 +317,7 @@ try {
     }
 
     // P1 #1: Worker concurrency + foreground preemption (24-pos batch + 8 foreground bursts)
-    const worker = new Worker('/engine/maia-worker.js?v=20261204-perf-r3', { type: 'module' });
+    const worker = new Worker('/engine/maia-worker.js?v=20261204-ux10x-r2', { type: 'module' });
     const pending = new Map();
     let loadRes, loadRej;
     const loadPromise = new Promise((res, rej) => { loadRes = res; loadRej = rej; });
@@ -378,7 +384,7 @@ try {
     const fgP95 = fgLatencies.length ? fgLatencies[Math.min(fgLatencies.length - 1, Math.floor(fgLatencies.length * 0.95))] : 0;
 
     // P2 #4 (WASM): Forced WASM-SIMD Worker foreground preemption must resolve BEFORE 24-item batch completes
-    const wasmWorker = new Worker('/engine/maia-worker.js?v=20261204-perf-r3', { type: 'module' });
+    const wasmWorker = new Worker('/engine/maia-worker.js?v=20261204-ux10x-r2', { type: 'module' });
     const wPending = new Map();
     let wLoadRes, wLoadRej;
     const wLoadPromise = new Promise((res, rej) => { wLoadRes = res; wLoadRej = rej; });
@@ -427,6 +433,59 @@ try {
     }
     const wasmFgMs = Math.round((wasmFgDoneAt - tWasmFgStart) * 10) / 10;
 
+    // P2 #4 (Elo trend, 23M WASM): priority=1 Elo trend must also yield between chunks to priority=0 foreground
+    const trendWorker = new Worker('/engine/maia-worker.js?v=20261204-ux10x-r2', { type: 'module' });
+    const tPending = new Map();
+    let tLoadRes, tLoadRej;
+    const tLoadPromise = new Promise((res, rej) => { tLoadRes = res; tLoadRej = rej; });
+    trendWorker.onmessage = (e) => {
+      const msg = e.data || {};
+      if (msg.type === 'loadModel_result') {
+        if (msg.success) tLoadRes(msg.data);
+        else tLoadRej(new Error(msg.error || 'loadModel failed'));
+      } else if (msg.type === 'predict_result' || msg.type === 'predictBatch_result') {
+        const entry = tPending.get(msg.id);
+        if (entry) {
+          tPending.delete(msg.id);
+          if (msg.error) entry.reject(new Error(msg.error));
+          else entry.resolve(msg);
+        }
+      }
+    };
+    trendWorker.postMessage({ type: 'loadModel', data: { url: `${location.origin}/__synth_23m.bin`, disableWebGpu: true } });
+    await tLoadPromise;
+    let tId = 1;
+    const callTrendWorker = (type, data) => new Promise((resolve, reject) => {
+      const id = tId++;
+      tPending.set(id, { resolve, reject });
+      trendWorker.postMessage({ type, id, data });
+    });
+    let trendDoneAt = 0;
+    let trendFgDoneAt = 0;
+    const trendBatchP = callTrendWorker('predictBatch', {
+      items: Array.from({ length: 6 }, (_, k) => ({
+        fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
+        elo: 1100 + k * 200,
+      })),
+      priority: 1,
+    }).then((res) => { trendDoneAt = performance.now(); return res; });
+    await new Promise(r => setTimeout(r, 15));
+    const tTrendFgStart = performance.now();
+    const trendFgP = callTrendWorker('predict', {
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2',
+      elo: 1900,
+      priority: 0,
+    }).then((res) => { trendFgDoneAt = performance.now(); return res; });
+    const [trendBatchRes, trendFgRes] = await Promise.all([trendBatchP, trendFgP]);
+    trendWorker.terminate();
+    if (!trendFgRes?.result?.moves?.length || trendBatchRes?.results?.length !== 6) {
+      throw new Error('23M Elo trend WASM preemption test failed');
+    }
+    if (!(trendFgDoneAt < trendDoneAt)) {
+      throw new Error(`23M WASM Elo trend blocked foreground: fgDone=${trendFgDoneAt}, trendDone=${trendDoneAt}`);
+    }
+    const trendPreemptMs = Math.round((trendFgDoneAt - tTrendFgStart) * 10) / 10;
+
     // P2 #3 (Pool): 80ms idleMs must NOT kill active searching helper; release() then reclaims after 150ms
     const shortPool = new StockfishPool({ variant: 'lite', maxWorkers: 2, idleMs: 80 });
     const sf = new StockfishInBrowser({ variant: 'lite' });
@@ -465,6 +524,7 @@ try {
       maiaResults,
       p1Concurrency: { fgCount: fgMsgs.length, fgCompleted: fgLatencies.length, fgP95: Math.round(fgP95 * 10) / 10, batchCount: batchMsg.results.length },
       wasmPreemptMs: wasmFgMs,
+      trendPreemptMs,
       p2Schema: { schemaVersion: GameAnalyzer.SCHEMA_VERSION, gameKey, deterministicQuick },
       stockfish: { seqMs: Math.round(seqMs), poolMs: Math.round(poolMs) },
     };
@@ -487,7 +547,7 @@ try {
     const exports = WebAssembly.Module.exports(mod).map(e => e.name);
     return {
       swUrl: reg.active?.scriptURL || '',
-      hasNewCache: keys.includes('4chess-review-20261204-ux10x'),
+      hasNewCache: keys.includes('4chess-review-20261204-ux10x-r2'),
       hasPackB: exports.includes('pack_b_n8'),
       hasPolicyLegal: exports.includes('policy_legal_logits'),
     };
@@ -502,11 +562,11 @@ try {
   console.log(`PASS P1 #1 Worker Concurrency: batch24=24/24, fgCompleted=${chromeRes.p1Concurrency.fgCompleted}/8, fgP95=${chromeRes.p1Concurrency.fgP95}ms`);
   console.log(`PASS P1 #2 Idle WebGPU Device-Lost Recovery (single predict first) -> wasm-simd verified`);
   console.log(`PASS P2 #3 StockfishPool 80ms idleMs active-lease protection & post-release reclaim verified`);
-  console.log(`PASS P2 #4 Forced WASM Worker foreground preemption verified (fg=${chromeRes.wasmPreemptMs}ms < batch24)`);
-  assert(pwaUpgrade.swUrl.includes('sw.js?v=20261204-ux10x'), `Expected sw.js?v=20261204-ux10x, got ${pwaUpgrade.swUrl}`);
-  assert(pwaUpgrade.hasNewCache, 'Expected 4chess-review-20261204-ux10x cache');
+  console.log(`PASS P2 #4 Forced WASM Worker foreground preemption verified (fg=${chromeRes.wasmPreemptMs}ms < batch24, trend23M_fg=${chromeRes.trendPreemptMs}ms < trend6)`);
+  assert(pwaUpgrade.swUrl.includes('sw.js?v=20261204-ux10x-r2'), `Expected sw.js?v=20261204-ux10x-r2, got ${pwaUpgrade.swUrl}`);
+  assert(pwaUpgrade.hasNewCache, 'Expected 4chess-review-20261204-ux10x-r2 cache');
   assert(pwaUpgrade.hasPackB && pwaUpgrade.hasPolicyLegal, 'Expected upgraded WASM exports pack_b_n8 & policy_legal_logits');
-  console.log(`PASS P2 #3 PWA Upgrade: cache=4chess-review-20261204-ux10x, exports=[pack_b_n8, policy_legal_logits]`);
+  console.log(`PASS P2 #3 PWA Upgrade: cache=4chess-review-20261204-ux10x-r2, exports=[pack_b_n8, policy_legal_logits]`);
   assert.equal(chromeRes.p2Schema.schemaVersion, 12);
   assert(chromeRes.p2Schema.gameKey.startsWith('v12_'), `Expected v12_ key, got ${chromeRes.p2Schema.gameKey}`);
   assert(chromeRes.p2Schema.deterministicQuick, 'Expected deterministic quick review across repeated runs');

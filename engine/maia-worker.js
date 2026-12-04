@@ -170,11 +170,11 @@ async function runPredictBatchTask(task) {
   }
 
   const dimVit = engine.meta?.dim_vit || 256;
-  const chunkSize = task.priority <= 1
-    ? 16
-    : (engine.backend === 'webgpu'
-      ? (dimVit <= 256 ? 12 : (dimVit <= 512 ? 9 : 4))
-      : (dimVit <= 256 ? 2 : 1));
+  const chunkSize = engine.backend === 'webgpu'
+    ? (task.priority <= 1
+      ? (dimVit <= 512 ? 16 : 6)
+      : (dimVit <= 256 ? 12 : (dimVit <= 512 ? 9 : 4)))
+    : (dimVit <= 256 ? 2 : 1);
 
   try {
     while (task.cursor < task.items.length) {
