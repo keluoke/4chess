@@ -6,12 +6,12 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Ant`
-- **Base Commit**: `021ff27`（本轮修复 `021ff27` 评审的 4 项 P2 问题，缓存版本 `20261204-ux10x-r2`）
+- **Base Commit**: `bf0b40e`（已升版至 `v1.2.18` 并打包验证 `releases/diverge-extension-v1.2.18.zip`）
 - **4chess.cc Online**: 采集 Worker 为 `64e518d2-4fd9-4c6c-ab38-7651b1b6db14`。甲联共享目录已发布 `finished` 状态，保留 10 个完赛回合。Lichess 记录的最后完赛时间为北京时间 12 月 1 日 19:25:38.110，生产 API 给出的到期时间为 12 月 4 日 19:25:38.110。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
-  - Chrome 应用商店当前公开版本为 `v1.2.17`（对应 `2af0c8f`）；本轮及近几轮扩展端优化已在 `main` 完成验证，待明确要求发版时再统一升版本并打包发布。
+  - 扩展商店待上传新版本：`releases/diverge-extension-v1.2.18.zip`（含 WebGPU + WASM-SIMD 加速、优先级抢占与丢设备回退、Stockfish 确定性并发池、Popup 上下文调度台与悬浮窗状态卡片升级）。
 
 ---
 

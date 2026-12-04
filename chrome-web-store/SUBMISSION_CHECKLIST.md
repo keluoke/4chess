@@ -1,8 +1,8 @@
-# 1.2.17 商店提交说明
+# 1.2.18 商店提交说明
 
-上传 `npm run package` 生成的 `releases/diverge-extension-v1.2.17.zip`。本版在 `1.2.16` 九语全量上线的基础上，新增 Chess.com 右侧整列停靠与外层广告联合覆盖（完整覆盖广告外框与 Remove Ads 按钮、支持动态撑高跟随、临界/窄屏不压记谱栏、不遮挡原生控件、拖离恢复标准浮窗尺寸），并修复跨端语言联动（URL `?lang=` 仅作当页展示不覆写全局偏好、直播页手动切语言后仍跟随全局更新、分享复盘页无参继承全局默认且本页切换不改写全局）。标题和摘要见 `STORE_LISTING.md` 与 `listing-copy.json`，截图顺序见[英文商店素材](english/README.md)。
+上传 `npm run package` 生成的 `releases/diverge-extension-v1.2.18.zip`。本版在 `1.2.17` 的基础上，新增 Maia-3 WebGPU 加速与三级分块 WASM-SIMD 打包批处理、Worker 优先级抢占调度与 GPU 丢设备自动回退、Stockfish 确定性并发池与活跃租约保护、Popup 上下文调度台与悬浮窗语义化状态卡片升级、以及工作台来源标识持久化（含 4 项端到端稳定性修复）。标题和摘要见 `STORE_LISTING.md` 与 `listing-copy.json`，截图顺序见[英文商店素材](english/README.md)。
 
-- 根目录只有一个 manifest.json，MV3 / 1.2.17，使用原生 popup 与本地 Worker / WASM。
+- 根目录只有一个 manifest.json，MV3 / 1.2.18，使用原生 popup 与本地 Worker / WASM。
 - Maia 5M / 23M / 79M 权重仅从 CDN 加载，作为固定本地推理实现的数值数据；不包含下载执行的 JS / WASM。SF19 标准版仅在独立网页运行，扩展强制使用 Lite。
 - 轻量识别资产随包：chess-cnn.wasm、chessimg2pos_weights.bin、chessimg2pos_manifest.json；大权重不入包。
 - 公开隐私政策填写 https://4chess.cc/privacy/ 。数据声明必须说明局面、记谱、公开玩家标签、本地复盘缓存和 UI 设置同步；不能声称一切关闭页面即删除，也不能声称所有网络请求都不涉及公开棋局数据。
