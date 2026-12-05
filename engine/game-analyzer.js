@@ -11,6 +11,10 @@ import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { decodeTcn, tcnToSanMoves, movesToPgn, withPgnTermination } from './chess-notation.js';
 import { OpeningBook } from './opening-book.js';
 
+const TRAILING_UNICODE_NAG_RE = /(?:\$\d+|[☒‼⁇⁉⁈□±∓⩲⩱∞△⟳↑→⇄⊕○⯹✓✕✗×★])+$/g;
+const TRAILING_ANY_ANNOTATION_RE = /(?:\$\d+|[?!☒‼⁇⁉⁈□±∓⩲⩱∞△⟳↑→⇄⊕○⯹✓✕✗×★])+$/g;
+const STANDALONE_PGN_ANNOTATION_RE = /^(?:\$\d+|\.{2,}|[eE]\.?[pP]\.?|N|D|RR|TN|[!?+=∞±∓⩲⩱□△⟳↑→⇄⊕○⯹☒✓✕✗×★‼⁇⁉⁈−–—.,:;\/-]+)$/;
+
 function analyzerError(code, fallbackMessage, params = {}) {
   const err = new Error(fallbackMessage);
   err.code = code;
@@ -72,6 +76,7 @@ export class GameAnalyzer {
           brace = false;
           const time = comment.match(/\[%clk\s+((?:\d+:)?[0-5]?\d:[0-5]?\d(?:\.\d+)?)\]/i)?.[1];
           if (time) clean += ` @clk=${time.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0)} `;
+          else if (!variation) clean += ' ';
           comment = '';
         } else if (clocks && !variation) {
           comment += char;
@@ -89,7 +94,7 @@ export class GameAnalyzer {
       if (char === ';') { lineComment = true; continue; }
       if (char === '[') { header = true; continue; }
       if (char === '(') { variation++; clean += ' '; continue; }
-      if (char === ')') { variation = Math.max(0, variation - 1); continue; }
+      if (char === ')') { variation = Math.max(0, variation - 1); if (!variation) clean += ' '; continue; }
       if (!variation) clean += char;
     }
     clean = clean.replace(/(1-0|0-1|1\/2-1\/2|\*)/g, '');
@@ -104,12 +109,13 @@ export class GameAnalyzer {
         if (moves.length) moves.at(-1).clockSeconds = Number(token.slice(5));
         continue;
       }
-      // Skip pure move numbers like "1.", "12...", "1..."
-      if (/^\d+\.*$/.test(token)) continue;
+      // Skip pure move numbers like "1.", "12...", "1..." and bare ellipses
+      if (/^(?:\d+\.*|\.{2,})$/.test(token)) continue;
+      if (STANDALONE_PGN_ANNOTATION_RE.test(token)) continue;
 
-      // Extract SAN
-      const san = token.replace(/^\d+\.*[\.\s]*/, '').trim();
-      if (san && !san.startsWith('$')) {
+      // Extract SAN (require dot after move number so 0-0 / 0-0-0 are preserved)
+      const san = token.replace(/^\d+\.+\s*/, '').replace(TRAILING_UNICODE_NAG_RE, '').trim();
+      if (san && !san.startsWith('$') && !STANDALONE_PGN_ANNOTATION_RE.test(san)) {
         ply++;
         moves.push({
           ply,
@@ -343,7 +349,7 @@ export class GameAnalyzer {
           if (seenPlys.has(ply)) return;
 
           let raw = el.textContent.replace(/\d+[\.\s]+/g, '').trim();
-          let san = raw.split(/\s+/)[0];
+          let san = raw.split(/\s+/)[0].replace(TRAILING_ANY_ANNOTATION_RE, '').trim();
 
           // Figurine / Piece Icon detection
           const iconEl = el.querySelector('[class*="knight"], [class*="bishop"], [class*="rook"], [class*="queen"], [class*="king"], [data-piece]');
@@ -360,6 +366,7 @@ export class GameAnalyzer {
             if (prefix) san = prefix + san;
           }
 
+          san = san.replace(/^0-0-0$/, 'O-O-O').replace(/^0-0$/, 'O-O');
           if (san && /^[a-hA-HKQRNB][a-h1-8x+#=\-]*$|^O-O(-O)?\+?#?$/i.test(san)) {
             seenPlys.add(ply);
             candidateMoves.push({
@@ -418,7 +425,11 @@ export class GameAnalyzer {
       const legals = chess.getLegalMoves({ includeSan: false });
       positions[i].legalMovesCount = legals.length;
       // SAN is case-sensitive: Bxc3 (bishop) and bxc3 (pawn) are different moves.
-      const cleanSan = mItem.san.replace(/[+#?!]/g, '');
+      const cleanSan = mItem.san
+        .replace(/[+#?!☒‼⁇⁉⁈□±∓⩲⩱∞△⟳↑→⇄⊕○⯹✓✕✗×★]/g, '')
+        .replace(/(?:\$\d+)+$/g, '')
+        .replace(/^0-0-0$/, 'O-O-O')
+        .replace(/^0-0$/, 'O-O');
       const matched = legals.find(move => move.uci === cleanSan ||
         ((move.castling || cleanSan.includes(move.toSq)) &&
           chess.moveToSan(move, legals, { includeCheck: false }) === cleanSan));

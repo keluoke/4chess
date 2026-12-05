@@ -1,6 +1,6 @@
 import { CHESS_PIECES_SVG } from './chess-pieces.js';
 import { parseFenBoard, parseUciSquares } from './share-card.js?v=20261130-i18n-r2';
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r3';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261205-pgn-glyphs';
 import { readPgnTags } from '../engine/chess-notation.js?v=20261120-import';
 import { getLang, t } from './i18n.js?v=20261130-lang-dock';
 import { intlLocaleFor } from '../i18n/registry.js?v=20261130-i18n-r2';

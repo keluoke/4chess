@@ -27,7 +27,7 @@ import { authorizeScan, setScanAvailability, showScanLock } from './scan-authori
 import { ChessBoard } from '../engine/chess-core.js?v=20261025-v115';
 import { StockfishInBrowser, StockfishPool } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r3';
 import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r3';
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r3';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261205-pgn-glyphs';
 import { BoardUI } from './board-ui.js?v=20261124-divergence-cards';
 import { EvalChart } from './eval-chart.js?v=20261130-ux-brilliant';
 import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';

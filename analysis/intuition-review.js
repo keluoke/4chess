@@ -1,4 +1,4 @@
-import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261204-perf-r3';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261205-pgn-glyphs';
 import { MaiaEngine } from '../engine/maia-engine.js?v=20261204-perf-r3';
 import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js?v=20261204-perf-r3';
 import { FairPlayGuard } from '../content/fair-play-guard.js';

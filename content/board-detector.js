@@ -182,7 +182,7 @@ export class BoardDetector {
         sans.push('');
         continue;
       }
-      let san = rawText.split(/\s+/)[0];
+      let san = rawText.split(/\s+/)[0].replace(/(?:\$\d+|[?!☒‼⁇⁉⁈□±∓⩲⩱∞△⟳↑→⇄⊕○⯹✓✕✗×★])+$/g, '').trim();
 
       // Figurine / Piece Icon recovery (Chess.com uses SVG/font icons instead of letter prefixes)
       const iconEl = el.querySelector('[class*="knight"], [class*="bishop"], [class*="rook"], [class*="queen"], [class*="king"], [data-piece]');
@@ -233,7 +233,10 @@ export class BoardDetector {
       }
 
       // SAN is case-sensitive: Bxc3 (bishop) and bxc3 (pawn) are different moves.
-      const cleanSan = san.replace(/[+#?!]/g, '');
+      const cleanSan = san
+        .replace(/[+#?!☒‼⁇⁉⁈□±∓⩲⩱∞△⟳↑→⇄⊕○⯹✓✕✗×★]/g, '')
+        .replace(/^0-0-0$/, 'O-O-O')
+        .replace(/^0-0$/, 'O-O');
       const legals = chess.getLegalMoves();
       const matched = legals.find(m => {
         const mClean = m.san.replace(/[+#?!]/g, '');
