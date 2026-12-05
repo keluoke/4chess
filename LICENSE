@@ -1,4 +1,4 @@
-Diverge License Architecture & Distribution Notice
+ChessDiff License Architecture & Distribution Notice
 ===================================================
 
 This repository and the distributed extension/PWA bundles incorporate and build upon
@@ -20,7 +20,7 @@ Full texts of these licenses are provided in this repository:
 
 A. Original Extension UI & Scaffolding (MIT License)
 The newly authored UI components, DOM bridge, CSS stylesheets, icons, and non-derivative
-glue code created specifically for Diverge are authored under the permissive MIT License:
+glue code created specifically for ChessDiff are authored under the permissive MIT License:
 
 Copyright (c) 2026 keluoke and Diverge Contributors
 

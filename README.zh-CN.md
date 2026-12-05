@@ -8,13 +8,11 @@
 
 [![Verify](https://github.com/keluoke/4chess/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/keluoke/4chess/actions/workflows/verify.yml) [![许可证说明](https://img.shields.io/badge/license-component_notices-59665d)](LICENSE) ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest_V3-396454) ![WebAssembly](https://img.shields.io/badge/runtime-WebAssembly-504881)
 
-[![伯恩对菲舍尔，17.Kf1 后。Stockfish 走 Be6，Maia 预测 Nxd1。](docs/media/byrne-fischer-cover.png)](https://chessdiff.com/analysis/?lang=zh&sf=lite&maia=5m&elo=1900)
+[![ChessDiff 工作台中的歌剧院棋局、棋盘和双引擎候选](site/analysis-preview-zh.png)](https://chessdiff.com/analysis/?lang=zh)
 
 ## 亲手试这一步
 
 打开工作台里的**菲舍尔示例棋局**，在记谱表点 **17. Kf1**。黑方 c3 的马可以吃掉 d1 的白车。把棋力设为 1900 分，Maia-3 5M 给这步 **17…Nxd1** 的选择概率是 **33.1%**，排在第一。Stockfish 19 Lite 搜到深度 10 时首选 **17…Be6**，让 b6 的黑后继续处在白象的攻击下。菲舍尔实战也选择了走象。点两边的候选着法，就能沿着各自的变化试下去。
-
-[![三栏复盘工作台，同时显示棋盘、候选变化和整盘复盘结果](docs/media/byrne-fischer-studio.png)](https://chessdiff.com/analysis/?lang=zh)
 
 你也可以导入自己的 PGN 或受支持的公开对局链接，回看转折点、尝试分支。粘贴 FEN 可直接研究单个局面。工作台支持安装为 PWA，离线时复用已缓存的程序和模型。首次下载权重、导入线上棋谱需要联网。
 
@@ -22,7 +20,7 @@
 
 在静态棋图上打开扩展，点「扫描网页」，核对棋子、视角和行棋方，需要时可手动修正。确认后，弹窗会给出本地 Stockfish 候选；打开工作台可继续比较 Maia 的选择。截图只在浏览器内处理。
 
-![真实扩展弹窗，从扫描、核对和纠错到本地候选分析](docs/media/diagram-scan.gif)
+[查看棋图扫描指南](https://chessdiff.com/zh/chess-board-scanner/)。
 
 ## 工程实现
 

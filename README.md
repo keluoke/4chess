@@ -8,13 +8,11 @@ English | [简体中文](https://github.com/keluoke/4chess/blob/main/README.zh-C
 
 [![Verify](https://github.com/keluoke/4chess/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/keluoke/4chess/actions/workflows/verify.yml) [![License details](https://img.shields.io/badge/license-component_notices-59665d)](LICENSE) ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest_V3-396454) ![WebAssembly](https://img.shields.io/badge/runtime-WebAssembly-504881)
 
-[![Byrne–Fischer after 17.Kf1. Stockfish plays Be6. Maia predicts Nxd1.](https://raw.githubusercontent.com/keluoke/4chess/main/docs/media/byrne-fischer-cover.png)](https://chessdiff.com/analysis/?lang=en&sf=lite&maia=5m&elo=1900)
+[![ChessDiff’s workbench with the Opera Game open and both engines’ lines visible](site/analysis-preview.png)](https://chessdiff.com/analysis/?lang=en)
 
 ## Try the position
 
 Open the **Fischer** sample in the studio and select **17. Kf1** in the move list. Black’s knight on c3 can take the rook on d1. At 1900 Elo, Maia-3 5M gives that capture **33.1%**, its highest move probability. Stockfish 19 Lite at depth 10 prefers **17…Be6**, leaving the black queen on b6 under attack. Fischer played the bishop move. Click either candidate to explore what happens next.
-
-[![The workbench showing the board, both engines’ lines and the completed game’s review](https://raw.githubusercontent.com/keluoke/4chess/main/docs/media/byrne-fischer-studio.png)](https://chessdiff.com/analysis/?lang=en)
 
 For your own game, import a PGN or a supported public game link to review turning points and replay variations. A single FEN opens the position directly. The installable studio can reuse cached assets and model weights offline. First downloads and public game imports need a connection.
 
@@ -22,7 +20,7 @@ For your own game, import a PGN or a supported public game link to review turnin
 
 Choose **Scan page** on a static chess diagram. Check the pieces, orientation and side to move, correct any recognition errors, then confirm for local Stockfish lines. **Explore engine vs intuition** carries the confirmed position into the studio. Screenshots stay in the browser.
 
-![Four steps in the real extension popup, from scanning through correction to local analysis](https://raw.githubusercontent.com/keluoke/4chess/main/docs/media/diagram-scan.gif)
+[Open the diagram scanner guide](https://chessdiff.com/en/chess-board-scanner/).
 
 ## Engineering highlights
 

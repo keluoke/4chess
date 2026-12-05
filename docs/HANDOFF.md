@@ -6,21 +6,21 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Coco`
-- **Base Commit**: 本轮 ChessDiff 品牌与域名切换提交
-- **Online**: Cloudflare Pages 已接入 `chessdiff.com` 和 `www.chessdiff.com`，权重桶已绑定 `weights.chessdiff.com`。切换生产站及旧站规则后更新此记录。
+- **Base Commit**: `d36f561`（旧扩展识图兼容），品牌迁移主提交 `76f07ef`。
+- **Online**: Cloudflare Pages 生产站为 [chessdiff.com](https://chessdiff.com/)。`4chess.cc`、`www.4chess.cc` 和 `www.chessdiff.com` 已验证 301，保留路径和查询串。浏览器验证旧分析链接的棋谱片段和定位步数。旧域的 `/api/`、`/migrate/` 与已安装扩展发出的带验证令牌的识图链接保留兼容。
 - **Next / Open Items**:
-  - Chrome Web Store 当前公开版为 1.2.18。本轮更新了扩展源码和多语言商店文案，商店公开版依赖后续发版。
-  - 旧网页学习数据通过 `/migrate/` 在同一浏览器导出并导入新站。新域上的 PWA 由浏览器独立安装。
+  - Chrome Web Store 当前公开版为 1.2.18。扩展源码和九语商店文案已改名，验证 ZIP 位于 `releases/verification/chessdiff-extension-v1.2.18.zip`。公开商店更新需另行发版。
+  - 旧网页学习数据通过 [学习记录迁移](https://chessdiff.com/migrate/?lang=zh) 导出并导入。新域 PWA 需按新站安装。
   - 甲联直播预计算依赖当前计算主机。赛事按既有配置到期清理。
 
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
 
-### 2026-12-05 · `Coco` · ChessDiff 品牌与域名迁移
-- 首页、工作台、直播、PWA、扩展、本地化、二维码、分享链接、SEO、隐私政策、指南与商店文案迁到 ChessDiff。
-- 复用 Pages 项目与权重桶。新域使用同一组引擎对象，已安装扩展的权重缓存键继续复用。旧网页数据走显式导出、导入，沿用错题本备份格式。
-- 网站与验证包分别执行构建。生产状态和验证结果在切换完成后补录。
+### 2026-12-05 · `Coco` · ChessDiff 品牌与域名迁移（`76f07ef`、`d36f561`）
+- **Product**: 首页、工作台、直播、PWA、扩展、九语文案、二维码、分享图片与链接、SEO、隐私政策、指南和 GitHub About 更新为 ChessDiff。Pages 继续使用原项目与数据绑定，权重桶同时保留旧地址，内置模型沿用已有缓存键。
+- **Verification**: `npm test`、构建、验证 ZIP 完整性、浏览器工作台回归、扩展浮窗交接与 GitHub Verify 通过。线上使用独立 Chrome 配置将学习档案、错题复习阶段和体检报告从旧域导出再导入新域。新 CDN 上三套 Maia 权重及 Stockfish Standard 支持跨域 Range 请求。新旧扩展包均在生产工作台打开受限识图局面，在模拟源进入对局后清空计算；专项测试最后重开 Popup 等待提示文案超时。
+- **Cloudflare**: Pages 自定义域绑定根域及两个 `www`。旧站的动态规则保留路径与查询串，以 301 发往 `https://chessdiff.com`。已安装扩展的识图 URL 保留原始域用于验证绑定的来源页、标签页和令牌，普通访问继续转向新站。R2 新域为 `weights.chessdiff.com`。
 
 ### 2026-12-05 · `Coco` · 错题本上下文隔离与直觉陷阱重练（`2dddb24`）
 - **Journey**: 错题卡用缩略棋盘标记对手上一步，整卡重练，次级菜单收起原局、双引擎和移出。练习与双引擎使用错题所属对局、轮次和局面，退出还原入口对局与轮次。单题隐藏进度，原局在新标签定位到错着前。能核对来源棋谱时可按需回放前两步。
