@@ -399,11 +399,12 @@ try {
   app.handleUserBoardMove(move, app.boardUI.chess.getFen());
  });
  await offline.waitForFunction(() => window.__maiaStudioApp.practice?.verdict === 'retryGood', null, { timeout: 15000 });
- const offlineSrs = await offline.evaluate(async () => {
+ // The verdict renders before the asynchronous IndexedDB transaction finishes.
+ const persistedSrs = await offline.waitForFunction(async () => {
   const traps = await window.__maiaStudioApp.mistakeBank.store.listTraps('default', { filter: 'all' });
-  return traps[0]?.srs;
- });
- assert.equal(offlineSrs?.stage, 1, 'Offline Stockfish grading advances SRS stage in IndexedDB');
+  return traps[0]?.srs?.stage === 1 && traps[0].srs;
+ }, null, { timeout: 5000, polling: 100 });
+ const offlineSrs = await persistedSrs.jsonValue();
  results.offline={app:true,firstOfflineReload:true,font:true,engineAssets:true,offlineStockfishGraded:true,srsStage:offlineSrs.stage};await offlineContext.close();
 
  // Load exactly the user-facing unpacked directory, not the source tree or an old ZIP.
