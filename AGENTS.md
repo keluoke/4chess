@@ -92,3 +92,20 @@
 3. **版本控制防线 (Git Protection)**：
    - `.gitignore` 必须永久严格屏蔽 `*.pt`、`*.onnx`、`models/maia*` 等所有大文件及未授权的 `.bin` 文件。
    - 任何试图将 Maia 大模型二进制或超出体积上限的资产提交到代码仓库的行为都必须被立刻阻断。
+
+---
+
+## ♟️ IMMUTABLE IRON LAW: PGN PARSING & GAME COMPLETENESS (不可逾越的铁律：棋谱解析完整性与防截断)
+
+> **铁律定义 (The Absolute Iron Law):**
+> **严禁因 Chess.com / Lichess 平台导出的标注符号（如 `☒`、符号型 NAG、多行注释、多层变着）或大小写匹配缺陷导致合法对局棋谱被截断（误报 `isPartial = true`）。同时严禁为了防截断而放宽 SAN 大小写校验或静默跳过真正非法的着法。**
+
+1. **禁止把平台标注符号误判为着法**：
+   - Chess.com 的 `board.game.getPGN()` 会将 `$9`（Miss）等 NAG 序列化为独立 Unicode 符号（如 `17... Bxe6 ☒`、`19... Bxc3? ☒`），DOM 节点也会直接拼接尾缀（如 `Bxc3☒`、`Qxb7☒`）。
+   - `GameAnalyzer.parsePgn()`、`GameAnalyzer.buildPositionChain()`、`GameAnalyzer.extractPageMoves()` 与 `BoardDetector.getReplayedPositionFromMoves()` 必须持续过滤独立符号型 NAG（`☒`、`±`、`∓`、`+-`、`-+`、`=`、`∞`、`⩲`、`⩱`、`□`、`N`、`D`、`e.p.`、裸 `...` 等）、剥离着法尾部 Unicode 标注、兼容多行 `{[%c_effect ...]}` 注释、多层嵌套 RAV 变着及 `0-0` / `0-0-0`，严禁因此触发 `isPartial = true` 截断棋谱。
+2. **SAN 大小写严格区分且不吞真错**：
+   - 严禁使用不区分大小写的 SAN 匹配（防止 `Bxc3` 与 `bxc3` 等象吃兵/兵吃兵冲突混淆）。
+   - 对真正非法或缺步的着法（如 `1. nf3`、`Ke2??`）必须保持 `isPartial = true` 与 `stoppedAtPly` 准确提示，严禁静默跳过或猜测走法。
+3. **真实平台样本防回归与缓存同步**：
+   - 凡改动 `engine/game-analyzer.js`、`engine/chess-notation.js`、`content/page-bridge.js`、`content/board-detector.js` 或 `engine/chess-core.js` 的着法解析逻辑，必须保留并通过 `scripts/test_san_case_replay.mjs`（含 Chess.com 实测 `☒` PGN、URL 往返、`Bxc3`/`bxc3` 冲突及 DOM 提谱用例）。
+   - 若改动涉及 `4chess.cc` 网页端解析，必须同步升级 `analysis/sw.js`、`analysis/index.html` 与相关 `?v=` 引用并在推送后从线上验证生效。
