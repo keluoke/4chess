@@ -946,5 +946,9 @@
   "bankNoCheckupSaved": "Al momento non ci sono posizioni salvate da questo check-up.",
   "bankPhaseLabel": "Fase della partita",
   "bankSortLabel": "Ordina le posizioni",
-  "bankManagement": "Profilo e backup"
+  "bankManagement": "Profilo e backup",
+  "bankSourceGame": "Partita di origine",
+  "bankSourceUnavailable": "Partita di origine non disponibile",
+  "bankOpenSourceGame": "Rivedi la partita di origine",
+  "bankSourceMismatch": "Impossibile verificare questa mossa nella partita di origine."
 }

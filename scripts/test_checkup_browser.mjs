@@ -519,8 +519,13 @@ try {
   assert(await featured.getByRole('button', { name: 'Saved in bank' }).first().isDisabled());
   await page.evaluate(async () => {
     const bank = __maiaStudioApp.mistakeBank;
-    const [first] = await bank.store.listTraps(bank.activeProfile.id);
-    await bank.store.upsertTrap({ ...first, id: 'unrelated-bank-position' });
+    const first = await bank.store.get('traps', __maiaStudioApp.checkup.latestReport.traps[0].id);
+    if (!first?.source?.pgn) throw new Error('A saved position should retain its completed source PGN');
+    const otherGame = first.source.pgn.replace('[White "Trainee"]', '[White "OtherWhite"]')
+      .replace('[Black "Rival"]', '[Black "OtherBlack"]');
+    await bank.store.put('traps', { ...first, source: { ...first.source, pgn: otherGame, white: 'OtherWhite', black: 'OtherBlack' } });
+    await bank.store.upsertTrap({ ...first, id: 'unrelated-bank-position', source: { white: 'Wrong', black: 'Names' } });
+    await bank.store.upsertTrap({ ...first, id: 'legacy-url-position', source: { url: 'https://lichess.org/trapSrc1' } });
   });
   await openSaved.click();
   await bankDialog.waitFor();
@@ -528,8 +533,40 @@ try {
   assert.deepEqual(await savedRows.evaluateAll(rows => rows.map(row => row.dataset.trapId).sort()),
     trainingReport.traps.slice(0, 3).map(trap => trap.id).sort());
   assert.doesNotMatch(await bankDialog.locator('#bank-trap-list').innerText(), /→/);
+  assert.deepEqual(await savedRows.locator('.bank-trap-source').allTextContents(), Array(3).fill('⚪ Trainee · ⚫ Rival'));
+  const firstTrap = trainingReport.traps[0];
+  const sourceRow = bankDialog.locator(`[data-trap-id="${firstTrap.id}"]`);
+  const sourceTabPromise = context.waitForEvent('page');
+  await sourceRow.first().getByRole('button', { name: 'Review source game' }).click();
+  const sourceTab = await sourceTabPromise;
+  await sourceTab.waitForFunction(() => window.__maiaStudioApp?.moves.length > 0);
+  assert.match(await sourceTab.locator('#meta-white').innerText(), /Trainee/);
+  assert.match(await sourceTab.locator('#meta-black').innerText(), /Rival/);
+  await sourceTab.close();
+  await page.bringToFront();
   const bankPractice = bankDialog.locator('#btn-bank-practice');
-  assert.match(await bankPractice.innerText(), /3/);
+  await bankDialog.locator('#bank-report-context').getByRole('button', { name: 'View all saved positions' }).click();
+  const orphan = bankDialog.locator('[data-trap-id="unrelated-bank-position"]');
+  await orphan.waitFor();
+  assert.equal(await orphan.locator('.bank-trap-source').innerText(), 'Source game unavailable');
+  assert.equal(await orphan.getByRole('button', { name: 'Review source game' }).count(), 0);
+  assert.equal(await sourceRow.locator('.bank-trap-source').innerText(), '⚪ OtherWhite · ⚫ OtherBlack');
+  assert.match(await bankPractice.innerText(), /5/);
+  const legacyRow = bankDialog.locator('[data-trap-id="legacy-url-position"]');
+  assert.equal(await legacyRow.locator('.bank-trap-source').innerText(), 'Source game');
+  await context.route('https://lichess.org/game/export/trapSrc1?**', route => route.fulfill({
+    json: { status: 'draw', pgn: trainingReport.games[0].pgn }
+  }));
+  const legacyTabPromise = context.waitForEvent('page');
+  await legacyRow.getByRole('button', { name: 'Review source game' }).click();
+  const legacyTab = await legacyTabPromise;
+  await legacyTab.waitForFunction(() => window.__maiaStudioApp?.moves.length > 0);
+  assert.deepEqual(await legacyTab.evaluate(() => {
+    const app = window.__maiaStudioApp;
+    return [app.currentPly, app.isReviewingMove, app.boardUI.chess.getFen()];
+  }), [firstTrap.ply, true, firstTrap.fenBefore]);
+  await legacyTab.close();
+  await page.bringToFront();
   assert((await bankPractice.boundingBox()).height >= 44);
   assert(await bankDialog.locator('#btn-bank-export').isHidden(), 'Backup tools are collapsed by default');
   await bankDialog.locator('#bank-phase-filter').selectOption('endgame');
@@ -543,6 +580,9 @@ try {
   await page.evaluate(async () => {
     const app = __maiaStudioApp;
     await app.mistakeBank.store.removeTrap('unrelated-bank-position');
+    await app.mistakeBank.store.removeTrap('legacy-url-position');
+    const original = await app.mistakeBank.store.get('traps', app.checkup.latestReport.traps[0].id);
+    await app.mistakeBank.store.put('traps', { ...original, source: { white: 'Wrong', black: 'Names' } });
     const rootFen = app.checkup.latestReport.traps[0].fenBefore;
     const { ChessBoard } = await import('/engine/chess-core.js');
     window.realPracticeMove = new ChessBoard(rootFen).getLegalMoves({ includeSan: false })[0].uci;
@@ -554,8 +594,27 @@ try {
     });
     window.runRealReportPractice = true;
   });
+  const recovered = await page.evaluate(async id => {
+    const bank = __maiaStudioApp.mistakeBank;
+    const trap = await bank.store.get('traps', id);
+    return bank.sourceFor(trap, null);
+  }, firstTrap.id);
+  assert.deepEqual([recovered.white, recovered.black], ['Trainee', 'Rival']);
   await practiceFeatured.click();
   const practicePanel = page.locator('#practice-panel');
+  await practicePanel.getByRole('button', { name: 'Review source game' }).waitFor();
+  assert.equal(await practicePanel.locator('.bank-trap-source').innerText(), '⚪ Trainee · ⚫ Rival');
+  const practiceSource = context.waitForEvent('page');
+  await practicePanel.getByRole('button', { name: 'Review source game' }).click();
+  const originGame = await practiceSource;
+  await originGame.waitForFunction(() => window.__maiaStudioApp?.moves.length > 0);
+  assert.deepEqual(await originGame.evaluate(() => {
+    const app = window.__maiaStudioApp;
+    return [app.currentPly, app.isReviewingMove, app.boardUI.chess.getFen()];
+  }), [firstTrap.ply, true, firstTrap.fenBefore], 'The source starts immediately before this exact move');
+  await originGame.close();
+  await page.bringToFront();
+  assert.equal(await page.evaluate(() => __maiaStudioApp.practice.item.id), firstTrap.id);
   const selectedMove = await page.evaluate(() => window.realPracticeMove);
   await page.locator(`#board-container [data-square="${selectedMove.slice(0, 2)}"]`).click();
   await page.locator(`#board-container [data-square="${selectedMove.slice(2, 4)}"]`).click();
@@ -999,7 +1058,7 @@ try {
       `All three metric values fit at ${width}px with the same font size`);
   }
   assert.deepEqual(errors, []);
-  console.log('PASS checkup workbench: first-run controls, scoped save and practice return with SRS, incremental reports, overview cache and openings, profile isolation, reminders, safe cancellation, exact replay, topic practice, scoped share cards, PNG export and anonymous engine-free challenges.');
+  console.log('PASS checkup workbench: first-run controls, scoped save, exact saved-game replay and practice return with SRS, incremental reports, overview cache and openings, profile isolation, reminders, safe cancellation, exact replay, topic practice, scoped share cards, PNG export and anonymous engine-free challenges.');
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));

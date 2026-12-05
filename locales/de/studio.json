@@ -946,5 +946,9 @@
   "bankNoCheckupSaved": "Aus diesem Check sind derzeit keine Stellungen gespeichert.",
   "bankPhaseLabel": "Spielphase",
   "bankSortLabel": "Sortierung",
-  "bankManagement": "Profil und Sicherung"
+  "bankManagement": "Profil und Sicherung",
+  "bankSourceGame": "Ursprungspartie",
+  "bankSourceUnavailable": "Ursprungspartie nicht verfügbar",
+  "bankOpenSourceGame": "Ursprungspartie ansehen",
+  "bankSourceMismatch": "Dieser Zug konnte in der Ursprungspartie nicht bestätigt werden."
 }

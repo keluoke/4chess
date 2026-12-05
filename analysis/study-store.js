@@ -230,7 +230,8 @@ export function buildTrapRecord(move, review, { profileId = DEFAULT_PROFILE_ID, 
       black: String(source.black || '').replace(/^⚫\s*/, '').trim(),
       result: String(source.result || '*').trim(),
       date: String(source.date || '').trim(),
-      url: String(source.url || '').trim()
+      url: String(source.url || '').trim(),
+      ...(typeof source.pgn === 'string' && source.pgn ? { pgn: source.pgn, ply: source.ply ?? move.ply } : {})
     },
     srs: {
       stage: 0,
@@ -630,6 +631,7 @@ export class StudyStore {
     const existing = await this.get('traps', record.id);
     const merged = existing ? {
       ...record,
+      source: record.source?.pgn || !existing.source?.pgn ? record.source : existing.source,
       srs: existing.srs,
       createdAt: existing.createdAt
     } : record;

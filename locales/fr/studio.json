@@ -946,5 +946,9 @@
   "bankNoCheckupSaved": "Aucune position de ce bilan n’est actuellement enregistrée.",
   "bankPhaseLabel": "Phase de la partie",
   "bankSortLabel": "Tri des positions",
-  "bankManagement": "Profil et sauvegarde"
+  "bankManagement": "Profil et sauvegarde",
+  "bankSourceGame": "Partie d’origine",
+  "bankSourceUnavailable": "Partie d’origine indisponible",
+  "bankOpenSourceGame": "Revoir la partie d’origine",
+  "bankSourceMismatch": "Impossible de vérifier ce coup dans la partie d’origine."
 }

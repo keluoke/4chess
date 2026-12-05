@@ -1711,6 +1711,7 @@ export class IntuitionCheckup {
     return {
       profileId: report.profileId,
       ids: this.trapIds(report, report.traps || report.topTraps || []),
+      sources: this.app.mistakeBank.reportSources(report),
       onReturn: () => this.open({ returnTo })
     };
   }
@@ -1754,6 +1755,7 @@ export class IntuitionCheckup {
       let added = 0;
       const queue = [];
       const seen = new Set();
+      const sources = bank.reportSources(report);
       for (const trap of traps) {
         if (!current()) return;
         const scoped = { ...trap, profileId, id: trapId(profileId, trap.fenBefore, trap.playedUci || trap.uci) };
@@ -1761,7 +1763,10 @@ export class IntuitionCheckup {
         seen.add(scoped.id);
         const existing = bank.savedIds.has(scoped.id) ? await bank.store.get('traps', scoped.id) : null;
         if (!current()) return;
-        const saved = existing ? { record: existing } : await bank.store.upsertTrap(scoped);
+        const source = sources.get(trap.id);
+        const saved = existing
+          ? (source && !existing.source?.pgn ? await bank.store.upsertTrap({ ...existing, source }) : { record: existing })
+          : await bank.store.upsertTrap(source ? { ...scoped, source } : scoped);
         if (saved?.record) queue.push(saved.record);
         if (saved?.added) added++;
       }

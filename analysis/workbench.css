@@ -1524,3 +1524,7 @@ button,input,select,textarea { font-family:inherit; }
 @media(max-width:720px) {
   .bank-primary-actions .btn-header,.bank-toolbar .btn-header,.bank-trap-actions .btn-header { min-height:44px;height:auto; }
 }
+
+.bank-trap-source { margin:0 0 6px;color:var(--text-main);font-size:12px;overflow-wrap:anywhere; }
+.practice-game-source { display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:0 0 10px; }
+.practice-game-source .bank-trap-source { margin:0; }

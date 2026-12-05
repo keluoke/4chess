@@ -946,5 +946,9 @@
   "bankNoCheckupSaved": "Из этой проверки пока нет сохранённых позиций.",
   "bankPhaseLabel": "Стадия партии",
   "bankSortLabel": "Порядок сортировки",
-  "bankManagement": "Профиль и резервная копия"
+  "bankManagement": "Профиль и резервная копия",
+  "bankSourceGame": "Исходная партия",
+  "bankSourceUnavailable": "Исходная партия недоступна",
+  "bankOpenSourceGame": "Посмотреть исходную партию",
+  "bankSourceMismatch": "Не удалось проверить этот ход в исходной партии."
 }

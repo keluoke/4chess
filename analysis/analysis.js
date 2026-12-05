@@ -5,9 +5,9 @@ import { ReviewExplorer } from './review-explorer.js?v=20261130-ux-brilliant';
 import { ReviewOverview } from './review-overview.js?v=20261130-ux-brilliant';
 import { ReviewCommentary } from './review-commentary.js?v=20261124-intuition-labels';
 import { ConsequencePlayer } from './consequence-player.js?v=20261124-intuition-labels';
-import { MistakeBank } from './mistake-bank.js?v=20261205-checkup-training';
+import { MistakeBank } from './mistake-bank.js?v=20261205-trap-source';
 import { resolvePerspective } from './study-store.js?v=20261124-checkup-cards-r2';
-import { IntuitionCheckup } from './checkup-runner.js?v=20261205-checkup-training';
+import { IntuitionCheckup } from './checkup-runner.js?v=20261205-trap-source';
 import { checkupGameContext } from './checkup-archives.js?v=20261130-ux-r2';
 import { StudyProfileControls, inferProfileSide } from './study-profile-controls.js?v=20261130-navbar-r2';
 import { CheckupReminders } from './checkup-reminders.js?v=20261125-checkup-polish';
@@ -17,7 +17,7 @@ import { CHESS_PIECES_SVG } from './chess-pieces.js';
 import { parseFenBoard } from './share-card.js?v=20261130-i18n-r2';
 import { PositionPosterDialog } from './position-poster-dialog.js?v=20261130-i18n-r2';
 import { coreTurningPoints, moveQuality, intuitionKind, canPractice, INTUITION_KINDS, selectReviewObservations, selectReviewMoves } from '../engine/review-policy.js?v=20261130-ux-brilliant';
-import { ReviewPractice } from './review-practice.js?v=20261205-checkup-training';
+import { ReviewPractice } from './review-practice.js?v=20261205-trap-source';
 import { authorizeScan, setScanAvailability, showScanLock } from './scan-authorization.js?v=20261121-study-reminders';
 /**
  * Maia-3 Standalone Deep Analysis Studio Application Coordinator
@@ -40,7 +40,7 @@ import { normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
 
-const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'source', 'checkupSource', 'overview', 'ply', 'broadcast'];
+const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'source', 'checkupSource', 'overview', 'ply', 'broadcast', 'trapPly', 'trapMove', 'trapFen'];
 const STUDIO_SESSION = 'divergeStudioSession';
 
 const POSITION_TOGGLES = [
@@ -1142,6 +1142,11 @@ class AnalysisStudioApp {
     const sourceUrl = value('url') || (text && /^https?(?::|%3a)/i.test(text) ? text : null);
     const empty = value('empty') === '1';
     const ply = value('ply');
+    const trapPly = value('trapPly');
+    const trapMove = value('trapMove');
+    const trapFen = value('trapFen');
+    const focusMove = /^[1-9]\d{0,4}$/.test(trapPly ?? '') && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(trapMove ?? '') && trapFen
+      ? { ply: Number(trapPly), uci: trapMove, fenBefore: trapFen } : null;
     const broadcast = new URLSearchParams(value('broadcast') || '');
     const round = broadcast.get('round');
     const event = broadcast.get('event');
@@ -1149,7 +1154,8 @@ class AnalysisStudioApp {
     const originSource = value('source') || checkupSource || (hash.has('scan') ? 'scan' : null);
     const external = { orientation, elo, fallbackElo, checkupSource, originSource, landAtEnd: true, openOverview: value('overview') === '1',
       startPly: /^\d{1,4}$/.test(ply ?? '') ? Number(ply) : null,
-      broadcast: canReturn ? broadcast.toString() : null };
+      broadcast: canReturn ? broadcast.toString() : null,
+      ...(focusMove ? { focusMove, autoReview: false } : {}) };
 
     try {
       if (fen) {
@@ -1170,6 +1176,8 @@ class AnalysisStudioApp {
         const sourceGeneration = this.importGeneration;
         if (await loading || sourceGeneration !== this.importGeneration) return;
       }
+
+      if (focusMove && (pgn || sourceUrl)) this.showToast(t('bankSourceMismatch'));
 
       if (!fen && !pgn && !sourceUrl && !empty) {
         const session = hash.has('scan') ? null : history.state?.[STUDIO_SESSION];

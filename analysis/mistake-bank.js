@@ -8,7 +8,58 @@ import {
   resolvePerspective,
   trapId
 } from './study-store.js?v=20261124-checkup-cards-r2';
-import { t } from './i18n.js?v=20261130-lang-dock';
+import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261205-pgn-glyphs';
+import { gameLinkInput, readPgnTags } from '../engine/chess-notation.js?v=20261120-import';
+import { getLang, t } from './i18n.js?v=20261130-lang-dock';
+
+function playerName(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  return /^[?*–—-]+$/.test(name) ? '' : name;
+}
+
+function gameSource(game) {
+  const pgn = game?.pgn;
+  if (typeof pgn !== 'string' || !FairPlayGuard.verifyConcludedGame(pgn).ok) return null;
+  const tags = readPgnTags(pgn);
+  return {
+    pgn,
+    white: playerName(tags.white) || playerName(game.white),
+    black: playerName(tags.black) || playerName(game.black),
+    result: tags.result || game.result,
+    date: tags.utcdate || tags.date || game.date || '',
+    url: game.url || '',
+    ply: game.ply
+  };
+}
+
+function publicSourceUrl(url) {
+  try {
+    const link = new URL(url);
+    if (link.protocol !== 'https:' || link.username || link.password || link.port) return '';
+    const source = GameAnalyzer.gameSource(link);
+    if (source?.platform === 'lichess') return `https://lichess.org/${source.id}`;
+    if (source?.platform === 'chesscom') return `https://www.chess.com/game/${source.type}/${source.id}`;
+  } catch {}
+  return '';
+}
+
+function sameTrap(a, b) {
+  return a?.fenBefore === b.fenBefore && a?.ply === b.ply &&
+    (a?.playedUci || a?.uci) === (b.playedUci || b.uci);
+}
+
+function exactGame(trap, source) {
+  if (!source) return false;
+  const ply = source.ply ?? trap.ply;
+  if (!Number.isSafeInteger(ply) || ply < 1) return false;
+  const positions = GameAnalyzer.buildPositionChain(GameAnalyzer.parsePgn(source.pgn));
+  return !positions.isPartial && positions[ply]?.uci === (trap.playedUci || trap.uci) &&
+    positions[ply - 1]?.fen === trap.fenBefore;
+}
+
+function legacyKey(trap) {
+  return JSON.stringify([trap.id, trap.ply, trap.fenBefore, trap.playedUci || trap.uci, trap.createdAt]);
+}
 
 export class MistakeBank {
   filter = 'due';
@@ -18,6 +69,7 @@ export class MistakeBank {
   refreshGeneration = 0;
   renderGeneration = 0;
   savedIds = new Set();
+  legacySources = new Map();
   profiles = [];
   activeProfile = null;
 
@@ -270,10 +322,10 @@ export class MistakeBank {
 
   currentMeta() {
     return {
-      white: this.app.el?.metaWhite?.textContent || '',
-      black: this.app.el?.metaBlack?.textContent || '',
+      white: playerName(this.app.pgnTags?.white) || playerName(this.app.sessionInput?.white),
+      black: playerName(this.app.pgnTags?.black) || playerName(this.app.sessionInput?.black),
       platform: this.app.checkupGame?.platform,
-      result: this.app.el?.metaResult?.textContent || '*',
+      result: this.app.pgnTags?.result || this.app.sessionInput?.result || '*',
       isSample: !!this.app.isSampleGame,
       isPositionOnly: document.body.classList.contains('position-only')
     };
@@ -300,12 +352,106 @@ export class MistakeBank {
     return prev?.from && prev?.to ? { from: prev.from, to: prev.to, san: prev.san || '' } : null;
   }
 
+  currentGameSource(move) {
+    const input = this.app.sessionInput;
+    const current = this.app.positions?.[move.ply];
+    if (this.app.positions?.isPartial || !current || !sameTrap({
+      fenBefore: this.app.positions[move.ply - 1]?.fen, ply: current.ply, uci: current.uci
+    }, move)) return null;
+    return gameSource({ ...input, url: input?.publicGameUrl, ply: move.ply });
+  }
+
+  reportSources(report) {
+    const sources = new Map();
+    const games = new Map();
+    for (const trap of report.traps || report.topTraps || []) {
+      const game = report.games?.[trap.gameIndex];
+      if (!game) continue;
+      if (!games.has(game)) games.set(game, gameSource(game));
+      const source = games.get(game);
+      const found = game.trapEvidence?.some(candidate => sameTrap(candidate, trap));
+      if (source && (found || (!game.trapEvidence?.length && exactGame(trap, source)))) sources.set(trap.id, { ...source, ply: trap.ply });
+    }
+    return sources;
+  }
+
+  indexLegacySources(reports) {
+    const index = new Map();
+    const seen = new Set();
+    for (const report of reports) {
+      for (const game of [...(report.games || []), ...(report.rolling?.games || [])]) {
+        if (!game.trapEvidence?.length || seen.has(game)) continue;
+        seen.add(game);
+        const source = gameSource(game);
+        if (!source) continue;
+        for (const trap of game.trapEvidence) {
+          const key = legacyKey(trap);
+          const choices = index.get(key) || new Map();
+          choices.set(source.url || source.pgn, { ...source, ply: trap.ply });
+          index.set(key, choices);
+        }
+      }
+    }
+    return index;
+  }
+
+  sourceFor(trap, report = this.reportContext) {
+    const selected = report?.ids ? report.sources?.get(trap.id) : null;
+    if (selected) return selected;
+    const saved = gameSource(trap.source);
+    if (saved) return saved;
+    const choices = [...(this.legacySources.get(legacyKey(trap))?.values() || [])];
+    if (choices.length === 1) return choices[0];
+    const matching = choices.filter(source => (trap.source?.url && source.url === trap.source.url) ||
+      (source.white && source.black && source.white === trap.source?.white && source.black === trap.source?.black &&
+        (!trap.source.date || source.date === trap.source.date)));
+    if (matching.length === 1) return matching[0];
+    const url = publicSourceUrl(trap.source?.url);
+    return url ? { url, ply: trap.source?.ply } : null;
+  }
+
+  sourceLine(source) {
+    const line = document.createElement('p');
+    line.className = 'bank-trap-source';
+    line.textContent = source?.white || source?.black
+      ? `⚪ ${source.white || t('reviewWhite')} · ⚫ ${source.black || t('reviewBlack')}`
+      : t(source ? 'bankSourceGame' : 'bankSourceUnavailable');
+    return line;
+  }
+
+  sourceGameButton(trap, source) {
+    if (!source || !Number.isSafeInteger(source.ply ?? trap.ply) || (source.ply ?? trap.ply) < 1) return null;
+    const button = this.action('bankOpenSourceGame', () => {
+      if (!this.allowed()) return;
+      if (source.pgn && !exactGame(trap, source)) {
+        const status = document.createElement('span');
+        status.setAttribute('role', 'status');
+        status.textContent = t('bankSourceMismatch');
+        button.replaceWith(status);
+        return;
+      }
+      const params = source.pgn ? gameLinkInput(source.pgn, source) : new URLSearchParams({ url: source.url });
+      params.set('trapPly', String(source.ply ?? trap.ply));
+      params.set('trapMove', trap.playedUci || trap.uci);
+      params.set('trapFen', trap.fenBefore);
+      params.set('orientation', trap.turn === 'b' ? 'black' : 'white');
+      params.set('lang', getLang());
+      const url = new URL(location.pathname, location.origin);
+      url.hash = params.toString();
+      window.open(url.href, '_blank', 'noopener,noreferrer');
+    });
+    return button;
+  }
+
   async saveMove(move, review) {
     if (!this.eligibleMove(move, review)) return null;
+    const epoch = this.app.gameEpoch;
+    const source = this.currentGameSource(move);
     await this.refreshState();
+    if (this.app.gameEpoch !== epoch || !this.allowed()) return null;
     const record = buildTrapRecord(move, review, {
       profileId: this.activeProfile.id,
-      source: this.currentMeta(),
+      source: source || {},
       triggerMove: this.triggerMoveFor(move)
     });
     if (!record) return null;
@@ -316,16 +462,20 @@ export class MistakeBank {
 
   async saveBatchForPerspective(review) {
     if (!this.allowed() || !review?.allMoves?.length) return { added: 0 };
+    const epoch = this.app.gameEpoch;
     await this.refreshState();
+    if (this.app.gameEpoch !== epoch || !this.allowed()) return { added: 0 };
+    const profileId = this.activeProfile.id;
     const perspective = this.getPerspective();
     if (perspective.mode !== 'self' || !perspective.side) return { added: 0 };
     let added = 0;
     for (const move of review.allMoves) {
       if (move.turn !== perspective.side) continue;
+      if (this.app.gameEpoch !== epoch || profileId !== this.store.getActiveProfileId() || !this.allowed()) break;
       if (!this.eligibleMove(move, review)) continue;
       const record = buildTrapRecord(move, review, {
-        profileId: this.activeProfile.id,
-        source: this.currentMeta(),
+        profileId,
+        source: this.currentGameSource(move) || {},
         triggerMove: this.triggerMoveFor(move)
       });
       if (!record) continue;
@@ -417,8 +567,10 @@ export class MistakeBank {
   async startPracticeQueue(queue, startItem = queue[0], bankReport = this.reportContext) {
     if (!this.allowed() || !queue.length || queue.some(item => item.profileId !== this.activeProfile?.id)) return;
     this.close();
-    this.app.startPractice(startItem, {
-      queue,
+    const sourcedQueue = queue.map(trap => ({ ...trap, source: this.sourceFor(trap, bankReport) }));
+    const sourcedStart = sourcedQueue.find(trap => trap.id === startItem?.id) || sourcedQueue[0];
+    this.app.startPractice(sourcedStart, {
+      queue: sourcedQueue,
       mode: 'bank',
       bankReport,
       onItemResult: async (item, status) => {
@@ -530,6 +682,7 @@ export class MistakeBank {
     if (generation !== this.renderGeneration || openGeneration !== this.openGeneration || id !== this.activeProfile?.id ||
         id !== this.store.getActiveProfileId()) return;
     const traps = this.filterReportTraps(matches, reportContext);
+    this.legacySources = this.indexLegacySources(checkups);
     this.renderReportContext();
     const hasSaved = reportContext?.ids ? reportContext.ids.some(id => this.savedIds.has(id)) : stats.total > 0;
     if (this.toolbar) this.toolbar.hidden = !hasSaved;
@@ -612,14 +765,14 @@ export class MistakeBank {
       meta.textContent = parts.join(' · ');
       header.append(title, meta);
 
+      const source = this.sourceFor(trap, reportContext);
       const sub = document.createElement('p');
       sub.className = 'bank-trap-sub';
-      const players = [trap.source?.white, trap.source?.black].filter(Boolean).join(' vs ');
       const lossStr = Number.isFinite(trap.eslLoss) ? trap.eslLoss.toFixed(1) : null;
       const temptation = Number.isFinite(trap.humanProb) && trap.elo && lossStr
         ? t('bankTrapTemptation', { elo: trap.elo, prob: Math.round(trap.humanProb * 100), loss: lossStr })
         : lossStr ? t('bankTrapLossOnly', { loss: lossStr }) : '';
-      sub.textContent = [temptation, players, trap.srs?.streak ? t('bankStreak', { count: trap.srs.streak }) : ''].filter(Boolean).join(' · ');
+      sub.textContent = [temptation, trap.srs?.streak ? t('bankStreak', { count: trap.srs.streak }) : ''].filter(Boolean).join(' · ');
 
       const actions = document.createElement('div');
       actions.className = 'bank-trap-actions';
@@ -630,6 +783,8 @@ export class MistakeBank {
       btnRetry.textContent = t('retryMove');
       btnRetry.onclick = () => this.startPracticeQueue([trap], trap);
       actions.append(btnRetry);
+      const sourceButton = this.sourceGameButton(trap, source);
+      if (sourceButton) actions.append(sourceButton);
 
       const btnDual = document.createElement('button');
       btnDual.type = 'button';
@@ -668,7 +823,7 @@ export class MistakeBank {
       };
       actions.append(btnRemove);
 
-      card.append(header, sub, actions);
+      card.append(this.sourceLine(source), header, sub, actions);
       this.listEl.append(card);
     }
   }

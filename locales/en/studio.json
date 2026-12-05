@@ -946,5 +946,9 @@
   "bankNoCheckupSaved": "No positions from this checkup are currently saved.",
   "bankPhaseLabel": "Game phase",
   "bankSortLabel": "Sort positions",
-  "bankManagement": "Profile and backup"
+  "bankManagement": "Profile and backup",
+  "bankSourceGame": "Source game",
+  "bankSourceUnavailable": "Source game unavailable",
+  "bankOpenSourceGame": "Review source game",
+  "bankSourceMismatch": "Could not verify this move in the source game."
 }

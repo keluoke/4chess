@@ -946,5 +946,9 @@
   "bankNoCheckupSaved": "目前没有收藏本次体检的题。",
   "bankPhaseLabel": "棋局阶段",
   "bankSortLabel": "排序",
-  "bankManagement": "档案与备份"
+  "bankManagement": "档案与备份",
+  "bankSourceGame": "来源对局",
+  "bankSourceUnavailable": "原局棋谱未保留",
+  "bankOpenSourceGame": "回看原局",
+  "bankSourceMismatch": "无法在来源棋谱中核对这一步。"
 }

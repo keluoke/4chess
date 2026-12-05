@@ -946,5 +946,9 @@
   "bankNoCheckupSaved": "Nenhuma posição desta avaliação está salva no momento.",
   "bankPhaseLabel": "Fase da partida",
   "bankSortLabel": "Ordenar posições",
-  "bankManagement": "Perfil e backup"
+  "bankManagement": "Perfil e backup",
+  "bankSourceGame": "Partida de origem",
+  "bankSourceUnavailable": "Partida de origem indisponível",
+  "bankOpenSourceGame": "Rever partida de origem",
+  "bankSourceMismatch": "Não foi possível verificar este lance na partida de origem."
 }

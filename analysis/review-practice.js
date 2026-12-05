@@ -95,6 +95,15 @@ export class ReviewPractice {
     this.panel.hidden = false; this.panel.replaceChildren();
     const title = document.createElement('h2'); title.textContent = t('practiceProgress', { current: this.index + 1, total: this.queue.length });
     this.panel.append(title);
+    if (this.mode === 'bank' && app.mistakeBank?.sourceLine) {
+      const source = this.item.source;
+      const context = document.createElement('div');
+      context.className = 'practice-game-source';
+      context.append(app.mistakeBank.sourceLine(source));
+      const button = app.mistakeBank.sourceGameButton(this.item, source);
+      if (button) context.append(button);
+      this.panel.append(context);
+    }
 
     const trig = this.triggerMoveForItem();
     if (trig?.san) {

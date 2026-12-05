@@ -946,5 +946,9 @@
   "bankNoCheckupSaved": "Nie ma jeszcze zapisanych pozycji z tej diagnozy.",
   "bankPhaseLabel": "Faza partii",
   "bankSortLabel": "Sortuj pozycje",
-  "bankManagement": "Profil i kopia zapasowa"
+  "bankManagement": "Profil i kopia zapasowa",
+  "bankSourceGame": "Partia źródłowa",
+  "bankSourceUnavailable": "Partia źródłowa niedostępna",
+  "bankOpenSourceGame": "Przejrzyj partię źródłową",
+  "bankSourceMismatch": "Nie udało się zweryfikować tego ruchu w partii źródłowej."
 }

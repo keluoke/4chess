@@ -946,5 +946,9 @@
   "bankNoCheckupSaved": "Todavía no hay posiciones guardadas de este diagnóstico.",
   "bankPhaseLabel": "Fase de la partida",
   "bankSortLabel": "Ordenar posiciones",
-  "bankManagement": "Perfil y copia de seguridad"
+  "bankManagement": "Perfil y copia de seguridad",
+  "bankSourceGame": "Partida de origen",
+  "bankSourceUnavailable": "Partida de origen no disponible",
+  "bankOpenSourceGame": "Revisar partida de origen",
+  "bankSourceMismatch": "No se pudo verificar esta jugada en la partida de origen."
 }
