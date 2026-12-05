@@ -13,6 +13,7 @@ const root = path.resolve(import.meta.dirname, ".."),
   ext = path.join(tmp, "ext");
 fs.mkdirSync(ext);
 const version = JSON.parse(fs.readFileSync(root + "/manifest.json")).version;
+const studioOrigin = process.env.SCAN_STUDIO_ORIGIN || "https://chessdiff.com";
 execFileSync("unzip", [
   "-q",
   process.env.SCAN_EXTENSION_ZIP || root + `/releases/chessdiff-extension-v${version}.zip`,
@@ -59,7 +60,7 @@ try {
       body: '<!doctype html><body><wc-chess-board style="display:block;width:400px;height:400px"><div class="piece wk square-11"></div><div class="piece wp square-17"></div><div class="piece bk square-88"></div></wc-chess-board></body>',
     }),
   );
-  if(!process.env.SCAN_PRODUCTION) await c.route("https://chessdiff.com/**", (r) => {
+  if(!process.env.SCAN_PRODUCTION) await c.route(studioOrigin + "/**", (r) => {
     let file = path.join(root, new URL(r.request().url()).pathname);
     if (fs.existsSync(file) && fs.statSync(file).isDirectory())
       file = path.join(file, "index.html");
@@ -114,7 +115,7 @@ try {
   const created = c.waitForEvent("page");
   await popup.run("document.querySelector('#scan-web').click()");
   const web = await created;
-  await web.waitForURL("https://chessdiff.com/analysis/**");
+  await web.waitForURL(studioOrigin + "/analysis/**");
   await web.waitForFunction(() => window.__maiaStudioApp?.positions[0]?.fen);
   assert.equal(await web.evaluate(()=>window.__maiaStudioApp.boardUI.orientation),"black");
   assert.equal(await web.locator("#setting-orientation").inputValue(),"black");

@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Installed extensions issued source-bound scan links to the previous host.
+    if (location.hostname === '4chess.cc' && !new URLSearchParams(location.hash.slice(1)).get('scan')) {
+      location.replace('https://chessdiff.com' + location.pathname + location.search + location.hash);
+    }
+  </script>
   <title>ChessDiff · Chess Position Analysis &amp; Game Review</title>
   <link rel="canonical" href="https://chessdiff.com/analysis/">
   <meta property="og:title" content="ChessDiff · Chess Analysis Studio">
