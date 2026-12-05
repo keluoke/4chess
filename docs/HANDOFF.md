@@ -5,17 +5,26 @@
 ## Current State
 
 - **Status**: `READY`
-- **Last Agent**: `Coco`
-- **Base Commit**: `1b83024`（体检到错题练习体验）
-- **4chess.cc Online**: Cloudflare Pages 已部署 `1b83024`。8 项线上 HTML、JS、CSS、PWA 与中文文案资源和该提交逐字节一致。390px 中文 Chrome 在生产站用受控棋谱与引擎结果走通选棋手、报告首屏练习入口、收藏三题、查看本次错题、返回同一份报告。
+- **Last Agent**: `Ant`
+- **Base Commit**: `0bb05f2`（修复 Chess.com `☒` 等符号型 NAG 导致工作台棋谱截断）
+- **4chess.cc Online**: Cloudflare Pages 已部署 `0bb05f2`。`analysis/sw.js`、`analysis/index.html`、`analysis/analysis.js?v=20261205-pgn-glyphs` 与 `engine/game-analyzer.js?v=20261205-pgn-glyphs` 与该提交逐字节一致；Chromium 在线上 `https://4chess.cc/analysis/#pgn=...` 实测原复现棋谱（含 `17... Bxe6 ☒`、`19... Bxc3? ☒`、`25. Qxb7?! ☒`、`29... f4 ☒`）完整载入 59 半步（`#move-count-badge` 显示 `59`，`.notation-partial-notice` 为 `0`，末步 `a3??`）。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
-  - 上轮实测 Chrome 更新端点下发 `v1.2.18`，该构建早于 `5083c12`。体检和错题本的本轮更新随网页部署生效。
+  - 线上 `4chess.cc` 已即时生效本次 PGN 符号清洗修复，现有 Chrome 商店版扩展（`v1.2.18`）无需重新发版即可正确解析；扩展本地 `BoardDetector` 与 DOM 兜底提谱修复将在下次发版时随扩展包一并更新。
 
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-05 · `Ant` · 修复 Chess.com `☒` 等符号型 NAG 导致棋谱截断（`0bb05f2`）
+- **Root Cause**: Chess.com 收藏/分析页的 `board.game.getPGN()` 会把 `$9`（Miss）序列化为空格分隔的独立字符 ` ☒`（如 `17... Bxe6 ☒`），且 DOM 节点会在双标注着法中直接拼接 `☒`（如 `Bxc3☒`、`Qxb7☒`）。`GameAnalyzer.parsePgn()` 未过滤独立符号型 NAG，把 `☒` 误判为下一步着法导致 `buildPositionChain()` 在该步截断（`isPartial = true`）。
+- **Changes**:
+  - `engine/game-analyzer.js`：过滤独立符号型 NAG（`☒`、`±`、`∓`、`+-`、`-+`、`=`、`∞`、`⩲`、`⩱`、`□`、`N`、`D`、`e.p.`、裸 `...` 等），清洗着法尾部 Unicode 标注符号，保留 `0-0`/`0-0-0` 识别并同步清理 DOM 兜底提谱。
+  - `content/board-detector.js`：在 `getReplayedPositionFromMoves()` 剥离 `☒` 等尾部标注符号并兼容 `0-0`/`0-0-0`。
+  - `analysis/sw.js`、`analysis/index.html`、`analysis/*.js`、`scripts/test_perf_benchmark.mjs`：升级缓存版本至 `4chess-review-20261205-pgn-glyphs` 与 `?v=20261205-pgn-glyphs`。
+  - `scripts/test_san_case_replay.mjs`：新增 Chess.com `getPGN()` 真实 `☒` 棋谱、URL 往返、多层 RAV 变着、符号型 NAG、DOM 兜底与 `BoardDetector` 回归用例。
+- **Verification**: `node scripts/test_san_case_replay.mjs`、`node scripts/test_game_analyzer.mjs`、`npm test`、`npm run build`（114 项预缓存）、`npm run test:floating-handoff`、`npm run test:browser` 全部通过；线上 `https://4chess.cc/analysis/` 实测 59 半步完整加载无截断。
 
 ### 2026-12-05 · `Coco` · 体检报告到错题练习（`1b83024`）
 - **Journey**: 初次体检直接选平台或 PGN，分析选项收起；PGN 里的棋手可点选，多人身份不清时由玩家确认。报告顶部显示三道可训练的验证题，默认隐藏推荐答案；支持立即练习、收藏推荐题或逐题收藏。
@@ -45,13 +54,3 @@
      - **分析工作台**（`background.js`、`analysis/index.html`、`analysis/analysis.js`、`analysis/workbench.css`）：从 Chess.com / Lichess / 棋图扫描跳转进入时透传 `source` 参数，在顶栏 `#game-meta-badge` 展示来源胶囊（`来自 Chess.com` / `来自 Lichess` / `来自棋图扫描`）。
   2. **9 语本地化与缓存**：同步更新 9 语 `panel.json`、`studio.json` 及 `_locales/*/messages.json`；`analysis/sw.js` 升级至 `CACHE_NAME = '4chess-review-20261204-ux10x'`。
 - **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`（含 9 语 `check_i18n.mjs`）、`npm run test:browser`（`lockMs=2.1ms`）、实测源码扩展 Chromium 验真（`lobby` 状态卡片/按钮/0 模型请求、`live` 护航、`source=chesscom` 来源胶囊）及 `node scripts/test_perf_benchmark.mjs`（含 `4chess-review-20261204-ux10x` SW 升级）全部通过。
-
-### 2026-12-04 · `Ant` · 修复 `f4cd35c` 评审 5 项 P1/P2 与 5M/23M 批处理吞吐恢复（`20261204-perf-r3`）
-- **Summary**:
-  1. **P1 · 扩展浮窗主线程 `predict` 返回空**：`engine/maia-engine.js` 的 `_inFlight` 合并逻辑在创建 `entry` 时直接初始化 `waiters = 1`，避免 `!this.worker` 主线程路径异步启动时被 `entry.waiters <= 0` 误判取消。
-  2. **P1 · GPU 空闲丢失后单局预测失败**：`engine/maia-inbrowser.js` 抽取 `_ensureBackendReady()`，让 `predict()` 与 `predictBatch()` 共用 `this._webgpu?.lost` 自动恢复入口。
-  3. **P2 · `StockfishPool` 误回收活跃搜索 Worker**：`engine/stockfish-inbrowser.js` 新增 `_activeLeases` 租约计数与 `release()`，并在定时器到期时复查 `isSearching`/`activeRequest`/`queue`，仅在 `release()` 归零后启动 60 秒空闲倒计时；`engine/game-analyzer.js` 在 `finally` 中成对释放租约。
-  4. **P2 · 无 GPU 时 WASM 批处理阻塞前台切棋**：`engine/maia-worker.js` 在非 WebGPU 块间通过 `MessageChannel` 宏任务让出事件循环，确保前台与取消消息即时插入；同时按模型规格分级选择批大小（WebGPU：`dim_vit<=256` 12、`<=512` 9、79M 4），`engine/maia-webgpu.js` 收紧 `SHADER_GEMV` 阈值避免 5M `gab_weight` 过度派发。
-  5. **P2 · 同盘 `ChessBoard` 对象复用混淆不同历史**：`engine/maia-inbrowser.js` 改用 `chessBoard.getFen()`（移除易变 `_cachedFen`）并为 `ChessBoard[]` / 字符串 / `{ fen }` 历史生成完整 `histKey`。
-  6. **缓存版本升级**：全量更新至 `?v=20261204-perf-r3`（`CACHE_NAME = '4chess-review-20261204-perf-r3'`）。
-- **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（`lockMs=3.7ms`）及 `node scripts/test_perf_benchmark.mjs` 全部通过。新增回归全部命中：主线程无 Worker `MaiaEngine.predict` 返回 20 候选且并发合并为 1 次推理；同盘不同 `ChessBoard[]` 历史 `predictBatch` 差异 `7.05e-4`、与单局偏差 `0.00e+0`；空闲 `device.destroy()` + `await device.lost` 后首调 `predict()` 自动切至 `wasm-simd`；`StockfishPool({ idleMs: 80 })` 活跃搜索不被回收、`release()` 后 150ms 回收；强制 WASM Worker 24 盘后台批处理下前台抢占 `43.4ms` 先于批处理完成；Chrome WebGPU 9 异盘热跑 `5M=17.0ms`、`23M=30.6ms`、`79M=100.9ms`（`maxProbDiff <= 3.11e-8`）。
