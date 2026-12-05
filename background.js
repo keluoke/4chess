@@ -164,12 +164,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const storedGame = { ...gameData, ...(platform ? { originSource: gameData.originSource || platform } : {}) };
       chrome.storage.local.set({ active_analysis_game: storedGame }, () => {
         if (chrome.runtime.lastError) { sendResponse({ ok: false, error: 'Could not save analysis input' }); return; }
-        // Default to true: open 4chess.cc web review directly!
+        // Default to true: open chessdiff.com web review directly!
         const useWeb = settings?.useWebReview !== false;
         let targetUrl = chrome.runtime.getURL('analysis/index.html');
 
         if (useWeb) {
-          let base = (settings?.webReviewBaseUrl || 'https://4chess.cc/analysis').replace(/\/+$/, '');
+          let base = (settings?.webReviewBaseUrl || 'https://chessdiff.com/analysis').replace(/\/+$/, '');
           if (!base.endsWith('/analysis')) {
             base = `${base}/analysis`;
           }

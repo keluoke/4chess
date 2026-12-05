@@ -8,7 +8,7 @@ import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json')));
-const extension = process.env.TEST_EXTENSION_ROOT || path.join(root, 'releases', 'diverge-extension-v' + version);
+const extension = process.env.TEST_EXTENSION_ROOT || path.join(root, 'releases', 'chessdiff-extension-v' + version);
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'diverge-maia-switch-'));
 const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const hostUrl = 'https://www.chess.com/analysis/' + fen.replaceAll(' ', '_');

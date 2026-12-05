@@ -4,7 +4,7 @@
  * Implements Network-First for entry HTML and Cache-First for static assets.
  */
 
-const CACHE_NAME = '4chess-review-20261205-trap-practice';
+const CACHE_NAME = 'chessdiff-review-20261205-chessdiff';
 
 // Exact URLs used by the workbench and its local workers. The Pages build validates this list.
 const STATIC_ASSETS = [
@@ -144,7 +144,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key.startsWith('4chess-review-') && key !== CACHE_NAME) {
+          if ((key.startsWith('4chess-review-') || key.startsWith('chessdiff-review-')) && key !== CACHE_NAME) {
             console.log('[SW] Purging outdated cache:', key);
             return caches.delete(key);
           }

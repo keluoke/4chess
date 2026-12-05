@@ -89,7 +89,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const isWeb =
     sender.id === chrome.runtime.id &&
     sender.tab &&
-    /^https:\/\/4chess\.cc\/analysis(?:\/|[?#]|$)/.test(sender.url || "");
+    /^https:\/\/chessdiff\.com\/analysis(?:\/|[?#]|$)/.test(sender.url || "");
   if (msg.type === "SCAN_WEB_CHECK" && isWeb) {
     (async () => {
       const authorized = (s) => s?.confirmed && !s.locked &&
@@ -307,7 +307,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         scan: token,
         elo: String(raw.defaultElo || 1900),
       });
-      const url = new URL("https://4chess.cc/analysis/");
+      const url = new URL("https://chessdiff.com/analysis/");
       url.search = new URLSearchParams({
         sf: prefs.stockfishVariant,
         maia: prefs.maiaVariant,

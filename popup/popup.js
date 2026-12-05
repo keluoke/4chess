@@ -177,8 +177,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     elo.value = String(prefs.defaultElo); model.value = prefs.maiaVariant; sf.value = prefs.stockfishVariant;
     populateLanguageSelect(language, code);
     const guideLang = guideLangFor(code);
-    document.getElementById('guide-link').href = 'https://4chess.cc/guide/?lang=' + guideLang;
-    document.querySelector('.popup-footer a').href = 'https://4chess.cc/guide/?lang=' + guideLang + '#about';
+    document.getElementById('guide-link').href = 'https://chessdiff.com/guide/?lang=' + guideLang;
+    document.querySelector('.popup-footer a').href = 'https://chessdiff.com/guide/?lang=' + guideLang + '#about';
     document.getElementById('studio-link').href = studioUrl(prefs, prefs.defaultElo, code);
     renderReminders();
     renderTabContext();

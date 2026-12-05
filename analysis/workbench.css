@@ -1578,3 +1578,5 @@ button,input,select,textarea { font-family:inherit; }
 }
 .practice-controls kbd { margin-inline-start:6px;padding:1px 4px;border:1px solid currentColor;border-radius:4px;font:inherit;font-size:10px; }
 @media (pointer:coarse) { .practice-controls kbd { display:none; } }
+
+.bank-backup-actions [hidden] { display: none; }

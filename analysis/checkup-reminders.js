@@ -48,7 +48,7 @@ export class CheckupReminders {
     this.acceptOffer = document.getElementById('checkup-background-enable');
     this.dismissOffer = document.getElementById('checkup-background-dismiss');
     if (!app.checkup.supported) return;
-    if (location.origin === 'https://4chess.cc') {
+    if (location.origin === 'https://chessdiff.com') {
       this.connection = backgroundRequest().then(result => {
         this.extensionAvailable = result?.ok === true;
         this.render();

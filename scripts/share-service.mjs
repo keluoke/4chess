@@ -1,5 +1,5 @@
 /**
- * Diverge Local Share Bridge Service
+ * ChessDiff Local Share Bridge Service
  * Connects extension popup to WeChat OpenAPI and CloudBase NoSQL for generating real dynamic mini-program sunflower codes.
  *
  * Security:
@@ -321,7 +321,7 @@ const server = http.createServer(async (req, res) => {
 
 // Bind STRICTLY to 127.0.0.1
 server.listen(config.PORT, '127.0.0.1', () => {
-  console.log(`🚀 [Diverge Share Bridge] Listening strictly on http://127.0.0.1:${config.PORT}`);
+  console.log(`🚀 [ChessDiff Share Bridge] Listening strictly on http://127.0.0.1:${config.PORT}`);
   if (!shareConfigured) {
     console.log(`⚠️ 提示: 请在 ${envFile} 中配置 WECHAT_APPID、WECHAT_APPSECRET 和 TCB_ENV 以启用小程序码生成。`);
   } else {

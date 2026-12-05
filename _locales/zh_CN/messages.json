@@ -1,6 +1,6 @@
 {
   "extensionName": {
-    "message": "歧路 Diverge · Chess.com 与 Lichess 免费复盘、双引擎分析与棋图扫描",
+    "message": "ChessDiff · Chess.com 与 Lichess 免费复盘、双引擎分析与棋图扫描",
     "description": "扩展标题"
   },
   "extensionDescription": {
@@ -8,11 +8,11 @@
     "description": "扩展描述"
   },
   "actionTitle": {
-    "message": "歧路 Diverge · 扫描与分析棋盘局面",
+    "message": "ChessDiff · 扫描与分析棋盘局面",
     "description": "扩展图标悬停提示"
   },
   "checkupBadgeTitle": {
-    "message": "歧路 Diverge · 有新对局待诊断"
+    "message": "ChessDiff · 有新对局待诊断"
   },
   "popupCheckupTitle": {
     "message": "有新对局待诊断"
@@ -164,7 +164,7 @@
     "message": "网页版复盘引擎"
   },
   "popupBrand": {
-    "message": "歧路 Diverge"
+    "message": "ChessDiff"
   },
   "ctxPillLive": {
     "message": "🛡️ 公平竞技"

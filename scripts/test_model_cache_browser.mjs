@@ -32,7 +32,7 @@ async function launch() {
       downloads++;
       return route.fulfill({ body: weights, contentType: 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
     }
-    if (url.hostname === '4chess.cc') {
+    if (url.hostname === 'chessdiff.com') {
       const file = path.join(root, url.pathname === '/analysis/' ? 'engine/model-cache-frame.html' : url.pathname);
       if (fs.existsSync(file) && fs.statSync(file).isFile()) {
         // Empty shell, real modules. No inference/Stockfish downloads are needed for this storage test.
@@ -50,7 +50,7 @@ async function hostLoad(sw, page, id) {
   return sw.evaluate(async ({ tabId, id }) => {
     const [response] = await chrome.scripting.executeScript({ target: { tabId }, world: 'ISOLATED', func: async extensionId => {
       const { loadModelBytes } = await import(`chrome-extension://${extensionId}/engine/model-cache-client.js`);
-      const result = await loadModelBytes('https://weights.4chess.cc/maia3_model.bin');
+      const result = await loadModelBytes('https://weights.chessdiff.com/maia3_model.bin');
       const { MaiaEngine } = await import(`chrome-extension://${extensionId}/engine/maia-engine.js`);
       const engine = new MaiaEngine(null, { isReady: true, initialize: async () => true });
       await engine.initialize();
@@ -97,11 +97,11 @@ try {
   await packaged.goto(`chrome-extension://${run.id}/engine/model-cache-frame.html`);
   assert.deepEqual(await studioLoad(packaged, `chrome-extension://${run.id}`), { ready: true, source: 'IndexedDB 缓存', worker: true });
   const website = await run.context.newPage();
-  await website.goto('https://4chess.cc/analysis/');
+  await website.goto('https://chessdiff.com/analysis/');
   assert.deepEqual(await studioLoad(website), { ready: true, source: 'IndexedDB 缓存', worker: true });
   assert.equal(downloads, 1, 'Packaged and installed-extension website workers reuse the same bytes');
   const live = await run.context.newPage();
-  await live.goto('https://4chess.cc/live/');
+  await live.goto('https://chessdiff.com/live/');
   assert.deepEqual(await studioLoad(live), { ready: true, source: 'IndexedDB 缓存', worker: true });
   assert.equal(downloads, 1, 'The broadcast page reuses the installed extension cache');
   await run.sw.evaluate(() => chrome.storage.local.set({ maiaVariant: '23m', stockfishVariant: 'standard' }));
@@ -143,20 +143,20 @@ try {
   try {
     const standalone = await browser.newContext();
     let siteDownloads = 0;
-    await standalone.route('https://4chess.cc/**', route => {
+    await standalone.route('https://chessdiff.com/**', route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/analysis/') return route.fulfill({ body: '<!doctype html><title>Standalone</title>', contentType: 'text/html' });
       const file = path.join(root, url.pathname);
       return route.fulfill({ body: fs.readFileSync(file), contentType: mime(file) });
     });
-    await standalone.route('https://weights.4chess.cc/**', route => {
+    await standalone.route('https://weights.chessdiff.com/**', route => {
       siteDownloads++;
       return route.fulfill({ body: fixture('5m'), contentType: 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*' } });
     });
     const site = await standalone.newPage();
-    await site.goto('https://4chess.cc/analysis/');
+    await site.goto('https://chessdiff.com/analysis/');
     assert.equal((await studioLoad(site)).ready, true);
-    await standalone.route('https://weights.4chess.cc/**', route => route.abort());
+    await standalone.route('https://weights.chessdiff.com/**', route => route.abort());
     await site.reload();
     assert.equal((await studioLoad(site)).ready, true);
     assert.equal(siteDownloads, 1);

@@ -1,11 +1,16 @@
 import { ModelCache } from './model-cache.js';
+import { MAIA_VARIANTS } from './engine-variants.js';
 
 const BYTES_PER_MB = 1_000_000;
 
 export function getModelCacheKey(url) {
+  // Both first-party domains point to the same versioned R2 objects.
+  const cacheUrl = Object.values(MAIA_VARIANTS).some(variant => variant.url === url)
+    ? url.replace('weights.chessdiff.com', 'weights.4chess.cc')
+    : url;
   let hash = 0;
-  for (let i = 0; i < url.length; i++) {
-    hash = ((hash << 5) - hash) + url.charCodeAt(i);
+  for (let i = 0; i < cacheUrl.length; i++) {
+    hash = ((hash << 5) - hash) + cacheUrl.charCodeAt(i);
     hash |= 0;
   }
   const baseName = url.split('/').pop().replace(/\.bin$/, '').replace(/[^a-zA-Z0-9_-]/g, '_') || 'maia3';
@@ -14,7 +19,9 @@ export function getModelCacheKey(url) {
 
 export function modelCacheKeys(url) {
   const key = getModelCacheKey(url);
-  return url === 'https://weights.4chess.cc/maia3_model.bin' ? [key, 'maia3_model', 'maia3-5m'] : [key];
+  return url === MAIA_VARIANTS['5m'].url || url === 'https://weights.4chess.cc/maia3_model.bin'
+    ? [key, 'maia3_model', 'maia3-5m']
+    : [key];
 }
 
 export function validateModelBytes(buffer, expected = null) {

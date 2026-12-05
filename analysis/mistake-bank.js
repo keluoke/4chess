@@ -206,6 +206,8 @@ export class MistakeBank {
     if (this.btnExport) {
       this.btnExport.onclick = () => this.exportJson();
     }
+    const previousSite = document.getElementById('bank-previous-site');
+    if (previousSite && location.hostname === 'chessdiff.com') previousSite.hidden = false;
     if (this.btnImport && this.importInput) {
       this.btnImport.onclick = () => this.importInput.click();
       this.importInput.onchange = async event => {
@@ -661,7 +663,7 @@ export class MistakeBank {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `diverge-study-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `chessdiff-study-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.append(link);
     link.click();
     link.remove();

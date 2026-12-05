@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
-console.log('--- Testing Diverge Vision Extension Integration ---');
+console.log('--- Testing ChessDiff Vision Extension Integration ---');
 
 // 1. Verify model files exist in extension package
 const wasmPath = path.join(rootDir, 'models', 'chess-cnn.wasm');

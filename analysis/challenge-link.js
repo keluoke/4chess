@@ -32,7 +32,7 @@ export function checkupChallengeUrl(trap, lang) {
     Number.isInteger(trap.elo) && trap.elo >= 600 && trap.elo <= 2600 ? trap.elo : null, probability];
   if (!restoreChallenge(payload)) return null;
   const token = btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return 'https://4chess.cc/analysis/challenge.html#' + new URLSearchParams({ p: token, lang: lang === 'zh' ? 'zh' : 'en' });
+  return 'https://chessdiff.com/analysis/challenge.html#' + new URLSearchParams({ p: token, lang: lang === 'zh' ? 'zh' : 'en' });
 }
 
 export function decodeChallenge(token) {

@@ -534,7 +534,7 @@ try {
   const swPage = await browser.newPage();
   await swPage.goto(`http://127.0.0.1:${port}/analysis/`);
   await swPage.evaluate(async () => {
-    const oldCache = await caches.open('4chess-review-20261204-perf10x');
+    const oldCache = await caches.open('chessdiff-review-20261204-perf10x');
     await oldCache.put('../engine/maia-gemm.wasm?v=20261127-maia-simd', new Response(new Uint8Array([0, 97, 115, 109]), { status: 200 }));
   });
   await swPage.reload({ waitUntil: 'networkidle' });
@@ -547,7 +547,7 @@ try {
     const exports = WebAssembly.Module.exports(mod).map(e => e.name);
     return {
       swUrl: reg.active?.scriptURL || '',
-      hasNewCache: keys.includes('4chess-review-20261205-trap-practice'),
+      hasNewCache: keys.includes('chessdiff-review-20261205-trap-practice'),
       hasPackB: exports.includes('pack_b_n8'),
       hasPolicyLegal: exports.includes('policy_legal_logits'),
     };
@@ -564,9 +564,9 @@ try {
   console.log(`PASS P2 #3 StockfishPool 80ms idleMs active-lease protection & post-release reclaim verified`);
   console.log(`PASS P2 #4 Forced WASM Worker foreground preemption verified (fg=${chromeRes.wasmPreemptMs}ms < batch24, trend23M_fg=${chromeRes.trendPreemptMs}ms < trend6)`);
   assert(pwaUpgrade.swUrl.includes('sw.js?v=20261205-trap-practice'), `Expected sw.js?v=20261205-trap-practice, got ${pwaUpgrade.swUrl}`);
-  assert(pwaUpgrade.hasNewCache, 'Expected 4chess-review-20261205-trap-practice cache');
+  assert(pwaUpgrade.hasNewCache, 'Expected chessdiff-review-20261205-trap-practice cache');
   assert(pwaUpgrade.hasPackB && pwaUpgrade.hasPolicyLegal, 'Expected upgraded WASM exports pack_b_n8 & policy_legal_logits');
-  console.log(`PASS P2 #3 PWA Upgrade: cache=4chess-review-20261205-trap-practice, exports=[pack_b_n8, policy_legal_logits]`);
+  console.log(`PASS P2 #3 PWA Upgrade: cache=chessdiff-review-20261205-trap-practice, exports=[pack_b_n8, policy_legal_logits]`);
   assert.equal(chromeRes.p2Schema.schemaVersion, 12);
   assert(chromeRes.p2Schema.gameKey.startsWith('v12_'), `Expected v12_ key, got ${chromeRes.p2Schema.gameKey}`);
   assert(chromeRes.p2Schema.deterministicQuick, 'Expected deterministic quick review across repeated runs');

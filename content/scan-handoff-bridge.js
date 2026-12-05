@@ -1,7 +1,7 @@
 // Separate, narrowly typed source authorization. The preference bridge stays UI-only.
 (() => {
   if (
-    location.origin !== "https://4chess.cc" ||
+    location.origin !== "https://chessdiff.com" ||
     !/^\/analysis(?:\/|$)/.test(location.pathname)
   )
     return;

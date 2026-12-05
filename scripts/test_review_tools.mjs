@@ -115,7 +115,7 @@ assert.equal(retryVerdict({scoreCp:100,depth:14},{scoreCp:0,depth:13}),'retryAga
 assert.equal(retryVerdict({scoreCp:100,depth:5},{scoreCp:-100,depth:13}),'retryUncertain');
 assert.equal(retryVerdict({scoreCp:9900,depth:14},{scoreCp:-10000,terminal:true}),'retryGood','Delivering mate is accepted');
 assert.equal(retryVerdict(null,{scoreCp:0,depth:13}),'retryUncertain');
-const dom = new JSDOM('<div id="practice-panel"></div>',{url:'https://4chess.cc/analysis/'});
+const dom = new JSDOM('<div id="practice-panel"></div>',{url:'https://chessdiff.com/analysis/'});
 globalThis.window=dom.window;globalThis.document=dom.window.document;
 let complete, searches=0, boardUpdates=0;
 const app={stockfish:{evaluate:()=>{searches++;return new Promise(resolve=>complete=resolve);},stop(){}},boardUI:{setPosition(){boardUpdates++;}}};

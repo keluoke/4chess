@@ -1,6 +1,6 @@
 {
-  "name": "Diverge · Chess Analysis & Game Review",
-  "short_name": "Diverge",
+  "name": "ChessDiff · Chess Analysis & Game Review",
+  "short_name": "ChessDiff",
   "description": "Compare Stockfish engine evaluation with Maia human intuition across webpage diagrams, FEN positions, variations, and completed games.",
   "start_url": "./index.html",
   "scope": "./",

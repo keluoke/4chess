@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'diverge-popup-cdp-'));
 const extension = path.join(temporary, 'extension'); fs.mkdirSync(extension);
 const output = path.join(root, 'artifacts/floating-ux-delivery'); fs.mkdirSync(output, { recursive: true });
-execFileSync('unzip', ['-q', path.join(root, `releases/diverge-extension-v${JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'))).version}.zip`), '-d', extension]);
+execFileSync('unzip', ['-q', path.join(root, `releases/chessdiff-extension-v${JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'))).version}.zip`), '-d', extension]);
 const context = await chromium.launchPersistentContext(path.join(temporary, 'profile'), { channel: 'chromium', headless: false, locale: 'zh-CN', args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`] });
 try {
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');

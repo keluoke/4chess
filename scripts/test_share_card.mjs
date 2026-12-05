@@ -50,7 +50,7 @@ assert(enSpec.headline.includes('Stockfish plays Be6'));
 assert.equal(enSpec.arrows.length, 2);
 assert.equal(enSpec.arrows[0].role, 'stockfish');
 assert.equal(enSpec.arrows[1].role, 'played');
-assert.equal(enSpec.watermark, '4chess.cc · Diverge');
+assert.equal(enSpec.watermark, 'chessdiff.com · ChessDiff');
 
 // 4. Portrait 3:4 spec in Chinese without probability
 const zhSpec = buildShareCardSpec({

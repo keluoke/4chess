@@ -19,7 +19,7 @@ const origin = 'http://127.0.0.1:' + server.address().port;
 const browser = await chromium.launch({ channel: process.env.TEST_BROWSER_CHANNEL || 'chromium', headless: true });
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 930 }, permissions: ['clipboard-read','clipboard-write'] });
-  await context.route('https://weights.4chess.cc/**', route => route.abort());
+  await context.route('https://weights.chessdiff.com/**', route => route.abort());
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -83,7 +83,7 @@ try {
   assert.equal(textSummary.split('\n').length, 3);
   await page.locator('#review-share-copy').click();
   const shared = new URL(await page.evaluate(() => navigator.clipboard.readText()));
-  assert.equal(shared.origin, 'https://4chess.cc');
+  assert.equal(shared.origin, 'https://chessdiff.com');
   assert.equal(shared.pathname, '/analysis/shared.html');
   assert.match(shared.hash, /review=/);
 
@@ -409,13 +409,13 @@ try {
   assert.deepEqual(errors, []);
 
   const version = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'))).version;
-  const extension = path.resolve(root, process.env.DIVERGE_RELEASE_DIR || 'releases', 'diverge-extension-v' + version);
+  const extension = path.resolve(root, process.env.DIVERGE_RELEASE_DIR || 'releases', 'chessdiff-extension-v' + version);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'diverge-review-share-'));
   const installed = await chromium.launchPersistentContext(profile, {
     channel: 'chromium', headless: true, args: ['--disable-extensions-except=' + extension, '--load-extension=' + extension]
   });
   try {
-    await installed.route('https://weights.4chess.cc/**', request => request.abort());
+    await installed.route('https://weights.chessdiff.com/**', request => request.abort());
     const sw = installed.serviceWorkers()[0] || await installed.waitForEvent('serviceworker');
     const studio = await installed.newPage();
     const pgn = '[Result "1-0"]\n1. e4 e5 2. Nf3 Nc6 1-0';
@@ -425,7 +425,7 @@ try {
     await studio.locator('#review-share-open').click();
     await studio.locator('#review-share-png:not([disabled])').waitFor();
     assert.equal(await studio.locator('#review-share-preview').evaluate(canvas => canvas.width), 1080);
-    assert.match(await studio.evaluate(() => window.__maiaStudioApp.reviewShare.url), /^https:\/\/4chess\.cc\/analysis\/shared\.html#review=/);
+    assert.match(await studio.evaluate(() => window.__maiaStudioApp.reviewShare.url), /^https:\/\/chessdiff\.com\/analysis\/shared\.html#review=/);
     const brilliantTexts = await studio.evaluate(async () => {
       const app = window.__maiaStudioApp;
       const canvas = document.getElementById('review-share-preview');

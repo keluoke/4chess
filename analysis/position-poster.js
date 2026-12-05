@@ -193,7 +193,7 @@ export async function renderPositionPoster(canvas, poster, current) {
   ctx.moveTo(72, 1360);
   ctx.lineTo(1008, 1360);
   ctx.stroke();
-  label(ctx, poster.brand || '4chess.cc/live', 73, 1391, 44, 780, theme.stockfish);
+  label(ctx, poster.brand || 'chessdiff.com/live', 73, 1391, 44, 780, theme.stockfish);
   label(ctx, poster.scan, 74, 1447, 23, 650, ink, 710);
   label(ctx, poster.source || 'Lichess Broadcast', 74, 1490, 21, 550, muted);
   if (poster.qrLink) drawShareQr(ctx, shareQr(poster.qrLink), 1008, 1376, 154);

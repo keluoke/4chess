@@ -415,7 +415,7 @@ export async function initMaiaExtension() {
     const results = await Promise.allSettled([stockfish(), predict()]);
     for (const result of results) {
       if (result.status === 'rejected' && !invalid())
-        console.warn('[Diverge] Position analysis failed:', result.reason);
+        console.warn('[ChessDiff] Position analysis failed:', result.reason);
     }
 
     if (!sf && !maia) publish();
@@ -438,7 +438,7 @@ export async function initMaiaExtension() {
       const loss = sf.scoreCp + estimate.scoreCp;
       if (loss >= 0) publish({ uci: top.uci, deltaCp: -loss });
     } catch (error) {
-      if (!invalid()) console.warn('[Diverge] Candidate estimate failed:', error);
+      if (!invalid()) console.warn('[ChessDiff] Candidate estimate failed:', error);
     }
   }
 

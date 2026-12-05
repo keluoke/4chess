@@ -127,7 +127,7 @@ const env = {
 };
 const hit = (type, params, etag) => (type === 'event' ? eventApi : roundApi)({
   env, waitUntil: promise => void promise,
-  request: new Request('https://4chess.cc/api/live/' + type + '?' + params, {
+  request: new Request('https://chessdiff.com/api/live/' + type + '?' + params, {
     headers: etag ? { 'If-None-Match': etag } : {}
   })
 });

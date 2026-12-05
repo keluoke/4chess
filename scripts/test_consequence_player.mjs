@@ -9,7 +9,7 @@ const dom = new JSDOM(`
     <button id="btn-consequence-best" hidden></button>
     <button id="btn-consequence-exit"></button>
   </div>
-`, { url: 'https://4chess.cc/analysis/' });
+`, { url: 'https://chessdiff.com/analysis/' });
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 

@@ -1,6 +1,6 @@
 # Third-Party Notices and Open Source Attribution
 
-This document describes the third-party open-source components, models, and derivative assets incorporated in or utilized by **歧路 Diverge**, including exact upstream sources, pinned commit hashes, cryptographic checksums, build provenance, modifications, and corresponding license obligations.
+This document describes the third-party open-source components, models, and derivative assets incorporated in or utilized by **ChessDiff**, including exact upstream sources, pinned commit hashes, cryptographic checksums, build provenance, modifications, and corresponding license obligations.
 
 ---
 
@@ -21,7 +21,7 @@ This document describes the third-party open-source components, models, and deri
 - **SHA-256 Checksum**: `6a8ade1cf0727226c5c52f339b8331584b2a0a050578f42ee22b5bed3b4390f1`
 - **Conversion Tool**: `scripts/export_weights.py` in this repository. Converts the official PyTorch tensor state dictionary into a 4-byte aligned binary format for zero-copy memory mapping and WebAssembly/Float32 browser execution.
 - **Derivative Code**: `engine/maia-inbrowser.js`, `engine/maia-engine.js`, and `engine/maia-worker.js` provide a clean JavaScript reimplementation of the CSSLab Maia-3 model architecture (`maia3/model.py`) and move-prediction interface (`maia3/uci.py`). Under AGPL-3.0, these source files are fully disclosed and available in this repository.
-- **Distribution Method**: Because Git repositories and Cloudflare Pages enforce strict 25MB single-file size caps, the model binary is hosted on external CDN (`https://weights.4chess.cc/maia3_model.bin`) and downloaded on-demand by client browsers into persistent `IndexedDB` (`ModelCache`). No proprietary model locking, DRM, or obfuscation is applied.
+- **Distribution Method**: Because Git repositories and Cloudflare Pages enforce strict 25MB single-file size caps, the model binary is hosted on external CDN (`https://weights.chessdiff.com/maia3_model.bin`) and downloaded on-demand by client browsers into persistent `IndexedDB` (`ModelCache`). No proprietary model locking, DRM, or obfuscation is applied.
 - **Official Inference Baseline**: A verification harness comparing the browser JS execution against the upstream PyTorch model is provided in `scripts/verify_official_baseline.py`.
 
 ---
@@ -61,19 +61,19 @@ This document describes the third-party open-source components, models, and deri
 
 ### Optional studio engines (2026-10-12)
 
-- **SF19 Standard** uses the unmodified full single-thread glue from `stockfish@19.0.0`, `bin/stockfish-19-single.js` (GPLv3). Corresponding source: [nmrugg/stockfish.js v19.0.0](https://github.com/nmrugg/stockfish.js/tree/54fde71d90c7c403964f6cacef48f7bbec495df1). The complete NNUE WASM is served from `https://weights.4chess.cc/engines/stockfish-19-standard-v1.wasm`, outside Git and the Pages package. Single-thread mode retains the full network and does not require cross-origin isolation.
+- **SF19 Standard** uses the unmodified full single-thread glue from `stockfish@19.0.0`, `bin/stockfish-19-single.js` (GPLv3). Corresponding source: [nmrugg/stockfish.js v19.0.0](https://github.com/nmrugg/stockfish.js/tree/54fde71d90c7c403964f6cacef48f7bbec495df1). The complete NNUE WASM is served from `https://weights.chessdiff.com/engines/stockfish-19-standard-v1.wasm`, outside Git and the Pages package. Single-thread mode retains the full network and does not require cross-origin isolation.
   - Glue SHA-256: `72772f8bdd7353e4e24245d946bb831f56bcccf02fa16a779c1b92a6c00e5cc2`
   - WASM: 99,102,793 bytes; SHA-256 `8725c26572762617fd96b2ea83ff130e6640b85815890d682bf8c49db0820721`
-- **Maia-3 79M** comes from [UofTCSSLab/Maia3-79M](https://huggingface.co/UofTCSSLab/Maia3-79M), `maia3-79m.pt`, checkpoint SHA-256 `3fc6181d5db789b45a15305732148757ae74efa3e0028e81ba335b462dac45c2`. `scripts/export_weights.py` exports FP16 storage; inference converts tensors to Float32. The CDN artifact `https://weights.4chess.cc/maia3_79m_fp16_v1.bin` has 83,094,020 tensor parameters, width 1024, 32 heads and 8 blocks. Weight terms follow the upstream checkpoint; the derived JS implementation retains its existing AGPL notice.
+- **Maia-3 79M** comes from [UofTCSSLab/Maia3-79M](https://huggingface.co/UofTCSSLab/Maia3-79M), `maia3-79m.pt`, checkpoint SHA-256 `3fc6181d5db789b45a15305732148757ae74efa3e0028e81ba335b462dac45c2`. `scripts/export_weights.py` exports FP16 storage; inference converts tensors to Float32. The CDN artifact `https://weights.chessdiff.com/maia3_79m_fp16_v1.bin` has 83,094,020 tensor parameters, width 1024, 32 heads and 8 blocks. Weight terms follow the upstream checkpoint; the derived JS implementation retains its existing AGPL notice.
   - Export: 166,207,884 bytes; SHA-256 `17ffc09325bedd55e4696fe353fbdd9d65351cc4f724af894af0b58d5670f454`
 
 Both optional artifacts are downloaded on selection/use and cached separately in IndexedDB. Neither binary is included in the extension package. SF19 Standard is offered in the web studio; MV3 extension pages keep the bundled Lite engine.
 
-The studio also offers **Maia-3 23M**, reusing the existing CDN export at `https://weights.4chess.cc/maia3_23m.bin`. Its M3CF header declares Float32 storage, width 512, 16 heads, 8 blocks and 27,130,884 parameters (approximately 104 MiB). It has a distinct model/report cache key and follows the same browser inference and model delivery path. No additional weight file is uploaded or packaged for this option.
+The studio also offers **Maia-3 23M**, reusing the existing CDN export at `https://weights.chessdiff.com/maia3_23m.bin`. Its M3CF header declares Float32 storage, width 512, 16 heads, 8 blocks and 27,130,884 parameters (approximately 104 MiB). It has a distinct model/report cache key and follows the same browser inference and model delivery path. No additional weight file is uploaded or packaged for this option.
 
 | Component | Upstream / Authors | License | Scope / Boundary | Source / Artifact |
 |---|---|---|---|---|
-| **Diverge Extension UI & Bridge** | Diverge Contributors | **MIT** | UI layouts, CSS, board detector, state management | [LICENSE](LICENSE) |
+| **ChessDiff Extension UI & Bridge** | ChessDiff Contributors | **MIT** | UI layouts, CSS, board detector, state management | [LICENSE](LICENSE) |
 | **Maia-3 Inference Engine** | CSSLab (UofT / CMU) | **AGPL-3.0** | `engine/maia-*.js`, `scripts/export_weights.py` | [CSSLab/maia3](https://github.com/CSSLab/maia3) (commit `1e13597`) |
 | **Maia-3 5M Weights** | CSSLab (UofT / CMU) | **AGPL-3.0** | `maia3_model.bin` (exported from `maia3-5m.pt`) | [UofTCSSLab/Maia3-5M](https://huggingface.co/UofTCSSLab/Maia3-5M) (rev `b6559de`) |
 | **Stockfish 19 WASM & JS** | Nathan Rugg, Chess.com, Stockfish Devs | **GPL-3.0** | `lib/stockfish.wasm`, `lib/stockfish-19.js` | [nmrugg/stockfish.js](https://github.com/nmrugg/stockfish.js) (v19.0.0, commit `9cb3e50`) |
@@ -97,8 +97,8 @@ The studio also offers **Maia-3 23M**, reusing the existing CDN export at `https
 
 ## User-facing credits and bundled license access
 
-- Project author and maintainer: **keluoke**. Existing Diverge contributor credits are retained.
-- Public user guide and credits: https://4chess.cc/guide/#about
+- Project author and maintainer: **keluoke**. Existing ChessDiff contributor credits are retained.
+- Public user guide and credits: https://chessdiff.com/guide/#about
 - Cburnett SVG pieces: **Colin M. L. Burnett**, GPL-2.0-or-later, from https://github.com/lichess-org/lila/tree/master/public/piece/cburnett; license declared in https://github.com/lichess-org/lila/blob/master/COPYING.md. The SVGs are inlined into JavaScript and given responsive dimensions / light color-scheme; their drawing paths are retained. Full text is shipped as LICENSES/GPL-2.0.txt.
 - Maia-3 / Chessformer research authors: **Daniel Monroe, George Eilender, Philip Chalmers, Zhenwei Tang and Ashton Anderson**, CSSLab. See https://openreview.net/forum?id=2ltBRzEHyd and the upstream repository. Keep the per-model source links and conversion records. The 5M and 23M model-card text refers readers to the upstream repository for code/weight terms; the 79M raw README also states AGPLv3. Do not apply the paper's CC BY 4.0 to the code or checkpoints. Code licensing and checkpoint provenance are recorded separately.
 - The extension ZIP includes LICENSE, THIRD_PARTY_NOTICES.md, LICENSES and the guide. The full-network Stockfish web runner and its glue are excluded from the MV3 extension package; the extension uses its bundled Lite WASM and links to the web studio for Standard.

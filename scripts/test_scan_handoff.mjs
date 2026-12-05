@@ -15,7 +15,7 @@ fs.mkdirSync(ext);
 const version = JSON.parse(fs.readFileSync(root + "/manifest.json")).version;
 execFileSync("unzip", [
   "-q",
-  process.env.SCAN_EXTENSION_ZIP || root + `/releases/diverge-extension-v${version}.zip`,
+  process.env.SCAN_EXTENSION_ZIP || root + `/releases/chessdiff-extension-v${version}.zip`,
   "-d",
   ext,
 ]);
@@ -50,7 +50,7 @@ try {
       stockfishVariant: "lite",
     }),
   );
-  await c.route("https://weights.4chess.cc/**", (r) => r.abort());
+  await c.route("https://weights.chessdiff.com/**", (r) => r.abort());
   const fen = "7k/P7/8/8/8/8/8/K7 w - - 0 1";
   const source = "https://www.chess.com/analysis/" + fen.replaceAll(" ", "_");
   await c.route("https://www.chess.com/analysis/**", (r) =>
@@ -59,7 +59,7 @@ try {
       body: '<!doctype html><body><wc-chess-board style="display:block;width:400px;height:400px"><div class="piece wk square-11"></div><div class="piece wp square-17"></div><div class="piece bk square-88"></div></wc-chess-board></body>',
     }),
   );
-  if(!process.env.SCAN_PRODUCTION) await c.route("https://4chess.cc/**", (r) => {
+  if(!process.env.SCAN_PRODUCTION) await c.route("https://chessdiff.com/**", (r) => {
     let file = path.join(root, new URL(r.request().url()).pathname);
     if (fs.existsSync(file) && fs.statSync(file).isDirectory())
       file = path.join(file, "index.html");
@@ -114,7 +114,7 @@ try {
   const created = c.waitForEvent("page");
   await popup.run("document.querySelector('#scan-web').click()");
   const web = await created;
-  await web.waitForURL("https://4chess.cc/analysis/**");
+  await web.waitForURL("https://chessdiff.com/analysis/**");
   await web.waitForFunction(() => window.__maiaStudioApp?.positions[0]?.fen);
   assert.equal(await web.evaluate(()=>window.__maiaStudioApp.boardUI.orientation),"black");
   assert.equal(await web.locator("#setting-orientation").inputValue(),"black");

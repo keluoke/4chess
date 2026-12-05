@@ -1,6 +1,6 @@
 {
   "extensionName": {
-    "message": "Diverge: Análise Chess.com e Lichess, Stockfish, Maia e Scanner FEN",
+    "message": "ChessDiff: Análise Chess.com e Lichess, Stockfish, Maia e Scanner FEN",
     "description": "Extension title"
   },
   "extensionDescription": {
@@ -8,11 +8,11 @@
     "description": "Short description"
   },
   "actionTitle": {
-    "message": "Diverge · Escanear e comparar posições de xadrez",
+    "message": "ChessDiff · Escanear e comparar posições de xadrez",
     "description": "Action icon tooltip"
   },
   "checkupBadgeTitle": {
-    "message": "Diverge · Novas partidas encerradas para analisar"
+    "message": "ChessDiff · Novas partidas encerradas para analisar"
   },
   "popupCheckupTitle": {
     "message": "Novas partidas encerradas"
@@ -22,7 +22,7 @@
   },
   "popupSubtitle": {
     "message": "Intuição humana · Visão do motor",
-    "description": "Popup subtitle below Diverge"
+    "description": "Popup subtitle below ChessDiff"
   },
   "statusReady": {
     "message": "🟢 Ambos os motores prontos",
@@ -164,7 +164,7 @@
     "message": "Motor de análise web"
   },
   "popupBrand": {
-    "message": "Diverge"
+    "message": "ChessDiff"
   },
   "ctxPillLive": {
     "message": "🛡️ Jogo Limpo"

@@ -44,7 +44,7 @@
   "posterHumanChoice": "Human instinct",
   "posterChart": "Human perspective · Moves by rating",
   "posterChartNote": "From 600 to 2600 Elo · Maia predictions",
-  "posterScan": "Scan to try this move on 4chess.cc",
+  "posterScan": "Scan to try this move on chessdiff.com",
   "posterScanGame": "Scan to return to the game position",
   "posterQrFallback": "The QR code opens the game position. Copy the link to share the full variation.",
   "posterSaved": "Poster saved",

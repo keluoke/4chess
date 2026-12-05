@@ -1,6 +1,6 @@
 {
   "extensionName": {
-    "message": "Diverge: анализ Chess.com и Lichess, Stockfish, Maia и сканер FEN",
+    "message": "ChessDiff: анализ Chess.com и Lichess, Stockfish, Maia и сканер FEN",
     "description": "Extension title"
   },
   "extensionDescription": {
@@ -8,11 +8,11 @@
     "description": "Short description"
   },
   "actionTitle": {
-    "message": "Diverge · Сканирование и сравнение позиций",
+    "message": "ChessDiff · Сканирование и сравнение позиций",
     "description": "Action icon tooltip"
   },
   "checkupBadgeTitle": {
-    "message": "Diverge · Новые завершённые партии для разбора"
+    "message": "ChessDiff · Новые завершённые партии для разбора"
   },
   "popupCheckupTitle": {
     "message": "Новые завершённые партии"
@@ -22,7 +22,7 @@
   },
   "popupSubtitle": {
     "message": "Интуиция человека · Точность движка",
-    "description": "Popup subtitle below Diverge"
+    "description": "Popup subtitle below ChessDiff"
   },
   "statusReady": {
     "message": "🟢 Оба движка готовы",
@@ -164,7 +164,7 @@
     "message": "Движок веб-разбора"
   },
   "popupBrand": {
-    "message": "Diverge"
+    "message": "ChessDiff"
   },
   "ctxPillLive": {
     "message": "🛡️ Честная игра"

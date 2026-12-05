@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 const root=path.resolve(import.meta.dirname,'..');
 const version=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'))).version;
-const unpacked=path.resolve(root,process.env.DIVERGE_RELEASE_DIR || 'releases',`diverge-extension-v${version}`),zip=unpacked+'.zip';
+const unpacked=path.resolve(root,process.env.DIVERGE_RELEASE_DIR || 'releases',`chessdiff-extension-v${version}`),zip=unpacked+'.zip';
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'diverge-package-check-'));
 execFileSync('unzip',['-q',zip,'-d',temporary]);
 const hashes={};

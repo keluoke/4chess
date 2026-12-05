@@ -61,7 +61,7 @@ function copyRecursive(src, dst, rel = '') {
 }
 
 const releaseDir = verificationOnly ? join(root, 'releases', 'verification') : join(root, 'releases');
-const unpacked = join(releaseDir, `${local ? 'diverge-local' : 'diverge-extension'}-v${manifest.version}`);
+const unpacked = join(releaseDir, `${local ? 'chessdiff-local' : 'chessdiff-extension'}-v${manifest.version}`);
 mkdirSync(releaseDir, { recursive: true });
 const temporary = mkdtempSync(join(releaseDir, '.package-'));
 const staging = join(temporary, 'extension');
@@ -91,7 +91,7 @@ try {
     }
   }
   if (!local) sanitizeFile(staging);
-  writeFileSync(join(staging, 'index.html'), '<!doctype html><html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=analysis/index.html"><title>Diverge</title><a href="analysis/index.html">Open analysis studio</a></html>');
+  writeFileSync(join(staging, 'index.html'), '<!doctype html><html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=analysis/index.html"><title>ChessDiff</title><a href="analysis/index.html">Open analysis studio</a></html>');
 
   // 3. Strip local loopback permissions from staging manifest
   const stagingManifestPath = join(staging, 'manifest.json');

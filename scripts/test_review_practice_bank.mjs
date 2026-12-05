@@ -70,7 +70,7 @@ const dom = new JSDOM(`
     <p id="bank-status-note"></p>
     <div id="bank-trap-list"></div>
   </dialog>
-`, { url: 'https://4chess.cc/analysis/' });
+`, { url: 'https://chessdiff.com/analysis/' });
 globalThis.window = dom.window;
 globalThis.document = dom.window.document;
 dom.window.HTMLElement.prototype.scrollIntoView = () => {};

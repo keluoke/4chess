@@ -5,7 +5,7 @@ import { encodeReviewSnapshot, makeReviewSnapshot, publicGameLink, restoreReview
   STORY_RATINGS, STORY_STREAK } from './review-snapshot.js?v=20261130-ux-r2';
 import { canvasPng, copyPng, downloadPng, drawShareQr, shareQr, showCopyField } from './share-export.js?v=20261124-divergence-cards';
 
-const VIEWER = 'https://4chess.cc/analysis/shared.html';
+const VIEWER = 'https://chessdiff.com/analysis/shared.html';
 const byId = id => document.getElementById(id);
 const scoreLabel = value => value === null ? '—' : value.toFixed(1) + '%';
 const fit = (ctx, text, x, y, width = 952) => ctx.fillText(text, x, y, width);
@@ -24,7 +24,7 @@ function qrSpec(snapshotUrl, source, move) {
       query.set('ply', move.ply - 1);
       query.set('orientation', move.turn === 'b' ? 'black' : 'white');
     }
-    return { code: shareQr('https://4chess.cc/live/?' + query), kind: 'broadcast' };
+    return { code: shareQr('https://chessdiff.com/live/?' + query), kind: 'broadcast' };
   }
   return source && source.length <= 230 ? { code: shareQr(source), kind: 'source' } : null;
 }
@@ -159,7 +159,7 @@ async function drawReport(canvas, report, url, theme, isCurrent) {
   ctx.textBaseline = 'top';
   ctx.fillStyle = '#e2ebe3';
   ctx.font = '550 24px system-ui';
-  fit(ctx, 'Diverge · ' + posterText('title'), 60, 33);
+  fit(ctx, 'ChessDiff · ' + posterText('title'), 60, 33);
   ctx.fillStyle = '#f6faf6';
   ctx.font = '750 46px system-ui';
   const result = report.result === '1/2-1/2' ? '½–½' : report.result.replace('-', '–');
@@ -179,7 +179,7 @@ async function drawReport(canvas, report, url, theme, isCurrent) {
 
   ctx.fillStyle = '#284a3c';
   ctx.font = '650 29px system-ui';
-  fit(ctx, '4chess.cc · Diverge', 60, footer + 25, 690);
+  fit(ctx, 'chessdiff.com · ChessDiff', 60, footer + 25, 690);
   if (qr) {
     ctx.font = '500 20px system-ui';
     const cue = qr.kind === 'broadcast' ? posterText('watch')

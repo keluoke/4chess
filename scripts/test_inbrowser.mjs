@@ -14,7 +14,7 @@ async function main() {
     arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
   } else {
     console.log('[Test] Downloading model from CDN for Node.js verification...');
-    const resp = await fetch('https://weights.4chess.cc/maia3_model.bin');
+    const resp = await fetch('https://weights.chessdiff.com/maia3_model.bin');
     if (!resp.ok) throw new Error(`CDN returned HTTP ${resp.status}`);
     arrayBuffer = await resp.arrayBuffer();
   }

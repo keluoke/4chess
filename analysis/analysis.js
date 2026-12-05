@@ -1050,11 +1050,11 @@ class AnalysisStudioApp {
         } catch (e) {}
       }
 
-      // Strategy B: Cloudflare edge proxy (relative /api/chesscom or absolute 4chess.cc edge)
+      // Strategy B: Cloudflare edge proxy (relative /api/chesscom or absolute chessdiff.com edge)
       if (!fetchedData) {
         const candidateProxies = [
           `/api/chesscom?id=${gameId}&type=${type}`,
-          `https://4chess.cc/api/chesscom?id=${gameId}&type=${type}`
+          `https://chessdiff.com/api/chesscom?id=${gameId}&type=${type}`
         ];
         for (const proxyUrl of candidateProxies) {
           try {
@@ -1779,7 +1779,7 @@ class AnalysisStudioApp {
     params.set('elo', this.currentElo);
     params.set('lang', getLang());
     if (input.checkupSource) params.set('checkupSource', input.checkupSource);
-    const url = new URL(location.protocol === 'chrome-extension:' ? 'https://4chess.cc/analysis/' : location.href);
+    const url = new URL(location.protocol === 'chrome-extension:' ? 'https://chessdiff.com/analysis/' : location.href);
     url.search = '';
     url.hash = params.toString();
     try {

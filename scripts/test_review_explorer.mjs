@@ -54,7 +54,7 @@ assert.equal(bindCommentary({ text: '[[result]]. Before long Black lost ground.'
 assert.equal(bindCommentary({ text: '[[played]] loses a queen and costs [[cost]].' }, bindings, required), null);
 assert.equal(bindCommentary({ text: '[[played]] loses [[cost]]. Black lost the game.' }, bindings, required), null);
 
-const dom = new JSDOM('<div id="practice-panel"></div>', { url: 'https://4chess.cc/analysis/' });
+const dom = new JSDOM('<div id="practice-panel"></div>', { url: 'https://chessdiff.com/analysis/' });
 globalThis.window = dom.window; globalThis.document = dom.window.document;
 dom.window.HTMLElement.prototype.scrollIntoView = () => {};
 let searches = 0;

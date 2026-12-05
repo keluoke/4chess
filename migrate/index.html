@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Move study data · ChessDiff</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="https://chessdiff.com/site/site.css">
+  <script type="module" src="./migrate.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="https://chessdiff.com/">ChessDiff</a>
+    <nav aria-label="Language"><a href="?lang=en" lang="en">English</a><a href="?lang=zh" lang="zh-CN">简体中文</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <h1 id="migration-title">Move your study data to ChessDiff</h1>
+      <p class="lead" id="migration-description">Transfer your study profiles, Mistake Bank and Player Checkup reports using a local backup file.</p>
+      <p id="migration-instructions"></p>
+      <div class="actions">
+        <a class="button" id="migration-old" href="https://4chess.cc/migrate/" hidden>Open the old site to export</a>
+        <button class="button" id="migration-action" type="button" hidden></button>
+        <input id="migration-file" type="file" accept=".json,application/json" hidden>
+        <a class="button secondary" id="migration-next" href="https://chessdiff.com/analysis/" hidden>Open the ChessDiff studio</a>
+      </div>
+      <p id="migration-status" role="status"></p>
+      <noscript>Enable JavaScript to transfer the data stored in this browser.</noscript>
+    </section>
+  </main>
+</body>
+</html>

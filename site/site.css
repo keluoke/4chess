@@ -16,3 +16,5 @@ nav a[data-live-entry][hidden]{display:none}
 .home-live + .hero { margin-top: 1.4rem; padding-top: 1.7rem; }
 .home-live[hidden] + .hero { margin-top: 36px; padding-top: 76px; }
 @media (max-width: 700px) { .home-live[hidden] + .hero { padding-top: 24px; } }
+
+.actions [hidden] { display: none; }

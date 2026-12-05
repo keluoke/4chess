@@ -231,7 +231,7 @@ export class GameAnalyzer {
       { url: exportUrl, raw: true }
     ] : [
       { url: `/callback/${source.type}/game/${source.id}` },
-      { url: `https://4chess.cc/api/chesscom?id=${source.id}&type=${source.type}` }
+      { url: `https://chessdiff.com/api/chesscom?id=${source.id}&type=${source.type}` }
     ];
 
     for (const { url, raw } of sources) {
@@ -481,7 +481,7 @@ export class GameAnalyzer {
   }
 
   // Inspired by Lichess's documented volatility + harmonic aggregation:
-  // https://lichess.org/page/accuracy . Diverge retains its own per-move mapping.
+  // https://lichess.org/page/accuracy . ChessDiff retains its own per-move mapping.
   // Use one White-perspective timeline, including forced moves, for volatility.
   static accuracyWeights(whiteScores, verifiedScores = new Map()) {
     const size = Math.max(2, Math.min(8, Math.floor((whiteScores.length - 1) / 10)));

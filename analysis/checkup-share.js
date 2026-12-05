@@ -177,7 +177,7 @@ function drawCardQr(ctx, url, right, top, size) {
   ctx.restore();
 }
 
-function drawFooter(ctx, { url, label, subtitle = '4chess.cc', width, height, pad, portrait, challenge = false }) {
+function drawFooter(ctx, { url, label, subtitle = 'chessdiff.com', width, height, pad, portrait, challenge = false }) {
   const size = portrait ? (challenge ? 170 : 128) : 92;
   const y = height - size - (portrait ? 36 : 18);
   ctx.fillStyle = line;
@@ -191,7 +191,7 @@ function drawFooter(ctx, { url, label, subtitle = '4chess.cc', width, height, pa
 function drawProfile(ctx, data, { width, height, pad, portrait, anonymous }) {
   const content = width - 2 * pad;
   const headerSize = portrait ? 26 : 19;
-  type(ctx, 'Diverge', pad, portrait ? 43 : 24, 180, { size: headerSize, weight: 730, tone: green });
+  type(ctx, 'ChessDiff', pad, portrait ? 43 : 24, 180, { size: headerSize, weight: 730, tone: green });
   ctx.textAlign = 'right';
   const header = !anonymous && data.name && !data.overview && !data.band ? data.name : data.title;
   type(ctx, header, width - pad, portrait ? 43 : 24, content * .65, { size: headerSize, tone: muted });
@@ -281,7 +281,7 @@ function drawChallenge(ctx, data, { width, height, pad, portrait, pieces, theme,
   }) : [];
   drawShareBoard(ctx, { board, orientation: board.turn === 'b' ? 'black' : 'white', arrows, theme },
     pieces, pad, boardY, size);
-  type(ctx, 'Diverge', textX, portrait ? 40 : 69, 180, { size: portrait ? 26 : 22, weight: 730, tone: green });
+  type(ctx, 'ChessDiff', textX, portrait ? 40 : 69, 180, { size: portrait ? 26 : 22, weight: 730, tone: green });
   type(ctx, data.title, textX, portrait ? 77 : 125, textWidth, { size: portrait ? 44 : 37, weight: 710, minimum: 26 });
   const hook = spoiler && data.position.bestSan ? t('checkupChallengeAnswer', { san: data.position.bestSan }) : data.story;
   type(ctx, hook, textX, portrait ? 142 : 199, textWidth, { size: portrait ? 28 : 23, minimum: 16, tone: muted });
@@ -289,7 +289,7 @@ function drawChallenge(ctx, data, { width, height, pad, portrait, pieces, theme,
     drawFooter(ctx, { url: data.url, label: t('checkupChallengeScan'), width, height, pad, portrait, challenge: true });
   } else {
     type(ctx, t('checkupChallengeScan'), textX, 383, textWidth, { size: 25, weight: 630 });
-    type(ctx, '4chess.cc', textX, 424, textWidth, { size: 19, tone: muted });
+    type(ctx, 'chessdiff.com', textX, 424, textWidth, { size: 19, tone: muted });
     drawCardQr(ctx, data.url, textX + 138, 455, 138);
   }
 }

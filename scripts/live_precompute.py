@@ -20,7 +20,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 HTTP = build_opener(NoRedirect())
-USER_AGENT = "DivergeChess Live Precompute (+https://4chess.cc)"
+USER_AGENT = "ChessDiff Live Precompute (+https://chessdiff.com)"
 
 
 def read_schedule(origin, path):
@@ -261,7 +261,7 @@ async def run(args, token):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--origin", default="https://4chess.cc")
+    parser.add_argument("--origin", default="https://chessdiff.com")
     parser.add_argument("--stockfish", default=os.environ.get("STOCKFISH_BIN"))
     parser.add_argument("--checkpoint", default=os.environ.get("MAIA_CHECKPOINT"))
     parser.add_argument("--depth", type=int, default=24, choices=range(18, 27))

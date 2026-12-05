@@ -17,7 +17,7 @@ const swAssets = JSON.parse(swText.match(/const STATIC_ASSETS = (\[[^;]+\]);/)[1
 const swJsPaths = new Set();
 const swJsUrls = new Set();
 for (const entry of swAssets) {
-  const url = new URL(entry, 'https://4chess.cc/analysis/sw.js');
+  const url = new URL(entry, 'https://chessdiff.com/analysis/sw.js');
   if (url.pathname.endsWith('.js')) {
     swJsPaths.add(url.pathname);
     swJsUrls.add(url.pathname + url.search);
@@ -369,7 +369,7 @@ try {
  await offline.evaluate(() => document.fonts.ready);
  assert.equal(await offline.evaluate(() => [...document.fonts].some(font => font.family === 'Inter' && font.status === 'loaded')), true, 'Inter is available on first offline reload');
  const offlineAssets = await offline.evaluate(async () => {
-  const cache = await caches.open((await caches.keys()).find(name => name.startsWith('4chess-review-')));
+  const cache = await caches.open((await caches.keys()).find(name => name.startsWith('chessdiff-review-')));
   const requests = await cache.keys();
   const paths = ['/engine/maia-worker.js', '/engine/maia-inbrowser.js', '/engine/maia-gemm.wasm', '/lib/stockfish-19.js', '/lib/stockfish.wasm', '/lib/stockfish-19-standard.js'];
   return Promise.all(paths.map(async path => {
@@ -380,7 +380,7 @@ try {
  assert(offlineAssets.every(Boolean), 'Each local engine asset has one cached URL and is retrievable offline');
  const cachedReleaseModules = await offline.evaluate(async expectedUrls => {
   const cacheVersion = new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get('v');
-  const cache = await caches.open('4chess-review-' + cacheVersion);
+  const cache = await caches.open('chessdiff-review-' + cacheVersion);
   const cached = new Set((await cache.keys()).map(request => {
    const url = new URL(request.url);
    return url.pathname + url.search;
@@ -408,7 +408,7 @@ try {
 
  // Load exactly the user-facing unpacked directory, not the source tree or an old ZIP.
  const version=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'))).version;
- const extension=path.resolve(root,process.env.DIVERGE_RELEASE_DIR || 'releases',`diverge-extension-v${version}`),profile=fs.mkdtempSync(path.join(os.tmpdir(),'diverge-release-profile-'));
+ const extension=path.resolve(root,process.env.DIVERGE_RELEASE_DIR || 'releases',`chessdiff-extension-v${version}`),profile=fs.mkdtempSync(path.join(os.tmpdir(),'diverge-release-profile-'));
  const extensionContext=await chromium.launchPersistentContext(profile,{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`]});
  try{
   const worker=extensionContext.serviceWorkers()[0]||await extensionContext.waitForEvent('serviceworker');
@@ -417,7 +417,7 @@ try {
   await popup.waitForFunction(()=>!!document.querySelector('button'));
   const actual=await worker.evaluate(()=>chrome.runtime.getManifest());assert.equal(actual.version,version);assert(!actual.host_permissions.some(p=>/localhost|127\.0\.0\.1/.test(p)));
   let protectedModelRequests=0;
-  extensionContext.on('request',request=>{if(request.url().startsWith('https://weights.4chess.cc/'))protectedModelRequests++;});
+  extensionContext.on('request',request=>{if(request.url().startsWith('https://weights.chessdiff.com/'))protectedModelRequests++;});
   let fixtureFinished=false;
   const ad = '<div class="ad-slot" style="position:absolute;left:750px;top:70px;width:300px;height:600px"></div>';
   await extensionContext.route('https://www.chess.com/play/online',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><body>${fixtureFinished ? '<div class="move-list-result">1-0</div>' : '<div class="clock-running">5:00</div><button aria-label="Resign">Resign</button>'}<wc-chess-board style="display:block;width:500px;height:500px"></wc-chess-board>${ad}</body>`}));

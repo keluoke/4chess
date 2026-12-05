@@ -29,8 +29,8 @@
     "https://*.lichess.org/*",
     "https://chess.com/*",
     "https://*.chess.com/*",
-    "https://weights.4chess.cc/*",
-    "https://4chess.cc/*",
+    "https://weights.chessdiff.com/*",
+    "https://chessdiff.com/*",
     "http://127.0.0.1:3210/*",
     "http://localhost:3210/*"
   ],
@@ -66,8 +66,8 @@
     },
     {
       "matches": [
-        "https://4chess.cc/analysis",
-        "https://4chess.cc/analysis/*"
+        "https://chessdiff.com/analysis",
+        "https://chessdiff.com/analysis/*"
       ],
       "js": [
         "content/preferences-bridge.js",
@@ -78,7 +78,7 @@
       "run_at": "document_start"
     },
     {
-      "matches": ["https://4chess.cc/live", "https://4chess.cc/live/*"],
+      "matches": ["https://chessdiff.com/live", "https://chessdiff.com/live/*"],
       "js": ["content/preferences-bridge.js", "content/model-cache-bridge.js"],
       "run_at": "document_start"
     }
@@ -112,7 +112,7 @@
         "locales/*"
       ],
       "matches": [
-        "https://4chess.cc/*"
+        "https://chessdiff.com/*"
       ]
     }
   ],

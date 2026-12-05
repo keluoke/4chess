@@ -1,4 +1,4 @@
-# Diverge · Chrome Web Store 多语言商品文案
+# ChessDiff · Chrome Web Store 多语言商品文案
 
 以 listing-copy.json 为文案来源；修改后执行 node scripts/sync_store_copy.mjs --write。默认检查不会改文件。
 
@@ -6,10 +6,10 @@
 
 ## English (en)
 
-名称（71/75）：
+名称（73/75）：
 
 ```text
-Diverge: Chess.com & Lichess Game Review, Stockfish, Maia & FEN Scanner
+ChessDiff: Chess.com & Lichess Game Review, Stockfish, Maia & FEN Scanner
 ```
 
 摘要（126/132）：
@@ -21,7 +21,7 @@ Free Chess.com & Lichess game review with Stockfish 19 and Maia. Scan chess diag
 详细说明（可直接粘贴；同 listing-en.txt）：
 
 ```text
-Diverge is a free, open-source chess study tool. Analysis runs locally in your browser and locks automatically during live games.
+ChessDiff is a free, open-source chess study tool. Analysis runs locally in your browser and locks automatically during live games.
 Review a finished Chess.com or Lichess game to see what Stockfish recommends and what Maia predicts a human would play.
 
 Game review with Stockfish 19 and Maia
@@ -34,7 +34,7 @@ Share a chess position as a PNG
 From a key move in the analysis studio, open Share card to show the position and compare Stockfish’s recommendation with the played move or Maia’s first choice. Copy the image or download a landscape or portrait PNG. The card is generated on your device.
 
 Mistake Bank and Intuition Checkup in the web studio
-On 4chess.cc, save intuition traps to a local Mistake Bank and revisit them with spaced practice. Intuition Checkup looks for patterns across up to 10 recent finished Chess.com or Lichess games. You can also import a PGN with multiple games. Study profiles and reports stay in the browser. Enable optional reminders for a linked profile to see new completed games and open its checkup from the extension popup.
+On chessdiff.com, save intuition traps to a local Mistake Bank and revisit them with spaced practice. Intuition Checkup looks for patterns across up to 10 recent finished Chess.com or Lichess games. You can also import a PGN with multiple games. Study profiles and reports stay in the browser. Enable optional reminders for a linked profile to see new completed games and open its checkup from the extension popup.
 
 Image to FEN
 Found a diagram in an article or a forum post? Open the extension and choose Scan page. Check the pieces and whose turn it is, then correct any square before confirming. Play a move on the recognized board, copy its FEN or open it in the studio. The scanner reads visible static diagrams. A diagram alone may leave castling and en passant rights unclear. You can edit the FEN to supply them.
@@ -43,22 +43,22 @@ On-device AI commentary
 On supported Chrome installations, opt in to local AI commentary for an English game recap and notes on key moves. Chrome may need to download its model first. Standard review explanations are available without this option.
 
 Local analysis and fair play
-Diagram recognition, Stockfish analysis and Maia inference run in your browser. Screenshots stay on your device. Maia downloads the selected model on demand and caches it for reuse. Importing a public game link contacts the chess platform. During live games, Diverge disables analysis and clears candidate moves, arrows and heatmaps. Review unlocks when it detects a confirmed finish.
+Diagram recognition, Stockfish analysis and Maia inference run in your browser. Screenshots stay on your device. Maia downloads the selected model on demand and caches it for reuse. Importing a public game link contacts the chess platform. During live games, ChessDiff disables analysis and clears candidate moves, arrows and heatmaps. Review unlocks when it detects a confirmed finish.
 
 Diverge is an independent project. Chess.com and Lichess are supported platforms.
 
-Guide: https://4chess.cc/guide/
-Studio: https://4chess.cc/analysis/?lang=en
-Privacy: https://4chess.cc/privacy/
+Guide: https://chessdiff.com/guide/
+Studio: https://chessdiff.com/analysis/?lang=en
+Privacy: https://chessdiff.com/privacy/
 Source and support: https://github.com/keluoke/4chess
 ```
 
 ## Español (es)
 
-名称（68/75）：
+名称（70/75）：
 
 ```text
-Diverge: Análisis Chess.com y Lichess, Stockfish, Maia y Escáner FEN
+ChessDiff: Análisis Chess.com y Lichess, Stockfish, Maia y Escáner FEN
 ```
 
 摘要（120/132）：
@@ -70,7 +70,7 @@ Análisis gratis de Chess.com y Lichess con Stockfish 19 y Maia. Escanea diagram
 详细说明（可直接粘贴；同 listing-es.txt）：
 
 ```text
-Diverge es una herramienta gratuita y de código abierto para estudiar ajedrez. El análisis se ejecuta localmente en tu navegador y se bloquea automáticamente durante partidas en vivo.
+ChessDiff es una herramienta gratuita y de código abierto para estudiar ajedrez. El análisis se ejecuta localmente en tu navegador y se bloquea automáticamente durante partidas en vivo.
 Revisa una partida terminada de Chess.com o Lichess para comparar lo que recomienda Stockfish con lo que Maia predice que jugaría un humano.
 
 Análisis de partidas con Stockfish 19 y Maia
@@ -82,27 +82,27 @@ Importa un PGN, pega una partida o abre un enlace público compatible. Sigue el 
 Comparte una posición como imagen PNG
 Desde una jugada clave en el estudio, abre Tarjeta para comparar la recomendación de Stockfish con la jugada realizada o la primera opción de Maia. Genera y descarga tarjetas en formato horizontal o vertical directamente en tu dispositivo.
 
-Banco de errores y Revisión del jugador en 4chess.cc
+Banco de errores y Revisión del jugador en chessdiff.com
 Guarda trampas intuitivas en tu Banco de errores local y repásalas con práctica espaciada. La Revisión del jugador busca patrones en tus últimas 10 partidas terminadas de Chess.com o Lichess.
 
 Imagen a FEN
 ¿Encontraste un diagrama en un artículo o publicación? Haz clic en Escanear página, verifica las piezas y el turno, corrige si hace falta y explora la posición en el estudio.
 
 Análisis local y juego limpio
-El reconocimiento de diagramas, Stockfish y Maia se ejecutan en tu navegador. Las capturas no se suben. Durante partidas en vivo, Diverge desactiva el análisis y limpia flechas y mapas de calor.
+El reconocimiento de diagramas, Stockfish y Maia se ejecutan en tu navegador. Las capturas no se suben. Durante partidas en vivo, ChessDiff desactiva el análisis y limpia flechas y mapas de calor.
 
-Guía: https://4chess.cc/guide/
-Estudio: https://4chess.cc/analysis/?lang=es
-Privacidad: https://4chess.cc/privacy/
+Guía: https://chessdiff.com/guide/
+Estudio: https://chessdiff.com/analysis/?lang=es
+Privacidad: https://chessdiff.com/privacy/
 Código fuente: https://github.com/keluoke/4chess
 ```
 
 ## Русский (ru)
 
-名称（65/75）：
+名称（67/75）：
 
 ```text
-Diverge: анализ Chess.com и Lichess, Stockfish, Maia и сканер FEN
+ChessDiff: анализ Chess.com и Lichess, Stockfish, Maia и сканер FEN
 ```
 
 摘要（125/132）：
@@ -114,7 +114,7 @@ Diverge: анализ Chess.com и Lichess, Stockfish, Maia и сканер FEN
 详细说明（可直接粘贴；同 listing-ru.txt）：
 
 ```text
-Diverge — бесплатный инструмент с открытым исходным кодом для изучения шахмат. Анализ выполняется локально в браузере и автоматически блокируется во время живых партий.
+ChessDiff — бесплатный инструмент с открытым исходным кодом для изучения шахмат. Анализ выполняется локально в браузере и автоматически блокируется во время живых партий.
 Разберите завершённую партию с Chess.com или Lichess, чтобы сравнить рекомендации Stockfish с человеческой интуицией Maia.
 
 Разбор партий со Stockfish 19 и Maia
@@ -126,7 +126,7 @@ Diverge — бесплатный инструмент с открытым исх
 Карточки позиций в PNG
 Создавайте карточки ключевых моментов в формате 16:9 или 3:4 прямо на устройстве, сравнивая выбор Stockfish и Maia.
 
-Банк ошибок и Диагностика игрока на 4chess.cc
+Банк ошибок и Диагностика игрока на chessdiff.com
 Сохраняйте ловушки интуиции в локальный Банк ошибок для интервального повторения и проверяйте до 10 недавних завершённых партий на Chess.com или Lichess.
 
 Изображение в FEN
@@ -135,18 +135,18 @@ Diverge — бесплатный инструмент с открытым исх
 Локальный расчёт и честная игра
 Распознавание диаграмм, Stockfish и Maia работают в браузере без отправки скриншотов на сервер. Во время активной партии анализ, стрелки и тепловые карты полностью отключаются.
 
-Руководство: https://4chess.cc/guide/
-Студия: https://4chess.cc/analysis/?lang=ru
-Конфиденциальность: https://4chess.cc/privacy/
+Руководство: https://chessdiff.com/guide/
+Студия: https://chessdiff.com/analysis/?lang=ru
+Конфиденциальность: https://chessdiff.com/privacy/
 Исходный код: https://github.com/keluoke/4chess
 ```
 
 ## Deutsch (de)
 
-名称（67/75）：
+名称（69/75）：
 
 ```text
-Diverge: Chess.com & Lichess Analyse, Stockfish, Maia & FEN-Scanner
+ChessDiff: Chess.com & Lichess Analyse, Stockfish, Maia & FEN-Scanner
 ```
 
 摘要（119/132）：
@@ -158,7 +158,7 @@ Kostenlose Chess.com & Lichess Partieanalyse mit Stockfish 19 & Maia. Diagramme 
 详细说明（可直接粘贴；同 listing-de.txt）：
 
 ```text
-Diverge ist ein kostenloses Open-Source-Werkzeug für das Schachstudium. Die Analyse läuft lokal in deinem Browser und wird während laufender Partien automatisch gesperrt.
+ChessDiff ist ein kostenloses Open-Source-Werkzeug für das Schachstudium. Die Analyse läuft lokal in deinem Browser und wird während laufender Partien automatisch gesperrt.
 Überprüfe eine beendete Partie von Chess.com oder Lichess und vergleiche Stockfish-Empfehlungen direkt mit menschlichen Zugprognosen von Maia.
 
 Partieanalyse mit Stockfish 19 und Maia
@@ -170,27 +170,27 @@ Importiere PGNs, füge Partien ein oder öffne einen unterstützten öffentliche
 Positionen als PNG teilen
 Erstelle direkt auf deinem Gerät PNG-Karten im Quer- oder Hochformat, um Stockfish mit dem gespielten Zug oder Maias Favoriten zu vergleichen.
 
-Fehlerbank und Spieler-Check auf 4chess.cc
+Fehlerbank und Spieler-Check auf chessdiff.com
 Speichere Intuitionsfallen in deiner lokalen Fehlerbank für gezieltes Training und analysiere Muster über bis zu 10 beendete Partien auf Chess.com oder Lichess.
 
 Bild zu FEN
 Diagramm in einem Artikel entdeckt? Klicke auf „Seite scannen“, prüfe Figuren und Zugrecht und öffne die Stellung direkt im Studio.
 
 Lokale Berechnung und Fair Play
-Diagrammerkennung, Stockfish und Maia laufen lokal im Browser; Screenshots werden nicht hochgeladen. Während Live-Partien sperrt Diverge Analyse, Pfeile und Heatmaps automatisch.
+Diagrammerkennung, Stockfish und Maia laufen lokal im Browser; Screenshots werden nicht hochgeladen. Während Live-Partien sperrt ChessDiff Analyse, Pfeile und Heatmaps automatisch.
 
-Anleitung: https://4chess.cc/guide/
-Studio: https://4chess.cc/analysis/?lang=de
-Datenschutz: https://4chess.cc/privacy/
+Anleitung: https://chessdiff.com/guide/
+Studio: https://chessdiff.com/analysis/?lang=de
+Datenschutz: https://chessdiff.com/privacy/
 Quellcode: https://github.com/keluoke/4chess
 ```
 
 ## Français (fr)
 
-名称（69/75）：
+名称（71/75）：
 
 ```text
-Diverge : Analyse Chess.com & Lichess, Stockfish, Maia et scanner FEN
+ChessDiff : Analyse Chess.com & Lichess, Stockfish, Maia et scanner FEN
 ```
 
 摘要（116/132）：
@@ -202,7 +202,7 @@ Analyse gratuite Chess.com & Lichess avec Stockfish 19 et Maia. Scannez des diag
 详细说明（可直接粘贴；同 listing-fr.txt）：
 
 ```text
-Diverge est un outil gratuit et open source pour étudier les échecs. L’analyse s’exécute localement dans votre navigateur et se verrouille automatiquement pendant les parties en direct.
+ChessDiff est un outil gratuit et open source pour étudier les échecs. L’analyse s’exécute localement dans votre navigateur et se verrouille automatiquement pendant les parties en direct.
 Analysez une partie terminée sur Chess.com ou Lichess pour comparer les recommandations de Stockfish aux coups humains prédits par Maia.
 
 Analyse de partie avec Stockfish 19 et Maia
@@ -214,7 +214,7 @@ Importez un PGN, collez une partie ou ouvrez un lien public pris en charge. Suiv
 Partager une position en PNG
 Générez localement des cartes PNG en format paysage ou portrait comparant l’avis de Stockfish au coup joué ou au premier choix de Maia.
 
-Banque d’erreurs et Bilan du joueur sur 4chess.cc
+Banque d’erreurs et Bilan du joueur sur chessdiff.com
 Enregistrez les pièges d’intuition dans votre Banque d’erreurs locale et détectez des tendances sur vos 10 dernières parties terminées Chess.com ou Lichess.
 
 Image vers FEN
@@ -223,18 +223,18 @@ Repérez un diagramme sur une page web, cliquez sur « Scanner la page », véri
 Analyse locale et fair-play
 La reconnaissance, Stockfish et Maia fonctionnent dans votre navigateur sans envoyer de captures d’écran. En partie en direct, l’analyse, les flèches et les cartes thermiques sont désactivées.
 
-Guide : https://4chess.cc/guide/
-Studio : https://4chess.cc/analysis/?lang=fr
-Confidentialité : https://4chess.cc/privacy/
+Guide : https://chessdiff.com/guide/
+Studio : https://chessdiff.com/analysis/?lang=fr
+Confidentialité : https://chessdiff.com/privacy/
 Code source : https://github.com/keluoke/4chess
 ```
 
 ## Português (Brasil) (pt_BR)
 
-名称（67/75）：
+名称（69/75）：
 
 ```text
-Diverge: Análise Chess.com e Lichess, Stockfish, Maia e Scanner FEN
+ChessDiff: Análise Chess.com e Lichess, Stockfish, Maia e Scanner FEN
 ```
 
 摘要（117/132）：
@@ -246,7 +246,7 @@ Análise grátis no Chess.com e Lichess com Stockfish 19 e Maia. Converta diagra
 详细说明（可直接粘贴；同 listing-pt-BR.txt）：
 
 ```text
-Diverge é uma ferramenta gratuita e de código aberto para estudar xadrez. A análise roda localmente no seu navegador e é bloqueada automaticamente durante partidas ao vivo.
+ChessDiff é uma ferramenta gratuita e de código aberto para estudar xadrez. A análise roda localmente no seu navegador e é bloqueada automaticamente durante partidas ao vivo.
 Revise uma partida encerrada do Chess.com ou Lichess para comparar o que o Stockfish recomenda com o que o Maia prevê que um humano jogaria.
 
 Análise de partidas com Stockfish 19 e Maia
@@ -258,27 +258,27 @@ Importe um PGN, cole uma partida ou abra um link público compatível. Acompanhe
 Compartilhe uma posição em PNG
 Crie cartões PNG em modo paisagem ou retrato diretamente no seu dispositivo comparando Stockfish e Maia.
 
-Banco de erros e Check-up do jogador em 4chess.cc
+Banco de erros e Check-up do jogador em chessdiff.com
 Salve armadilhas intuitivas no seu Banco de erros local com prática espaçada e analise padrões em até 10 partidas recentes encerradas do Chess.com ou Lichess.
 
 Imagem para FEN
 Encontrou um diagrama em um artigo? Clique em Escanear página, confira as peças e a vez de jogar, e explore a posição no estúdio.
 
 Análise local e jogo limpo
-O reconhecimento, Stockfish e Maia rodam no navegador sem enviar capturas de tela. Durante partidas ao vivo, o Diverge bloqueia análises, setas e mapas de calor.
+O reconhecimento, Stockfish e Maia rodam no navegador sem enviar capturas de tela. Durante partidas ao vivo, o ChessDiff bloqueia análises, setas e mapas de calor.
 
-Guia: https://4chess.cc/guide/
-Estúdio: https://4chess.cc/analysis/?lang=pt-BR
-Privacidade: https://4chess.cc/privacy/
+Guia: https://chessdiff.com/guide/
+Estúdio: https://chessdiff.com/analysis/?lang=pt-BR
+Privacidade: https://chessdiff.com/privacy/
 Código-fonte: https://github.com/keluoke/4chess
 ```
 
 ## Polski (pl)
 
-名称（73/75）：
+名称（75/75）：
 
 ```text
-Diverge: Analiza partii Chess.com i Lichess, Stockfish, Maia i skaner FEN
+ChessDiff: Analiza partii Chess.com i Lichess, Stockfish, Maia i skaner FEN
 ```
 
 摘要（121/132）：
@@ -290,7 +290,7 @@ Darmowa analiza partii Chess.com i Lichess ze Stockfish 19 i Maia. Skanuj diagra
 详细说明（可直接粘贴；同 listing-pl.txt）：
 
 ```text
-Diverge to darmowe narzędzie open source do nauki szachów. Analiza działa lokalnie w przeglądarce i automatycznie blokuje się podczas partii na żywo.
+ChessDiff to darmowe narzędzie open source do nauki szachów. Analiza działa lokalnie w przeglądarce i automatycznie blokuje się podczas partii na żywo.
 Przejrzyj zakończoną partię z Chess.com lub Lichess i porównaj rekomendacje Stockfish z przewidywaniami ludzkich posunięć Maia.
 
 Analiza partii ze Stockfish 19 i Maia
@@ -302,27 +302,27 @@ Importuj PGN, wklej partię lub otwórz obsługiwany link publiczny. Śledź wyk
 Udostępnianie pozycji jako PNG
 Twórz lokalnie karty PNG w układzie poziomym lub pionowym, porównując ocenę Stockfish z zagranym posunięciem lub wyborem Maia.
 
-Bank błędów i Przegląd gracza na 4chess.cc
+Bank błędów i Przegląd gracza na chessdiff.com
 Zapisuj pułapki intuicji w lokalnym Banku błędów i analizuj wzorce w maksymalnie 10 ostatnich zakończonych partiach z Chess.com lub Lichess.
 
 Obraz na FEN
 Znalazłeś diagram w artykule? Kliknij Skanuj stronę, sprawdź bierki i stronę na posunięciu, a następnie otwórz pozycję w studiu.
 
 Lokalne obliczenia i fair play
-Rozpoznawanie diagramów, Stockfish i Maia działają w przeglądarce bez wysyłania zrzutów ekranu. Podczas partii na żywo Diverge wyłącza analizę, strzałki i mapy ciepła.
+Rozpoznawanie diagramów, Stockfish i Maia działają w przeglądarce bez wysyłania zrzutów ekranu. Podczas partii na żywo ChessDiff wyłącza analizę, strzałki i mapy ciepła.
 
-Przewodnik: https://4chess.cc/guide/
-Studio: https://4chess.cc/analysis/?lang=pl
-Prywatność: https://4chess.cc/privacy/
+Przewodnik: https://chessdiff.com/guide/
+Studio: https://chessdiff.com/analysis/?lang=pl
+Prywatność: https://chessdiff.com/privacy/
 Kod źródłowy: https://github.com/keluoke/4chess
 ```
 
 ## Italiano (it)
 
-名称（67/75）：
+名称（69/75）：
 
 ```text
-Diverge: Analisi Chess.com e Lichess, Stockfish, Maia e Scanner FEN
+ChessDiff: Analisi Chess.com e Lichess, Stockfish, Maia e Scanner FEN
 ```
 
 摘要（127/132）：
@@ -334,7 +334,7 @@ Analisi gratuita Chess.com e Lichess con Stockfish 19 e Maia. Scansiona diagramm
 详细说明（可直接粘贴；同 listing-it.txt）：
 
 ```text
-Diverge è uno strumento gratuito e open source per studiare gli scacchi. L’analisi viene eseguita localmente nel browser e si blocca automaticamente durante le partite dal vivo.
+ChessDiff è uno strumento gratuito e open source per studiare gli scacchi. L’analisi viene eseguita localmente nel browser e si blocca automaticamente durante le partite dal vivo.
 Rivedi una partita conclusa su Chess.com o Lichess per confrontare i consigli di Stockfish con le mosse umane previste da Maia.
 
 Analisi di partita con Stockfish 19 e Maia
@@ -346,27 +346,27 @@ Importa un PGN, incolla una partita o apri un link pubblico supportato. Segui il
 Condividi una posizione in PNG
 Genera localmente schede PNG in formato orizzontale o verticale confrontando Stockfish con la mossa giocata o la prima scelta di Maia.
 
-Banca degli errori e Check-up giocatore su 4chess.cc
+Banca degli errori e Check-up giocatore su chessdiff.com
 Salva le trappole intuitive nella Banca degli errori locale e analizza fino a 10 partite recenti concluse su Chess.com o Lichess.
 
 Immagine in FEN
 Hai trovato un diagramma in un articolo? Clicca su Scansiona pagina, controlla pezzi e tratto e apri la posizione nello studio.
 
 Analisi locale e fair play
-Riconoscimento, Stockfish e Maia girano nel browser senza caricare schermate. Durante le partite dal vivo, Diverge disattiva analisi, frecce e mappe termiche.
+Riconoscimento, Stockfish e Maia girano nel browser senza caricare schermate. Durante le partite dal vivo, ChessDiff disattiva analisi, frecce e mappe termiche.
 
-Guida: https://4chess.cc/guide/
-Studio: https://4chess.cc/analysis/?lang=it
-Privacy: https://4chess.cc/privacy/
+Guida: https://chessdiff.com/guide/
+Studio: https://chessdiff.com/analysis/?lang=it
+Privacy: https://chessdiff.com/privacy/
 Codice sorgente: https://github.com/keluoke/4chess
 ```
 
 ## 简体中文 (zh_CN)
 
-名称（48/75）：
+名称（47/75）：
 
 ```text
-歧路 Diverge · Chess.com 与 Lichess 免费复盘、双引擎分析与棋图扫描
+ChessDiff · Chess.com 与 Lichess 免费复盘、双引擎分析与棋图扫描
 ```
 
 摘要（85/132）：
@@ -378,7 +378,7 @@ Codice sorgente: https://github.com/keluoke/4chess
 详细说明（可直接粘贴；同 listing-zh-CN.txt）：
 
 ```text
-歧路 Diverge 提供 Chess.com 和 Lichess 免费完赛复盘。用 Stockfish 查看引擎推荐，用 Maia 了解所选等级分棋手常见的走法。你也可以把网页上的静态棋图扫描成 FEN，再在分析台探索。
+ChessDiff 提供 Chess.com 和 Lichess 免费完赛复盘。用 Stockfish 查看引擎推荐，用 Maia 了解所选等级分棋手常见的走法。你也可以把网页上的静态棋图扫描成 FEN，再在分析台探索。
 
 引擎建议与人类直觉，并排比较
 结合局面评分、候选变化和走法概率，寻找两种选择的分歧。Maia 的百分比表示人类走法预测概率，不是获胜概率，也不能用来认定个人棋力。常见的走法可能存在问题，引擎推荐的走法也可能违背第一直觉。
@@ -392,7 +392,7 @@ Codice sorgente: https://github.com/keluoke/4chess
 在受支持的分析台和完赛棋局中，悬浮窗对比人类候选与引擎建议，可用走法箭头和落点概率热力图辅助理解。工作台支持导入 PGN 文件、粘贴 PGN 或 FEN，以及受支持的公开对局链接。整局复盘提供精度得分、优劣走势图、记谱与妙手／俗手等关键步；只有一个局面时不显示整局精度或棋局走势图。
 
 近期诊断与错题练习
-在 4chess.cc 的工作台，可按档案绑定公开棋手账号，诊断最近最多 10 盘完赛棋。把关键错题存进错题本，按间隔重练。你可以为档案开启新局提醒，在扩展图标看到红点后，直接从弹窗打开对应档案的诊断。
+在 chessdiff.com 的工作台，可按档案绑定公开棋手账号，诊断最近最多 10 盘完赛棋。把关键错题存进错题本，按间隔重练。你可以为档案开启新局提醒，在扩展图标看到红点后，直接从弹窗打开对应档案的诊断。
 
 自由探索与统一设置
 在分析棋盘上走棋形成个人分支，用键盘回看、右键拖动画箭头，查看简洁的候选谱。支持中英文、浅深主题、直觉等级分，以及 Maia-3 5M、23M、79M 三档模型。弹窗和悬浮窗使用 SF19 Lite；SF19 标准版是独立网页版的可选项。大模型首次下载更大、计算更慢。设置可保存，并与同一 Chrome 配置中的4chess 分析工作台同步。
@@ -402,9 +402,9 @@ Codice sorgente: https://github.com/keluoke/4chess
 
 用于学习与赛后复盘。实时对局期间锁定引擎分析、候选走法、箭头与热力图；无法确认安全的互动棋局和实时直播保持锁定。本项目独立开发，与棋类平台或引擎原作者无官方隶属关系。
 
-使用指南与署名：https://4chess.cc/guide/
-分析工作台：https://4chess.cc/analysis/
-隐私政策：https://4chess.cc/privacy/
+使用指南与署名：https://chessdiff.com/guide/
+分析工作台：https://chessdiff.com/analysis/
+隐私政策：https://chessdiff.com/privacy/
 开源与问题反馈：https://github.com/keluoke/4chess
 维护者：keluoke
 ```
@@ -416,7 +416,7 @@ Codice sorgente: https://github.com/keluoke/4chess
 - 各语言分别在 Chrome Web Store 后台对应区域填写；不把多个长说明拼成同一语言页面。
 - 英文截图顺序、30 秒演示与发布草稿见 [英文商店素材](english/README.md)。
 - 单一用途说明、权限理由与 Website Content 数据披露使用 [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md)。
-- 隐私政策：https://4chess.cc/privacy/；指南：https://4chess.cc/guide/。
+- 隐私政策：https://chessdiff.com/privacy/；指南：https://chessdiff.com/guide/。
 - 本地文件更新不等于后台商品详情已提交或通过审核。
 
 依据：[Chrome 商店文案指南](https://developer.chrome.com/docs/webstore/best-listing)、[商品信息与关键词规范](https://developer.chrome.com/docs/webstore/program-policies/listing-requirements/)、[Manifest 字段限制](https://developer.chrome.com/docs/extensions/reference/manifest)。

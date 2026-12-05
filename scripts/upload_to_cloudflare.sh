@@ -60,8 +60,8 @@ cat << 'EOF'
 EOF
 echo ""
 echo "验证访问命令:"
-echo "  curl -I https://weights.4chess.cc/maia3_model.bin"
-echo "  curl -I https://weights.4chess.cc/maia3_23m.bin"
+echo "  curl -I https://weights.chessdiff.com/maia3_model.bin"
+echo "  curl -I https://weights.chessdiff.com/maia3_23m.bin"
 echo ""
 
 echo "================================================================="

@@ -4,13 +4,18 @@ import { translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 
 export { SUPPORTED_LOCALE_CODES };
 
+function configuredMaiaVariant(url) {
+  return Object.entries(MAIA_VARIANTS).find(([, spec]) => url === spec.url ||
+    url === spec.url.replace('weights.chessdiff.com', 'weights.4chess.cc'))?.[0];
+}
+
 export function normalizeEnginePreferences(raw = {}) {
-  const legacy = Object.entries(MAIA_VARIANTS).find(([, spec]) => spec.url === raw.cloudflareCdnUrl)?.[0];
-  const maiaVariant = Object.hasOwn(MAIA_VARIANTS, raw.maiaVariant) ? raw.maiaVariant : legacy || '5m';
+  const configuredVariant = configuredMaiaVariant(raw.cloudflareCdnUrl);
+  const maiaVariant = Object.hasOwn(MAIA_VARIANTS, raw.maiaVariant) ? raw.maiaVariant : configuredVariant || '5m';
   return {
     maiaVariant,
     stockfishVariant: Object.hasOwn(STOCKFISH_VARIANTS, raw.stockfishVariant) ? raw.stockfishVariant : 'lite',
-    cloudflareCdnUrl: raw.cloudflareCdnUrl || MAIA_VARIANTS[maiaVariant].url
+    cloudflareCdnUrl: configuredVariant || !raw.cloudflareCdnUrl ? MAIA_VARIANTS[maiaVariant].url : raw.cloudflareCdnUrl
   };
 }
 
@@ -22,7 +27,7 @@ export function readEnginePreferences() {
 }
 
 export function studioUrl(prefs, elo = 1900, lang = DEFAULT_LOCALE) {
-  const url = new URL('https://4chess.cc/analysis/');
+  const url = new URL('https://chessdiff.com/analysis/');
   url.searchParams.set('sf', prefs.stockfishVariant);
   url.searchParams.set('maia', prefs.maiaVariant);
   url.searchParams.set('elo', String(elo));
@@ -69,7 +74,7 @@ export function preferencePatch(raw = {}) {
 
 export function storedPreferencePatch(raw = {}) {
   const patch = preferencePatch(raw);
-  const legacyModel = Object.entries(MAIA_VARIANTS).find(([, spec]) => spec.url === raw?.cloudflareCdnUrl)?.[0];
+  const legacyModel = configuredMaiaVariant(raw?.cloudflareCdnUrl);
   if (!patch.maiaVariant && legacyModel) patch.maiaVariant = legacyModel;
   return patch;
 }

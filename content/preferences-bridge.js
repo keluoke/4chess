@@ -1,6 +1,6 @@
 // First-party analysis and broadcast pages receive UI preferences only.
 (() => {
-  if (location.origin !== 'https://4chess.cc' || !/^\/(?:analysis|live)(?:\/|$)/.test(location.pathname)) return;
+  if (location.origin !== 'https://chessdiff.com' || !/^\/(?:analysis|live)(?:\/|$)/.test(location.pathname)) return;
   let requestId = null;
   const moduleReady = import(chrome.runtime.getURL('engine/engine-preferences.js'));
   const send = async () => {

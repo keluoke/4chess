@@ -30,13 +30,13 @@ for (const meta of SUPPORTED_LOCALES) {
   outputs['chrome-web-store/listing-' + meta.fileLocale + '.txt'] = entry.description + '\n';
 }
 
-let guide = `# Diverge · Chrome Web Store 多语言商品文案\n\n以 listing-copy.json 为文案来源；修改后执行 node scripts/sync_store_copy.mjs --write。默认检查不会改文件。\n\n默认语言 English，另覆盖 Tier 1 多语言商店详情（共 ${SUPPORTED_LOCALES.length} 种）。安装包包含本地化标题与摘要；详细说明仍需分别在商店后台填写。标题不超过 75 字符，摘要不超过 132 字符，以下长度自动核对。\n\n`;
+let guide = `# ChessDiff · Chrome Web Store 多语言商品文案\n\n以 listing-copy.json 为文案来源；修改后执行 node scripts/sync_store_copy.mjs --write。默认检查不会改文件。\n\n默认语言 English，另覆盖 Tier 1 多语言商店详情（共 ${SUPPORTED_LOCALES.length} 种）。安装包包含本地化标题与摘要；详细说明仍需分别在商店后台填写。标题不超过 75 字符，摘要不超过 132 字符，以下长度自动核对。\n\n`;
 for (const meta of SUPPORTED_LOCALES) {
   const locale = meta.chromeLocale;
   const entry = copy[locale];
   guide += `## ${meta.label} (${locale})\n\n名称（${count(entry.title)}/75）：\n\n\`\`\`text\n${entry.title}\n\`\`\`\n\n摘要（${count(entry.summary)}/132）：\n\n\`\`\`text\n${entry.summary}\n\`\`\`\n\n详细说明（可直接粘贴；同 listing-${meta.fileLocale}.txt）：\n\n\`\`\`text\n${entry.description}\n\`\`\`\n\n`;
 }
-guide += `## 搜索展示与提交\n\n英文标题覆盖完赛复盘、支持的平台与识图入口。详情用 Fischer 的实战局面说明引擎与人类候选的区别，并说明分享卡片、网页错题本、直觉体检和本地 AI 点评的使用方式。\n\n- 各语言分别在 Chrome Web Store 后台对应区域填写；不把多个长说明拼成同一语言页面。\n- 英文截图顺序、30 秒演示与发布草稿见 [英文商店素材](english/README.md)。\n- 单一用途说明、权限理由与 Website Content 数据披露使用 [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md)。\n- 隐私政策：https://4chess.cc/privacy/；指南：https://4chess.cc/guide/。\n- 本地文件更新不等于后台商品详情已提交或通过审核。\n\n依据：[Chrome 商店文案指南](https://developer.chrome.com/docs/webstore/best-listing)、[商品信息与关键词规范](https://developer.chrome.com/docs/webstore/program-policies/listing-requirements/)、[Manifest 字段限制](https://developer.chrome.com/docs/extensions/reference/manifest)。\n`;
+guide += `## 搜索展示与提交\n\n英文标题覆盖完赛复盘、支持的平台与识图入口。详情用 Fischer 的实战局面说明引擎与人类候选的区别，并说明分享卡片、网页错题本、直觉体检和本地 AI 点评的使用方式。\n\n- 各语言分别在 Chrome Web Store 后台对应区域填写；不把多个长说明拼成同一语言页面。\n- 英文截图顺序、30 秒演示与发布草稿见 [英文商店素材](english/README.md)。\n- 单一用途说明、权限理由与 Website Content 数据披露使用 [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md)。\n- 隐私政策：https://chessdiff.com/privacy/；指南：https://chessdiff.com/guide/。\n- 本地文件更新不等于后台商品详情已提交或通过审核。\n\n依据：[Chrome 商店文案指南](https://developer.chrome.com/docs/webstore/best-listing)、[商品信息与关键词规范](https://developer.chrome.com/docs/webstore/program-policies/listing-requirements/)、[Manifest 字段限制](https://developer.chrome.com/docs/extensions/reference/manifest)。\n`;
 outputs['chrome-web-store/STORE_LISTING.md'] = guide;
 
 for (const [file, body] of Object.entries(outputs)) {

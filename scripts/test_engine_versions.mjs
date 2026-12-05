@@ -63,7 +63,7 @@ await assert.rejects(maia.initialize(), /selection changed/);
 const previousChrome = globalThis.chrome;
 try {
   for (const variant of Object.keys(MAIA_VARIANTS)) {
-    for (const storedUrl of [MAIA_VARIANTS[variant].url, 'https://weights.4chess.cc/']) {
+    for (const storedUrl of [MAIA_VARIANTS[variant].url, 'https://weights.chessdiff.com/']) {
       globalThis.chrome = { storage: { local: { get: async () => ({ cloudflareCdnUrl: storedUrl }) } } };
       const coordinator = new MaiaEngine(null, { isReady: true, initialize: async () => true }, { variant });
       const urls = [];

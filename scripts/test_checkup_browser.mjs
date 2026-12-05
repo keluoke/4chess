@@ -25,7 +25,7 @@ try {
     serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
   const first = '[TimeControl "300+0"]\n[White "Seanyan"]\n[WhiteElo "2180"]\n[Black "Rival"]\n[BlackElo "1400"]\n[ECO "C60"]\n[Opening "Ruy Lopez"]\n[Result "1-0"]\n\n1. e4 {[%clk 0:00:22]} e5 2. Nf3 {[%clk 0:00:22]} Nc6 3. Bb5 {[%clk 0:00:22]} a6 4. Ba4 {[%clk 0:00:22]} Nf6 5. O-O {[%clk 0:00:22]} Be7 6. Re1 {[%clk 0:00:22]} b5 7. Bb3 {[%clk 0:00:22]} d6 8. c3 {[%clk 0:00:22]} O-O 1-0';
   const second = '[White "Rival"]\n[Black "Seanyan"]\n[BlackElo "2180"]\n[Result "0-1"]\n\n1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 0-1';
-  await context.route('https://weights.4chess.cc/**', route => route.abort());
+  await context.route('https://weights.chessdiff.com/**', route => route.abort());
   let clarkNew = false;
   let archiveLookups = 0;
   let failArchive = false;
@@ -824,7 +824,7 @@ try {
   assert(challengeUrl.href.length < 270);
   await closeShare();
   const recipient = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-  await recipient.route('https://weights.4chess.cc/**', route => route.abort());
+  await recipient.route('https://weights.chessdiff.com/**', route => route.abort());
   const engineRequests = [];
   recipient.on('request', request => {
     if (/\b(maia-engine|maia-worker|stockfish|weights\.4chess)/i.test(request.url())) engineRequests.push(request.url());
@@ -833,11 +833,11 @@ try {
   puzzle.on('pageerror', error => errors.push(error.message));
   const challengeResponse = await puzzle.goto(origin + challengeUrl.pathname + challengeUrl.hash);
   const challengeHtml = await challengeResponse.text();
-  assert.match(challengeHtml, /<meta property="og:title" content="Diverge · Intuition Challenge">/);
+  assert.match(challengeHtml, /<meta property="og:title" content="ChessDiff · Intuition Challenge">/);
   assert.match(challengeHtml, /<meta property="og:description" content="A chess challenge from a finished game/);
   assert.match(challengeHtml, /<meta name="twitter:card" content="summary_large_image">/);
   const coverUrl = new URL(challengeHtml.match(/<meta property="og:image" content="([^"]+)">/)?.[1]);
-  assert.equal(coverUrl.origin, 'https://4chess.cc');
+  assert.equal(coverUrl.origin, 'https://chessdiff.com');
   const cover = await puzzle.request.get(origin + coverUrl.pathname);
   assert.equal(cover.status(), 200);
   const coverBytes = await cover.body();

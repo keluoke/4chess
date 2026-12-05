@@ -1,4 +1,4 @@
-Diverge est un outil gratuit et open source pour étudier les échecs. L’analyse s’exécute localement dans votre navigateur et se verrouille automatiquement pendant les parties en direct.
+ChessDiff est un outil gratuit et open source pour étudier les échecs. L’analyse s’exécute localement dans votre navigateur et se verrouille automatiquement pendant les parties en direct.
 Analysez une partie terminée sur Chess.com ou Lichess pour comparer les recommandations de Stockfish aux coups humains prédits par Maia.
 
 Analyse de partie avec Stockfish 19 et Maia
@@ -10,7 +10,7 @@ Importez un PGN, collez une partie ou ouvrez un lien public pris en charge. Suiv
 Partager une position en PNG
 Générez localement des cartes PNG en format paysage ou portrait comparant l’avis de Stockfish au coup joué ou au premier choix de Maia.
 
-Banque d’erreurs et Bilan du joueur sur 4chess.cc
+Banque d’erreurs et Bilan du joueur sur chessdiff.com
 Enregistrez les pièges d’intuition dans votre Banque d’erreurs locale et détectez des tendances sur vos 10 dernières parties terminées Chess.com ou Lichess.
 
 Image vers FEN
@@ -19,7 +19,7 @@ Repérez un diagramme sur une page web, cliquez sur « Scanner la page », véri
 Analyse locale et fair-play
 La reconnaissance, Stockfish et Maia fonctionnent dans votre navigateur sans envoyer de captures d’écran. En partie en direct, l’analyse, les flèches et les cartes thermiques sont désactivées.
 
-Guide : https://4chess.cc/guide/
-Studio : https://4chess.cc/analysis/?lang=fr
-Confidentialité : https://4chess.cc/privacy/
+Guide : https://chessdiff.com/guide/
+Studio : https://chessdiff.com/analysis/?lang=fr
+Confidentialité : https://chessdiff.com/privacy/
 Code source : https://github.com/keluoke/4chess

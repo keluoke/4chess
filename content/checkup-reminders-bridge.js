@@ -1,5 +1,5 @@
 (() => {
-  if (location.origin !== 'https://4chess.cc' || !/^\/analysis\/?$/.test(location.pathname) || window !== window.top) return;
+  if (location.origin !== 'https://chessdiff.com' || !/^\/analysis\/?$/.test(location.pathname) || window !== window.top) return;
   window.addEventListener('message', async event => {
     const message = event.data;
     if (event.source !== window || event.origin !== location.origin || message?.type !== 'DIVERGE_CHECKUP_SYNC' ||

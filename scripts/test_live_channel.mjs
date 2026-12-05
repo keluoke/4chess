@@ -65,7 +65,7 @@ const env = { LIVE_COLLECTOR: { idFromName: name => name, get: () => ({
 const routes = { channel: channelRequest, event: eventRequest, round: roundRequest, catalog: catalogRequest,
   review: reviewRequest, analysis: analysisRequest, 'analysis-work': analysisWorkRequest };
 const hit = (path, init) => routes[path.split('?')[0]]({
-  env, request: new Request('https://4chess.cc/api/live/' + path, init), waitUntil: promise => void promise
+  env, request: new Request('https://chessdiff.com/api/live/' + path, init), waitUntil: promise => void promise
 });
 const publish = (value = base, token = 'catalog-test') => hit('catalog', {
   method: 'POST', body: JSON.stringify(value), headers: { Authorization: 'Bearer ' + token }

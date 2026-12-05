@@ -1,5 +1,5 @@
 /**
- * Synthesized Chess Sound Effects for Diverge Studio
+ * Synthesized Chess Sound Effects for ChessDiff Studio
  * Synthesized with the Web Audio API; no external sound files are required.
  * Generates natural wooden chess piece acoustics: move, capture, castle, check, promote.
  */

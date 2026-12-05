@@ -28,7 +28,7 @@ export class PositionPosterDialog {
     });
     this.retry.onclick = () => void this.renderPreview();
     this.download.onclick = () => {
-      if (this.current(this.session) && this.session.blob) downloadPng(this.session.blob, 'diverge-position.png');
+      if (this.current(this.session) && this.session.blob) downloadPng(this.session.blob, 'chessdiff-position.png');
     };
     this.copy.onclick = async () => {
       const session = this.session;
@@ -91,7 +91,7 @@ export class PositionPosterDialog {
     const { fen, move, history, engine, elo, orientation } = session;
     const board = new ChessBoard(fen);
     const legal = new Map(board.getLegalMoves().map(candidate => [candidate.uci, candidate.san]));
-    const link = session.link = 'https://4chess.cc/analysis/#' +
+    const link = session.link = 'https://chessdiff.com/analysis/#' +
       new URLSearchParams({ fen, orientation, lang, elo }).toString().replaceAll('%2F', '/');
     this.field.hidden = true;
     session.blob = null;
@@ -162,7 +162,7 @@ export class PositionPosterDialog {
         move: { fen, bestUci: best?.uci, bestSan: best?.san, maiaTopUci: maia?.uci, maiaTopSan: maia?.san },
         series, samples, blind, blindUci: best?.uci, blindNote: word('blindNote'),
         chartTitle: word('chart'), chartNote: word('ranges'), chartUnavailable: word('empty'),
-        brand: '4chess.cc/analysis', source: 'Stockfish · Maia-3', scan: word('scan'),
+        brand: 'chessdiff.com/analysis', source: 'Stockfish · Maia-3', scan: word('scan'),
         qrLink: link.length <= 230 ? link : null,
         legend: [
           best && { role: 'sf', text: word('engine') + ' ' + best.san },

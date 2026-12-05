@@ -124,7 +124,7 @@ globalThis.localStorage = {
   setItem: (k, v) => storageMap.set(k, String(v)),
   removeItem: k => storageMap.delete(k)
 };
-globalThis.location = { origin: 'https://4chess.cc', pathname: '/analysis/' };
+globalThis.location = { origin: 'https://chessdiff.com', pathname: '/analysis/' };
 globalThis.window = {
   addEventListener: (type, fn) => { if (type === 'message') listeners.push(fn); },
   postMessage: (data, targetOrigin) => {
@@ -134,7 +134,7 @@ globalThis.window = {
         for (const fn of listeners) {
           fn({
             source: globalThis.window,
-            origin: 'https://4chess.cc',
+            origin: 'https://chessdiff.com',
             data: {
               type: 'DIVERGE_PREFS_SNAPSHOT',
               requestId: data.requestId,

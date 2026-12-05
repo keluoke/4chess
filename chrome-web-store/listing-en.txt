@@ -1,4 +1,4 @@
-Diverge is a free, open-source chess study tool. Analysis runs locally in your browser and locks automatically during live games.
+ChessDiff is a free, open-source chess study tool. Analysis runs locally in your browser and locks automatically during live games.
 Review a finished Chess.com or Lichess game to see what Stockfish recommends and what Maia predicts a human would play.
 
 Game review with Stockfish 19 and Maia
@@ -11,7 +11,7 @@ Share a chess position as a PNG
 From a key move in the analysis studio, open Share card to show the position and compare Stockfish’s recommendation with the played move or Maia’s first choice. Copy the image or download a landscape or portrait PNG. The card is generated on your device.
 
 Mistake Bank and Intuition Checkup in the web studio
-On 4chess.cc, save intuition traps to a local Mistake Bank and revisit them with spaced practice. Intuition Checkup looks for patterns across up to 10 recent finished Chess.com or Lichess games. You can also import a PGN with multiple games. Study profiles and reports stay in the browser. Enable optional reminders for a linked profile to see new completed games and open its checkup from the extension popup.
+On chessdiff.com, save intuition traps to a local Mistake Bank and revisit them with spaced practice. Intuition Checkup looks for patterns across up to 10 recent finished Chess.com or Lichess games. You can also import a PGN with multiple games. Study profiles and reports stay in the browser. Enable optional reminders for a linked profile to see new completed games and open its checkup from the extension popup.
 
 Image to FEN
 Found a diagram in an article or a forum post? Open the extension and choose Scan page. Check the pieces and whose turn it is, then correct any square before confirming. Play a move on the recognized board, copy its FEN or open it in the studio. The scanner reads visible static diagrams. A diagram alone may leave castling and en passant rights unclear. You can edit the FEN to supply them.
@@ -20,11 +20,11 @@ On-device AI commentary
 On supported Chrome installations, opt in to local AI commentary for an English game recap and notes on key moves. Chrome may need to download its model first. Standard review explanations are available without this option.
 
 Local analysis and fair play
-Diagram recognition, Stockfish analysis and Maia inference run in your browser. Screenshots stay on your device. Maia downloads the selected model on demand and caches it for reuse. Importing a public game link contacts the chess platform. During live games, Diverge disables analysis and clears candidate moves, arrows and heatmaps. Review unlocks when it detects a confirmed finish.
+Diagram recognition, Stockfish analysis and Maia inference run in your browser. Screenshots stay on your device. Maia downloads the selected model on demand and caches it for reuse. Importing a public game link contacts the chess platform. During live games, ChessDiff disables analysis and clears candidate moves, arrows and heatmaps. Review unlocks when it detects a confirmed finish.
 
 Diverge is an independent project. Chess.com and Lichess are supported platforms.
 
-Guide: https://4chess.cc/guide/
-Studio: https://4chess.cc/analysis/?lang=en
-Privacy: https://4chess.cc/privacy/
+Guide: https://chessdiff.com/guide/
+Studio: https://chessdiff.com/analysis/?lang=en
+Privacy: https://chessdiff.com/privacy/
 Source and support: https://github.com/keluoke/4chess

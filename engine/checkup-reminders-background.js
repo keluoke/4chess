@@ -11,7 +11,7 @@ function allowedSender(sender) {
   if (sender.frameId !== 0 || sender.tab?.incognito) return false;
   try {
     const url = new URL(sender.url);
-    return url.origin === 'https://4chess.cc' && /^\/analysis\/?$/.test(url.pathname);
+    return url.origin === 'https://chessdiff.com' && /^\/analysis\/?$/.test(url.pathname);
   } catch {
     return false;
   }

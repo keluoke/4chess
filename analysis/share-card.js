@@ -140,7 +140,7 @@ export function buildShareCardSpec(move = {}, {
     useMaiaDivergence,
     maiaSan: maiaTopSan || playedSan,
     arrows,
-    watermark: '4chess.cc · Diverge'
+    watermark: 'chessdiff.com · ChessDiff'
   };
 }
 
@@ -330,12 +330,12 @@ export function drawShareBoard(ctx, spec, pieceImages, boardX, boardY, boardSize
 }
 
 function moveShareUrl(spec) {
-  if (spec.targetUrl?.startsWith('https://4chess.cc/live/?')) return spec.targetUrl;
+  if (spec.targetUrl?.startsWith('https://chessdiff.com/live/?')) return spec.targetUrl;
   if (!new ChessBoard(spec.fen).isValid) return null;
   const params = new URLSearchParams({
     fen: spec.fen, orientation: spec.orientation, lang: spec.lang, elo: spec.elo
   });
-  return 'https://4chess.cc/analysis/#' + params.toString().replaceAll('%2F', '/');
+  return 'https://chessdiff.com/analysis/#' + params.toString().replaceAll('%2F', '/');
 }
 
 const legendRowHeight = 34;

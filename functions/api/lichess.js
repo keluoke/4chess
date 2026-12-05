@@ -52,7 +52,7 @@ export async function onRequest(context) {
     const response = await fetch(targetUrl, {
       headers: {
         'Accept': 'application/x-ndjson',
-        'User-Agent': 'DivergeChess/1.2 (+https://4chess.cc)'
+        'User-Agent': 'ChessDiff/1.2 (+https://chessdiff.com)'
       },
       signal: AbortSignal.timeout(clocks ? 20000 : 8000)
     });

@@ -12,7 +12,7 @@
 
 ### 2. 提交归属与退场交付（收尾必做）
 - **Git 提交署名规范**：保留现有 Git 作者不变，在每次 commit message 正文末尾附带一行标准 trailer：`Agent: Gem`、`Agent: Coco` 或 `Agent: Ant`。
-- **更新交接文档**：每轮交付时同步更新同一份 [docs/HANDOFF.md](docs/HANDOFF.md)（仅保留顶部当前状态与最近几轮索引），写清本轮改动、对应提交号、验证范围、`4chess.cc` 线上状态（如涉及）及待办事项，并将 `Status` 置为 `READY`。
+- **更新交接文档**：每轮交付时同步更新同一份 [docs/HANDOFF.md](docs/HANDOFF.md)（仅保留顶部当前状态与最近几轮索引），写清本轮改动、对应提交号、验证范围、`chessdiff.com` 线上状态（如涉及）及待办事项，并将 `Status` 置为 `READY`。
 - **发布产物节制**：`manifest.json` 升版本、重新打包 `releases/*.zip`、更新 `chrome-web-store/SUBMISSION_CHECKLIST.md` 等发布动作，仅在用户明确要求发版时执行；日常迭代不顺手改版本号。
 
 ---
@@ -21,7 +21,7 @@
 
 - 本仓库的代码交付以相关提交进入远端 `main` 为完成条件。默认直接在原工作区 `main` 开发（若用户明确要求隔离，也可使用独立 worktree 或临时分支），验证通过后推送 `origin/main`，并核对远端 `main` 包含交付提交。
 - 用户明确要求只交付分支、等待审核或暂停合并时，按用户指定的范围交付。合并使用正常 Git 流程，保留其他工作区的未提交改动。
-- 交付影响 `4chess.cc` 时，核对该提交的 Cloudflare Pages 生产部署，并从线上页面验证本次改动。交付说明与 [docs/HANDOFF.md](docs/HANDOFF.md) 记录 `main` 提交号、测试结果和实际线上状态。
+- 交付影响 `chessdiff.com` 时，核对该提交的 Cloudflare Pages 生产部署，并从线上页面验证本次改动。交付说明与 [docs/HANDOFF.md](docs/HANDOFF.md) 记录 `main` 提交号、测试结果和实际线上状态。
 
 ---
 
@@ -76,11 +76,11 @@
 > **铁律定义 (The Absolute Iron Law):**
 > **严禁将任何体积超过 25MB 的大模型二进制权重文件（如 `models/maia3_model.bin` 等）提交至 Git 仓库，严禁将其作为 Cloudflare Pages 静态资源进行部署。**
 > Cloudflare Pages 平台对单文件部署有不可逾越的 25 MiB 严格体积上限（超出将直接阻断构建与自动部署）。
-> **所有 Maia 模型权重必须 100% 且唯一通过外部对象存储 / 高速 CDN（如 `https://weights.4chess.cc/...`）提供按需流式分发与浏览器端持久化缓存，绝不许打包进 Git 仓库或扩展本地离线包。**
+> **所有 Maia 模型权重必须 100% 且唯一通过外部对象存储 / 高速 CDN（如 `https://weights.chessdiff.com/...`）提供按需流式分发与浏览器端持久化缓存，绝不许打包进 Git 仓库或扩展本地离线包。**
 
 ### 1. 资源分发准则 (Asset Distribution Rules)
 1. **纯 CDN 加载原则（Maia 大模型）**：
-   - 前端与扩展代码（`maia-engine.js`、`maia-inbrowser.js`）仅允许从指定的 CDN 列表拉取模型权重（默认 `https://weights.4chess.cc/maia3_model.bin` 或用户自定义 CDN 节点），严禁配置本地相对路径打包回退（如 `models/maia3_model.bin`）。
+   - 前端与扩展代码（`maia-engine.js`、`maia-inbrowser.js`）仅允许从指定的 CDN 列表拉取模型权重（默认 `https://weights.chessdiff.com/maia3_model.bin` 或用户自定义 CDN 节点），严禁配置本地相对路径打包回退（如 `models/maia3_model.bin`）。
    - 首次下载完成后，前端必须自动存入客户端浏览器 IndexedDB 缓存（`ModelCache`），实现后续使用 0ms 瞬间秒开与断网离线复用。
 2. **轻量化与离线合规原则（Vision 轻量 CNN 资产例外说明）**：
    - 扩展安装包（ZIP）与 Git 仓库源码应保持极简纯代码与轻量资源（整体源码包控制在数兆字节以内）。
@@ -108,4 +108,4 @@
    - 对真正非法或缺步的着法（如 `1. nf3`、`Ke2??`）必须保持 `isPartial = true` 与 `stoppedAtPly` 准确提示，严禁静默跳过或猜测走法。
 3. **真实平台样本防回归与缓存同步**：
    - 凡改动 `engine/game-analyzer.js`、`engine/chess-notation.js`、`content/page-bridge.js`、`content/board-detector.js` 或 `engine/chess-core.js` 的着法解析逻辑，必须保留并通过 `scripts/test_san_case_replay.mjs`（含 Chess.com 实测 `☒` PGN、URL 往返、`Bxc3`/`bxc3` 冲突及 DOM 提谱用例）。
-   - 若改动涉及 `4chess.cc` 网页端解析，必须同步升级 `analysis/sw.js`、`analysis/index.html` 与相关 `?v=` 引用并在推送后从线上验证生效。
+   - 若改动涉及 `chessdiff.com` 网页端解析，必须同步升级 `analysis/sw.js`、`analysis/index.html` 与相关 `?v=` 引用并在推送后从线上验证生效。

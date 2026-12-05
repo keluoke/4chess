@@ -1,4 +1,4 @@
-Diverge to darmowe narzędzie open source do nauki szachów. Analiza działa lokalnie w przeglądarce i automatycznie blokuje się podczas partii na żywo.
+ChessDiff to darmowe narzędzie open source do nauki szachów. Analiza działa lokalnie w przeglądarce i automatycznie blokuje się podczas partii na żywo.
 Przejrzyj zakończoną partię z Chess.com lub Lichess i porównaj rekomendacje Stockfish z przewidywaniami ludzkich posunięć Maia.
 
 Analiza partii ze Stockfish 19 i Maia
@@ -10,16 +10,16 @@ Importuj PGN, wklej partię lub otwórz obsługiwany link publiczny. Śledź wyk
 Udostępnianie pozycji jako PNG
 Twórz lokalnie karty PNG w układzie poziomym lub pionowym, porównując ocenę Stockfish z zagranym posunięciem lub wyborem Maia.
 
-Bank błędów i Przegląd gracza na 4chess.cc
+Bank błędów i Przegląd gracza na chessdiff.com
 Zapisuj pułapki intuicji w lokalnym Banku błędów i analizuj wzorce w maksymalnie 10 ostatnich zakończonych partiach z Chess.com lub Lichess.
 
 Obraz na FEN
 Znalazłeś diagram w artykule? Kliknij Skanuj stronę, sprawdź bierki i stronę na posunięciu, a następnie otwórz pozycję w studiu.
 
 Lokalne obliczenia i fair play
-Rozpoznawanie diagramów, Stockfish i Maia działają w przeglądarce bez wysyłania zrzutów ekranu. Podczas partii na żywo Diverge wyłącza analizę, strzałki i mapy ciepła.
+Rozpoznawanie diagramów, Stockfish i Maia działają w przeglądarce bez wysyłania zrzutów ekranu. Podczas partii na żywo ChessDiff wyłącza analizę, strzałki i mapy ciepła.
 
-Przewodnik: https://4chess.cc/guide/
-Studio: https://4chess.cc/analysis/?lang=pl
-Prywatność: https://4chess.cc/privacy/
+Przewodnik: https://chessdiff.com/guide/
+Studio: https://chessdiff.com/analysis/?lang=pl
+Prywatność: https://chessdiff.com/privacy/
 Kod źródłowy: https://github.com/keluoke/4chess

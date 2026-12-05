@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://4chess.cc/sitemap.xml
+Sitemap: https://chessdiff.com/sitemap.xml

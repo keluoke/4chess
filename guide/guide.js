@@ -3,7 +3,7 @@ const english = { reviewTrainingTitle: 'Review both sides and retry a selection'
   reviewMethodTitle: 'Review guide',
   reviewMethodAccuracy: 'How accuracy is calculated',
   reviewMethodAccuracyBody: 'Stockfish scores are converted to expected score Q. Each move scores A = 100 × exp(−5.11 × ΔQ), where ΔQ is the loss in expected score. Game accuracy averages the volatility-weighted mean and the harmonic mean so that critical errors retain their weight. Forced moves, failed evaluations, clock use and time forfeits are excluded.',
-  reviewMethodAccuracyScope: 'Accuracy is a Diverge estimate. Chess.com and Lichess use their own scoring methods. A lopsided position can still score highly. The workbench shows how many moves counted for each side, which engine ran, and the search depth.',
+  reviewMethodAccuracyScope: 'Accuracy is a ChessDiff estimate. Chess.com and Lichess use their own scoring methods. A lopsided position can still score highly. The workbench shows how many moves counted for each side, which engine ran, and the search depth.',
   reviewMethodQuality: 'How moves are classified',
   reviewMethodQualityBody: 'Best is the current search’s top choice. Other moves are Good below 0.40 pawns of loss, Inaccuracy from 0.40 to below 1.00, Mistake from 1.00 to below 2.00, and Blunder from 2.00. A sole legal move is Forced. Moves with insufficient evidence are Incomplete.',
   reviewMethodLabels: 'Each move has one quality classification. Opening and intuition tags can overlap with it. The intuition scan adds three confirmed labels. An intuition trap is a natural or documented opening move that clearly loses ground on verification. Precise intuition is a less common, near-best move that improves on Maia’s first choice. Beyond intuition remains Stockfish’s first choice on verification, has an estimated Maia choice rate of at most 15%, and improves on Maia’s first choice by at least 0.70 pawns or 8 expected-score points on a 100-point scale. Follow-ups in a combination do not count again. Pausing the scan preserves existing scores and position analysis.',
@@ -34,7 +34,7 @@ const english = { reviewTrainingTitle: 'Review both sides and retry a selection'
   modelsTitle: 'Models, downloads and local caching', model: 'Model', download: 'First download, approx.', where: 'Available in',
   extensionAndWeb: 'Extension & web studio', webOnly: 'Web review only; floating panel stays on Lite',
   modelBody: 'Try 5M first. 23M and 79M require larger downloads and slower computation, so desktop use is recommended. Switching versions starts a new analysis. Caches are separate; clearing browser or site data can require another download.',
-  privacy: 'Engine inference happens in your browser. Weights download from weights.4chess.cc; importing a platform URL requests the game from that platform. A custom CDN URL must match the selected Maia version.',
+  privacy: 'Engine inference happens in your browser. Weights download from weights.chessdiff.com; importing a platform URL requests the game from that platform. A custom CDN URL must match the selected Maia version.',
   fp16: '79M is stored as FP16 and converted to Float32 for computation. Smaller downloads introduce numeric rounding; the weights are not bit-for-bit identical to the original FP32 checkpoint.',
   panelTitle: 'Using the floating panel',
   panelBody: 'The panel aligns with a detected sidebar ad slot. Otherwise it uses a 300 × 600 footprint, bounded by the available screen space. Drag the title bar to move it. Collapse keeps the sidebar cover; Expand Analysis restores the content. To hide it completely, switch off Floating Panel in the toolbar popup.',
@@ -43,7 +43,7 @@ const english = { reviewTrainingTitle: 'Review both sides and retry a selection'
   lockedAnswer: 'Confirm the game has finished. Analysis pages or pages with clear game-over evidence permit analysis; ambiguous game status stays locked.',
   loadingQuestion: 'Model not ready?', loadingAnswer: 'Check download progress, errors, network access and the model URL. Try 5M again if needed. Maia being ready does not imply Stockfish is ready.',
   updateQuestion: 'Still seeing the old extension UI after an update?', updateAnswer: 'Reload the unpacked extension at chrome://extensions, then refresh the source webpage. The website and local extension are separate deployments: updating the website does not update an installed local extension.',
-  maiaLicense: 'Code: AGPL-3.0. For weight terms, see each model card and upstream repository.', aboutTitle: 'About, credits & open-source licenses', projectCredit: 'Diverge · keluoke. Project source and maintenance history: keluoke/4chess.',
+  maiaLicense: 'Code: AGPL-3.0. For weight terms, see each model card and upstream repository.', aboutTitle: 'About, credits & open-source licenses', projectCredit: 'ChessDiff · keluoke. Project source and maintenance history: keluoke/4chess.',
   independent: 'An independent project, with no official affiliation to Chess.com, Lichess, Maia or Stockfish. Each component retains its authorship and license.',
   licenseIntro: 'Expand the project license, third-party notices and full license texts below. They are also included in the extension package. Modification and redistribution must follow each component’s license, including applicable source-distribution obligations.'
 };
@@ -54,7 +54,7 @@ function translate() {
   lang = String(lang || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
   nodes.forEach(node => { node.textContent = (lang === 'en' ? english : chinese)[node.dataset.copy] || chinese[node.dataset.copy]; });
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
-  document.title = lang === 'en' ? 'Diverge · Chess Scanner & Analysis Guide' : '歧路 Diverge · 棋图扫描、分析指南与关于';
+  document.title = lang === 'en' ? 'ChessDiff · Chess Scanner & Analysis Guide' : 'ChessDiff · 棋图扫描、分析指南与关于';
   document.querySelector('meta[name=description]').content = lang === 'en' ? 'Learn to scan webpage chess diagrams and compare Stockfish engine analysis with Maia human intuition. Position study, game review, settings and credits.' : '学习扫描网页棋图，对比 Stockfish 引擎分析与 Maia 人类直觉；了解局面探索、完赛复盘、设置、署名与许可。';
   document.getElementById('language-toggle').textContent = lang === 'en' ? '中文' : 'English';
   document.querySelector('.guide-toc')?.setAttribute('aria-label', lang === 'en' ? 'Table of contents' : '目录');

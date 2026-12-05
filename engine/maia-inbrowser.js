@@ -160,7 +160,7 @@ export class MaiaInBrowserEngine {
     if (pool?.pooled && this._scratch === pool) this._scratchInUse = false;
   }
 
-  async loadModel(urlOrBuffer = 'https://weights.4chess.cc/maia3_model.bin', onProgress = null, expected = null, options) {
+  async loadModel(urlOrBuffer = 'https://weights.chessdiff.com/maia3_model.bin', onProgress = null, expected = null, options) {
     if (this.isReady) return true;
     if (this.initPromise) return this.initPromise;
 

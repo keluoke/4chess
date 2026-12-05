@@ -17,10 +17,10 @@ const browser = await chromium.launch({ channel: 'chromium', headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   const errors = []; page.on('pageerror', error => errors.push(error.message));
-  await page.route('https://weights.4chess.cc/**', route => route.abort());
+  await page.route('https://weights.chessdiff.com/**', route => route.abort());
   await page.goto(`http://127.0.0.1:${server.address().port}/analysis/?lang=en`);
   await page.waitForFunction(() => window.__maiaStudioApp?.positions.length);
-  assert.equal(await page.title(), 'Diverge · Chess Analysis & Game Review');
+  assert.equal(await page.title(), 'ChessDiff · Chess Analysis & Game Review');
   assert.match(await page.locator('meta[name="description"]').getAttribute('content'), /Compare Stockfish/);
   await page.evaluate(() => {
     const app = window.__maiaStudioApp;
@@ -372,7 +372,7 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#review-overview').getAttribute('aria-label'), '双方复盘总览');
   assert.deepEqual(await intuitionTitles.evaluateAll(nodes => nodes.map(node => node.firstChild.textContent)), ['直觉陷阱', '精准突破', '神之一手']);
-  assert.equal(await page.title(), '歧路 Diverge · 局面分析与棋局复盘');
+  assert.equal(await page.title(), 'ChessDiff · 局面分析与棋局复盘');
   assert.match(await page.locator('meta[name="description"]').getAttribute('content'), /对比 Stockfish/);
   await page.evaluate(() => { document.querySelector('.insight-column').scrollTop = 0; });
   await page.screenshot({ path: path.join(output, 'desktop-zh.png'), fullPage: true });
@@ -713,7 +713,7 @@ try {
   assert.equal(await commentary.count(), 0, 'A result is required to show the new commentary');
   const incoming = await browser.newPage({ locale: 'zh-CN' });
   incoming.on('pageerror', error => errors.push(error.message));
-  await incoming.route('https://weights.4chess.cc/**', route => route.abort());
+  await incoming.route('https://weights.chessdiff.com/**', route => route.abort());
   await incoming.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
     value: { async writeText(text) { window.copiedGame = text; } }
   }));
@@ -768,7 +768,7 @@ try {
   assert.ok(shareUrl.startsWith(base + '#pgn='));
   const recipient = await browser.newPage();
   recipient.on('pageerror', error => errors.push(error.message));
-  await recipient.route('https://weights.4chess.cc/**', route => route.abort());
+  await recipient.route('https://weights.chessdiff.com/**', route => route.abort());
   await recipient.goto(shareUrl);
   await recipient.waitForFunction(() => window.__maiaStudioApp?.positions.length === 5);
   assert.deepEqual(await readSession(recipient), [4, 'black', 1400, 'b', 'b']);
@@ -802,7 +802,7 @@ try {
 
   const checkup = await browser.newPage({ serviceWorkers: 'block' });
   checkup.on('pageerror', error => errors.push(error.message));
-  await checkup.route('https://weights.4chess.cc/**', route => route.abort());
+  await checkup.route('https://weights.chessdiff.com/**', route => route.abort());
   await checkup.goto(base + '?lang=en');
   await checkup.waitForFunction(() => window.__maiaStudioApp?.positions.length === 1);
   const accountPgn = '[Site "Chess.com"]\n[White "OtherPlayer"]\n[Black "StudyPlayer"]\n[Result "0-1"]\n1. e4 e5 2. Nf3 Nc6 0-1';
@@ -998,7 +998,7 @@ try {
   const cancelErrors = []; cancelPage.on('pageerror', e => cancelErrors.push(e.message));
   let markLichessStarted, releaseDelayedLichess;
   const lichessStarted = new Promise(resolve => { markLichessStarted = resolve; });
-  await cancelPage.route('https://weights.4chess.cc/**', route => route.abort());
+  await cancelPage.route('https://weights.chessdiff.com/**', route => route.abort());
   await cancelPage.route('https://lichess.org/game/export/*', async route => {
     markLichessStarted();
     await new Promise(resolve => { releaseDelayedLichess = resolve; });

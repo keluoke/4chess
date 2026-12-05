@@ -1,7 +1,7 @@
 {
-  "name": "diverge-chess-analysis",
+  "name": "chessdiff",
   "version": "1.2.18",
-  "description": "Diverge · Compare chess engine analysis and human intuition across webpage diagrams and completed games",
+  "description": "ChessDiff · Compare chess engine analysis and human intuition across webpage diagrams and completed games",
   "type": "module",
   "scripts": {
     "build": "node scripts/prepare_cloudflare.mjs",

@@ -43,7 +43,7 @@ function getModelCacheKey(url) {
 }
 
 function testModelCacheKey() {
-  const url1 = 'https://weights.4chess.cc/maia3_model.bin';
+  const url1 = 'https://weights.chessdiff.com/maia3_model.bin';
   const url2 = 'https://custom-cdn.com/maia3_model.bin';
   const key1 = getModelCacheKey(url1);
   const key2 = getModelCacheKey(url2);

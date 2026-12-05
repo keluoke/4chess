@@ -237,7 +237,7 @@ const syncSnapshotHeader = () => {
       langControl.setAttribute('aria-label', t('switchLanguage'));
     }
   }
-  document.title = 'Diverge · ' + t('snapshotProvenance');
+  document.title = 'ChessDiff · ' + t('snapshotProvenance');
   const brand = document.querySelector('.snapshot-brand');
   if (brand) brand.href = `./index.html?lang=${lang}`;
   const recoveryLink = byId('snapshot-recovery-link');

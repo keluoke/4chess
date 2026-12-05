@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const version = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'))).version;
-const extension = path.resolve(root, process.env.DIVERGE_RELEASE_DIR || 'releases', `diverge-extension-v${version}`);
+const extension = path.resolve(root, process.env.DIVERGE_RELEASE_DIR || 'releases', `chessdiff-extension-v${version}`);
 assert(fs.existsSync(extension), 'Package the current extension first');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'diverge-handoff-'));
 const server = http.createServer((req, res) => {
@@ -30,8 +30,8 @@ try {
     for (let n = 0; n < 50; n++) { if ((await chrome.storage.local.get('defaultElo')).defaultElo !== undefined) return; await new Promise(r => setTimeout(r, 20)); }
     throw new Error('Installation defaults did not initialize');
   });
-  await context.route('https://weights.4chess.cc/**', r => r.abort());
-  await context.route('https://4chess.cc/**', async r => { const u = new URL(r.request().url()); const response = await r.fetch({ url: origin + u.pathname + u.search }); await r.fulfill({ response }); });
+  await context.route('https://weights.chessdiff.com/**', r => r.abort());
+  await context.route('https://chessdiff.com/**', async r => { const u = new URL(r.request().url()); const response = await r.fetch({ url: origin + u.pathname + u.search }); await r.fulfill({ response }); });
   // Observe the new target before navigating: Chromium can otherwise bypass routing
   // for an extension-created tab's initial document and mix production HTML with local modules.
   await worker.evaluate(() => {
@@ -119,7 +119,7 @@ try {
   await context.route(chessReviewUrl, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' + chessReview }));
   await context.route(lichessGameUrl, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' + lichessRound }));
   await context.route('https://www.chess.com/callback/live/game/12345678', route => route.fulfill({ status: 403 }));
-  await context.route('https://4chess.cc/api/chesscom?id=12345678&type=live', route => route.fulfill({
+  await context.route('https://chessdiff.com/api/chesscom?id=12345678&type=live', route => route.fulfill({
     json: { game: { isFinished: true, moveList: 'mC0Kgv5Q', pgnHeaders: { White: 'UX White', Black: 'UX Black', Result: '1-0' } } }
   }));
   const lichessExports = [];
@@ -193,7 +193,7 @@ try {
   await context.route(url => url.href.startsWith(archiveUser + '?'), route => route.fulfill({
     contentType: 'application/x-ndjson', body: archiveEntry('Older001')
   }));
-  const studioUrl = 'https://4chess.cc/analysis/?lang=en';
+  const studioUrl = 'https://chessdiff.com/analysis/?lang=en';
   const reminders = await context.newPage();
   const finished = pgn.replace('UX White', 'BackgroundUser').replace('UX Black', 'OtherPlayer');
   await reminders.goto(studioUrl + '#' + new URLSearchParams({ pgn: finished, checkupSource: 'lichess' }));

@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Diverge · Chess Position Analysis &amp; Game Review</title>
-  <link rel="canonical" href="https://4chess.cc/analysis/">
-  <meta property="og:title" content="Diverge · Chess Analysis Studio">
-  <meta property="og:image" content="https://4chess.cc/site/social.png">
+  <title>ChessDiff · Chess Position Analysis &amp; Game Review</title>
+  <link rel="canonical" href="https://chessdiff.com/analysis/">
+  <meta property="og:title" content="ChessDiff · Chess Analysis Studio">
+  <meta property="og:image" content="https://chessdiff.com/site/social.png?v=20261205-chessdiff">
   <meta name="description" content="Compare Stockfish engine recommendations with Maia human intuition across webpage diagrams, FEN positions, PGNs, and completed games.">
   <script type="module" src="./live-entry.js?v=20261201-team-r4"></script>
   <link rel="manifest" href="manifest.webmanifest">
@@ -48,7 +48,7 @@
     if (location.protocol === 'file:') {
       const banner = document.createElement('div');
       banner.style.cssText = 'background: #991b1b; color: #fff; padding: 10px 16px; font-size: 13px; text-align: center; position: sticky; top: 0; z-index: 99999; box-shadow: 0 2px 8px rgba(0,0,0,0.3);';
-      banner.innerHTML = '⚠️ <strong>Browser security restriction (file://)</strong>: Opening local HTML files directly blocks ES module scripts. Use the <strong>extension popup "Open Analysis Studio"</strong>, visit <strong><a href="https://4chess.cc" target="_blank" style="color: #fef08a; text-decoration: underline;">https://4chess.cc</a></strong>, or run a local HTTP server.';
+      banner.innerHTML = '⚠️ <strong>Browser security restriction (file://)</strong>: Opening local HTML files directly blocks ES module scripts. Use the <strong>extension popup "Open Analysis Studio"</strong>, visit <strong><a href="https://chessdiff.com" target="_blank" style="color: #fef08a; text-decoration: underline;">https://chessdiff.com</a></strong>, or run a local HTTP server.';
       document.body.prepend(banner);
     }
   </script>
@@ -65,7 +65,7 @@
         </svg>
       </span>
       <div class="studio-title">
-        <span data-i18n="studioName">Diverge</span>
+        <span data-i18n="studioName">ChessDiff</span>
         <span class="studio-badge" data-i18n="studioBadge">Analysis Studio</span>
       </div>
     </div>
@@ -162,7 +162,7 @@
           </span>
           <span aria-hidden="true">→</span>
         </button>
-        <a class="study-home-tool" href="https://chromewebstore.google.com/detail/diverge-chess-analysis-sc/egiimjkekgiaimaagaljiclacljmdkmo">
+        <a class="study-home-tool" href="https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4m0 6v4a1 1 0 0 1-1 1h-4m-6 0H5a1 1 0 0 1-1-1v-4M8 12h8"/></svg>
           <span class="study-home-tool-copy">
             <strong data-i18n="homeExtensionTitle">Install the browser extension</strong>
@@ -493,7 +493,7 @@
       <form id="maia-trend-settings" hidden>
         <label><span data-i18n="intuitionEdition">Intuition model</span><select id="maia-trend-model" class="btn-header"></select></label>
         <label><span data-i18n="engineEdition">Engine version</span><select id="maia-trend-engine" class="btn-header"></select></label>
-        <p id="maia-trend-extension-note" hidden><a href="https://4chess.cc/analysis/" target="_blank" rel="noopener" data-i18n="standardWebOnly">Local extension pages use SF19 Lite; open the web studio for Standard</a></p>
+        <p id="maia-trend-extension-note" hidden><a href="https://chessdiff.com/analysis/" target="_blank" rel="noopener" data-i18n="standardWebOnly">Local extension pages use SF19 Lite; open the web studio for Standard</a></p>
         <div class="maia-trend-settings-actions">
           <button type="button" id="maia-trend-settings-cancel" class="btn-header" data-i18n="btnCancel">Cancel</button>
           <button type="submit" class="btn-header btn-primary" data-i18n="maiaTrendApply">Apply and refresh</button>
@@ -510,7 +510,7 @@
       <p class="settings-model-note" data-i18n="largeModelNote">SF19 Standard: about 99 MB. Maia 5M / 23M / 79M: about 29 / 109 / 166 MB. Cached in your browser after download. Switching versions starts a new review.</p>
       <p class="settings-model-note" id="studio-engine-experience" role="note" aria-live="polite" hidden></p><p class="settings-model-note" id="preference-sync-status"></p>
       <p class="settings-model-note desktop-interaction-help" data-i18n="boardInteractionHelp"></p>
-      <p class="settings-model-note" id="extension-standard-note" hidden><a href="https://4chess.cc/analysis/" target="_blank" rel="noopener" data-i18n="standardWebOnly">Local extension pages use SF19 Lite; open the web studio for Standard</a></p>
+      <p class="settings-model-note" id="extension-standard-note" hidden><a href="https://chessdiff.com/analysis/" target="_blank" rel="noopener" data-i18n="standardWebOnly">Local extension pages use SF19 Lite; open the web studio for Standard</a></p>
       <label><span data-i18n="eloLabel">Intuition Elo:</span><select id="elo-selector" class="btn-header"><option value="1100" data-i18n="eloBeginner">1100 (Beginner)</option><option value="1500" data-i18n="eloIntermediate">1500 (Intermediate)</option><option value="1900" selected data-i18n="eloClub">1900 (Club)</option><option value="2200" data-i18n="eloMaster">2200 (Master)</option></select></label>
       <p class="settings-model-note" id="studio-elo-hint" aria-live="polite" hidden></p>
       <label><span data-i18n="wholeReviewMode">Full-game review</span><select id="review-mode" class="btn-header"><option value="quick" data-i18n="reviewModeQuick">Quick review</option><option value="deep" data-i18n="reviewModeDeep">Deep · Full D14, key moves up to D18</option></select></label>
@@ -665,6 +665,7 @@
       <div class="bank-backup-actions">
         <button type="button" class="btn-header" id="btn-bank-export" data-i18n="bankExport">Export backup</button>
         <button type="button" class="btn-header" id="btn-bank-import" data-i18n="bankImport">Import backup</button>
+        <a class="btn-header" id="bank-previous-site" href="https://chessdiff.com/migrate/" target="_blank" rel="noopener" data-i18n="bankPreviousSite" hidden>Move data from 4chess.cc</a>
         <input type="file" id="bank-import-file" accept=".json,application/json" hidden>
       </div>
     </details>
@@ -865,7 +866,7 @@
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=20261205-trap-practice').catch((e) => {
+        navigator.serviceWorker.register('sw.js?v=20261205-chessdiff').catch((e) => {
           console.debug('[PWA] SW register skipped:', e);
         });
       });

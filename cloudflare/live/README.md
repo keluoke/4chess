@@ -1,4 +1,4 @@
-# 4chess.cc 赛事转播
+# chessdiff.com 赛事转播
 
 `/live/` 跟随频道当前赛事。指定 `event`、`round`、`game` 和 `ply` 的链接保留赛事、轮次、单盘和位置。棋王战原有链接和棋谜使用的接口继续支持。频道没有赛事时会显示空状态。
 
@@ -33,7 +33,7 @@
 ```sh
 printf 'Authorization: Bearer %s\n' "$(cat "$LIVE_CATALOG_TOKEN_FILE")" |
   curl --fail-with-body -sS -H @- -H 'Content-Type: application/json' \
-    --data-binary @event.json https://4chess.cc/api/live/catalog
+    --data-binary @event.json https://chessdiff.com/api/live/catalog
 ```
 
 先提交 `preview: true` 校验配置与棋谱来源。Lichess 返回可发现的轮次数，直连 PGN 返回首轮可解析的台数。确认来源、时区和开赛时间后，以同一赛事 ID 将 `preview` 改为 `false` 发布。发布后可通过 `/api/live/event?id=<eventId>` 校验。频道入口在展示窗口内生效，当前正在直播的赛事优先，同状态按 `priority` 排序。改期可更新原赛事配置，来源身份改变时使用新赛事 ID。

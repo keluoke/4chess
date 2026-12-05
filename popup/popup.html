@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Diverge · Chess Diagram Scanner &amp; Review</title>
+  <title>ChessDiff · Chess Diagram Scanner &amp; Review</title>
   <link rel="stylesheet" href="../ui/theme.css">
   <link rel="stylesheet" href="popup.css">
   <link rel="stylesheet" href="../ui/chessboard.css">
@@ -13,7 +13,7 @@
     <header class="popup-header">
       <div class="popup-brand">
         <span class="popup-logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8c0-4.5-6-4.5-6-9m6 9c0-4.5 6-4.5 6-9"/><path d="m3 7 3-3 3 3m6 0 3-3 3 3"/></svg></span>
-        <div><h1 data-i18n="popupBrand">Diverge</h1><p data-i18n="popupSubtitle">Human intuition · Engine insight</p></div>
+        <div><h1 data-i18n="popupBrand">ChessDiff</h1><p data-i18n="popupSubtitle">Human intuition · Engine insight</p></div>
       </div>
       <span id="status-pill" class="status-pill" data-i18n="reviewOnly">Study only</span>
     </header>
@@ -26,10 +26,10 @@
       <div class="eyebrow">ANOTHER WAY TO SEE YOUR GAME</div>
       <h2 data-i18n="popupHeadline">Where do engine and intuition diverge?</h2>
       <p data-i18n="popupIntro">Scan a webpage diagram or revisit a finished game. Compare both perspectives.</p>
-      <a id="guide-link" class="guide-entry" href="https://4chess.cc/guide/?lang=en" target="_blank" rel="noopener"><strong data-i18n="firstUseGuide">First time? Read the guide ↗</strong><small data-i18n="firstUseSteps">Scan a diagram or open an analysis board → Compare both perspectives</small></a>
+      <a id="guide-link" class="guide-entry" href="https://chessdiff.com/guide/?lang=en" target="_blank" rel="noopener"><strong data-i18n="firstUseGuide">First time? Read the guide ↗</strong><small data-i18n="firstUseSteps">Scan a diagram or open an analysis board → Compare both perspectives</small></a>
     </section>
     <nav class="popup-actions" aria-label="Analysis pages">
-      <a id="studio-link" href="https://4chess.cc/analysis/" target="_blank" rel="noopener" class="action-secondary"><span data-i18n="btnReviewStudio">Open Analysis Studio</span><span aria-hidden="true">↗</span></a>
+      <a id="studio-link" href="https://chessdiff.com/analysis/" target="_blank" rel="noopener" class="action-secondary"><span data-i18n="btnReviewStudio">Open Analysis Studio</span><span aria-hidden="true">↗</span></a>
       <div class="platform-actions">
         <a href="https://lichess.org/analysis" target="_blank" rel="noopener" data-i18n="btnLichess">Lichess Analysis</a>
         <a href="https://www.chess.com/analysis" target="_blank" rel="noopener" data-i18n="btnChesscom">Chess.com Analysis</a>
@@ -48,12 +48,12 @@
       <p data-i18n="sfWebHelp">This setting affects the web review studio. The floating panel and Scan always use SF19 Lite.</p>
       <label for="model-preset-select">Maia-3</label>
       <select id="model-preset-select"><option value="5m">5M · 29 MB</option><option value="23m">23M · 109 MB</option><option value="79m">79M · 166 MB</option></select>
-      <details class="custom-cdn"><summary data-i18n="modelCustomOption">Custom CDN address</summary><input type="url" id="cdn-url" aria-label="Model CDN URL" placeholder="https://weights.4chess.cc/maia3_model.bin"><small data-i18n="customModelHelp">The URL must match the selected Maia version.</small></details>
+      <details class="custom-cdn"><summary data-i18n="modelCustomOption">Custom CDN address</summary><input type="url" id="cdn-url" aria-label="Model CDN URL" placeholder="https://weights.chessdiff.com/maia3_model.bin"><small data-i18n="customModelHelp">The URL must match the selected Maia version.</small></details>
       <p data-i18n="modelCacheHelp">Reuse downloaded models in this browser.</p>
       <p id="engine-experience-hint" role="note" aria-live="polite" hidden></p><p id="preference-feedback" role="status"></p>
     </details>
     <aside class="fair-play-note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 8 3v6c0 5-8 9-8 9S4 17 4 12V6z"/><path d="m8 12 3 3 5-6"/></svg><p data-i18n="fairPlayNote">Locked during live games. Review unlocks when the game ends.</p></aside>
-    <footer class="popup-footer"><a href="https://4chess.cc/guide/?lang=en#about" target="_blank" rel="noopener" data-i18n="aboutCredits">About · Credits &amp; licenses</a><button type="button" data-theme-toggle>Dark</button></footer>
+    <footer class="popup-footer"><a href="https://chessdiff.com/guide/?lang=en#about" target="_blank" rel="noopener" data-i18n="aboutCredits">About · Credits &amp; licenses</a><button type="button" data-theme-toggle>Dark</button></footer>
   </main>
   <script type="module" src="popup.js"></script>
   <script type="module" src="../ui/theme.js"></script>

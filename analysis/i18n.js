@@ -1,5 +1,5 @@
 /**
- * Diverge Studio Internationalization (i18n) Module
+ * ChessDiff Studio Internationalization (i18n) Module
  * Delegates locale resolution and JSON loading to ../i18n/registry.js and ../i18n/loader.js
  * Persists user preference to localStorage and chrome.storage.local
  */

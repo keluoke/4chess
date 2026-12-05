@@ -1,4 +1,4 @@
-# Developing Diverge
+# Developing ChessDiff
 
 Use Node.js 24 and run the commands from the repository root. The studio and the extension share chess rules, inference and review code. They have separate build outputs.
 
@@ -16,7 +16,7 @@ Open [the local studio](http://127.0.0.1:8000/analysis/), choose a sample game, 
 
 Run `npm run package`. In `chrome://extensions`, enable Developer mode, choose **Load unpacked** and select the generated `releases/diverge-extension-v<version>/` directory. Reload the extension and its source tab after rebuilding. The release ZIP contains the same distribution files. If the Qimi source is unavailable, run `npm run package -- --verify-only` and load the unpacked extension under `releases/verification/`. Use `DIVERGE_RELEASE_DIR=releases/verification` when running the package integrity, release browser or scan browser tests against that build.
 
-For a finished game, the floating panel shows both engines. Hover or focus a candidate to preview its arrow. Its settings control the two arrow layers independently. For a static diagram, choose **Scan page**, check orientation, pieces and side to move, then confirm. A diagram alone cannot establish castling rights or an en passant target. See the [bilingual user guide](https://4chess.cc/guide/) for panel controls, move annotations and the studio handoff.
+For a finished game, the floating panel shows both engines. Hover or focus a candidate to preview its arrow. Its settings control the two arrow layers independently. For a static diagram, choose **Scan page**, check orientation, pieces and side to move, then confirm. A diagram alone cannot establish castling rights or an en passant target. See the [bilingual user guide](https://chessdiff.com/guide/) for panel controls, move annotations and the studio handoff.
 
 ## Work on an engine or the scanner
 

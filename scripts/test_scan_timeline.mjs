@@ -15,7 +15,7 @@ fs.mkdirSync(ext);
 const version = JSON.parse(fs.readFileSync(root + "/manifest.json")).version;
 execFileSync("unzip", [
   "-q",
-  root + `/releases/diverge-extension-v${version}.zip`,
+  root + `/releases/chessdiff-extension-v${version}.zip`,
   "-d",
   ext,
 ]);

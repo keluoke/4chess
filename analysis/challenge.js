@@ -5,7 +5,7 @@ import { FairPlayGuard } from '../content/fair-play-guard.js?v=20261025-v115';
 
 const params = new URLSearchParams(location.hash.slice(1));
 await initI18n();
-document.title = 'Diverge · ' + t('challengeTitle');
+document.title = 'ChessDiff · ' + t('challengeTitle');
 document.querySelector('meta[name="description"]').content = t('challengeDescription');
 
 const byId = id => document.getElementById(id);

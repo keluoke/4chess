@@ -217,7 +217,7 @@ export class LiveCollector {
     if (Date.now() < this.sourceRetryAt(origin)) throw new Error('Broadcast source cooling down');
     try {
       const response = await fetch(origin + path, {
-        headers: { Accept: accept, 'User-Agent': 'DivergeChess Live (+https://4chess.cc)' },
+        headers: { Accept: accept, 'User-Agent': 'ChessDiff Live (+https://chessdiff.com)' },
         signal: AbortSignal.timeout(6000),
         redirect: 'manual'
       });

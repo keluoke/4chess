@@ -34,7 +34,7 @@ const env = { LIVE_COLLECTOR: {
     return handler(request, route, event, roundId, null, LIVE_EVENTS[event]);
   } })
 } };
-const route = (path, init) => ({ env, request: new Request('https://4chess.cc/api/live/' + path, init),
+const route = (path, init) => ({ env, request: new Request('https://chessdiff.com/api/live/' + path, init),
   waitUntil: promise => void promise });
 const round = 'round=xLgOJ6cb';
 const headers = { Authorization: 'Bearer internal-test-token' };

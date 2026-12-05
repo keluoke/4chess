@@ -351,7 +351,7 @@ try {
     window.heldTrendBand = 600;
   });
   const gameQuery = new URLSearchParams({ event: 'wcc2026', round: current.id, lang: 'en', ply: '0', orientation: 'black' });
-  const gameLink = 'https://4chess.cc/live/?' + gameQuery;
+  const gameLink = 'https://chessdiff.com/live/?' + gameQuery;
   const line128 = Array.from({ length: 32 }, () => 'g1f3.g8f6.f3g1.f6g8').join('.');
   gameQuery.set('line', line128);
   gameQuery.set('base', ChessBoard.INITIAL_FEN);
@@ -366,7 +366,7 @@ try {
   await longBranch.locator('#share-card-qr-note').getByText(/Copy the link to share the full variation/).waitFor();
   await longBranch.locator('#btn-share-card-link').click();
   const fullLink = await longBranch.evaluate(() => navigator.clipboard.readText());
-  assert.equal(fullLink, 'https://4chess.cc/live/?' + gameQuery);
+  assert.equal(fullLink, 'https://chessdiff.com/live/?' + gameQuery);
   assert.ok(fullLink.length > 600);
   await longBranch.evaluate(() => window.releaseTrendBand());
   await longBranch.locator('#share-card-canvas:visible').waitFor();
@@ -462,7 +462,7 @@ try {
   assert.ok(chartLegend.some(text => text.startsWith('M ')));
   assert.ok(posterText.includes('Human perspective · Moves by rating'));
   assert.equal(await page.evaluate(() => window.chartTitleInk), '#193129', 'Chart title has dark ink against the light chart card');
-  assert.ok(posterText.includes('Scan to try this move on 4chess.cc'));
+  assert.ok(posterText.includes('Scan to try this move on chessdiff.com'));
   assert.ok(!posterText.some(text => text.startsWith('At 2600 Elo')));
   assert.ok(await page.evaluate(() => window.cardText.includes('600') && window.cardText.includes('2600')));
   const noteY = await page.evaluate(() => window.cardNoteY);
@@ -660,7 +660,7 @@ try {
   await phone.evaluate(async () => {
     const { ModelCache } = await import('/engine/model-cache.js');
     const { getModelCacheKey } = await import('/engine/model-loader.js');
-    await ModelCache.saveModel(getModelCacheKey('https://weights.4chess.cc/maia3_23m.bin'), new ArrayBuffer(8));
+    await ModelCache.saveModel(getModelCacheKey('https://weights.chessdiff.com/maia3_23m.bin'), new ArrayBuffer(8));
     await (await import('/engine/engine-preferences.js')).savePreferences({ stockfishVariant: 'standard' });
   });
   await phone.reload();

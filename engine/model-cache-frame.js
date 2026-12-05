@@ -7,7 +7,7 @@ function permittedParent(origin) {
   if (origin === ownOrigin) return true;
   try {
     const url = new URL(origin);
-    return url.protocol === 'https:' && (['lichess.org', 'chess.com'].some(host => url.hostname === host || url.hostname.endsWith(`.${host}`)) || url.hostname === '4chess.cc');
+    return url.protocol === 'https:' && (['lichess.org', 'chess.com'].some(host => url.hostname === host || url.hostname.endsWith(`.${host}`)) || url.hostname === 'chessdiff.com');
   } catch { return false; }
 }
 

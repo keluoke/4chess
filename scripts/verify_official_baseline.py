@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-歧路 Diverge · 官方推理对照基线与消融实验验证套件 (Official Inference Baseline Verification)
+ChessDiff · 官方推理对照基线与消融实验验证套件 (Official Inference Baseline Verification)
 
 本脚本严格执行两个维度的科学度量：
 1. 【实现一致性 (Implementation Consistency)】:
@@ -521,7 +521,7 @@ def run_history_ablation_test(py_runner):
 
 def main():
     print("=" * 70)
-    print("歧路 Diverge · 官方推理对照基线与消融实验验证套件")
+    print("ChessDiff · 官方推理对照基线与消融实验验证套件")
     print("=" * 70)
     print(f"模型权重来源: {MODEL_PATH}")
 

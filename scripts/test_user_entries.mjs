@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'diverge-entries-'));
 const extension = path.join(scratch, 'extension'); fs.mkdirSync(extension);
 execFileSync(process.execPath, ['scripts/package_extension.mjs'], { cwd: root });
-execFileSync('unzip', ['-q', path.join(root, `releases/diverge-extension-v${JSON.parse(fs.readFileSync(path.join(root,'manifest.json'))).version}.zip`), '-d', extension]);
+execFileSync('unzip', ['-q', path.join(root, `releases/chessdiff-extension-v${JSON.parse(fs.readFileSync(path.join(root,'manifest.json'))).version}.zip`), '-d', extension]);
 for (const file of ['LICENSE', 'LICENSES/GPL-2.0.txt', 'LICENSES/GPL-3.0.txt', 'LICENSES/AGPL-3.0.txt', 'THIRD_PARTY_NOTICES.md', 'guide/index.html']) assert(fs.existsSync(path.join(extension, file)));
 assert(!fs.existsSync(path.join(extension, 'engine/stockfish-standard-web.js')));
 assert(!fs.existsSync(path.join(extension, 'lib/stockfish-19-standard.js')));
@@ -28,7 +28,7 @@ try {
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
   const id = new URL(worker.url()).host;
   let downloads = 0;
-  context.on('request', req => { if (req.url().startsWith('https://weights.4chess.cc')) downloads++; });
+  context.on('request', req => { if (req.url().startsWith('https://weights.chessdiff.com')) downloads++; });
   const fixture = '<!doctype html><html><head><style>body{margin:0;background:#eee}wc-chess-board{display:block;position:absolute;left:180px;top:100px;width:600px;height:600px;background:#adbb91}.ad-slot{position:absolute;left:1030px;top:100px;width:300px;height:600px;background:#900;color:white}</style></head><body><wc-chess-board></wc-chess-board><div class="ad-slot">Advertisement</div><div class="clock-running">10:00</div><button aria-label="Resign">Resign</button></body></html>';
   const isolatedHeaders = {'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'};
   await context.route('https://www.chess.com/play/online*', route => route.fulfill({ contentType:'text/html', headers:isolatedHeaders, body:fixture }));
@@ -85,7 +85,7 @@ try {
   assert.equal(await popup.locator('#ui-language').inputValue(),'en');
   await popup.locator('#ui-language').selectOption('zh');
   await popup.waitForFunction(()=>document.documentElement.lang==='zh-CN');
-  assert.equal(await popup.locator('#guide-link').getAttribute('href'),'https://4chess.cc/guide/?lang=zh');
+  assert.equal(await popup.locator('#guide-link').getAttribute('href'),'https://chessdiff.com/guide/?lang=zh');
   await popup.locator('.advanced-settings > summary').click();
   assert.equal(await popup.locator('#model-preset-select option').count(),3);
   await popup.locator('#model-preset-select').selectOption('79m'); await popup.locator('#sf-preset-select').selectOption('standard');
@@ -123,10 +123,10 @@ try {
   assert.match(svgChecks.score,/-0.80/); assert.equal(svgChecks.dash,null); for(const key of ['sfOnly','neither','consensus','cleared']) assert(svgChecks[key],key);
   await arrowsPage.close();
   // Actual bundled WASM must work inside an isolated host iframe before Maia finishes downloading.
-  await worker.evaluate(()=>chrome.storage.local.set({maiaVariant:'5m',stockfishVariant:'lite',cloudflareCdnUrl:'https://weights.4chess.cc/maia3_model.bin'}));
+  await worker.evaluate(()=>chrome.storage.local.set({maiaVariant:'5m',stockfishVariant:'lite',cloudflareCdnUrl:'https://weights.chessdiff.com/maia3_model.bin'}));
   let releaseDownload;
   const pendingDownload = new Promise(resolve=>{releaseDownload=resolve});
-  await context.route('https://weights.4chess.cc/maia3_model.bin',async route=>{await pendingDownload;await route.abort().catch(()=>{})});
+  await context.route('https://weights.chessdiff.com/maia3_model.bin',async route=>{await pendingDownload;await route.abort().catch(()=>{})});
   let pieces=''; const ranks={1:'RNBQKBNR',2:'PPPPPPPP',7:'pppppppp',8:'rnbqkbnr'};
   for(const [rank,types] of Object.entries(ranks)) [...types].forEach((type,index)=>{pieces+=`<div class="piece ${type===type.toUpperCase()?'w':'b'}${type.toLowerCase()} square-${index+1}${rank}"></div>`});
   const engineFixtureUrl='https://www.chess.com/analysis/rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR_w_KQkq_-_0_1';

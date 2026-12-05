@@ -220,7 +220,7 @@ function showNextOnCalendar() {
     .replace(/[\\,;]/g, character => '\\' + character);
   const url = new URL('/live/', location.origin);
   url.search = new URLSearchParams({ event: eventId, round: next.id, lang });
-  const calendar = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Diverge//Chess Live//EN', 'BEGIN:VEVENT',
+  const calendar = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ChessDiff//Chess Live//EN', 'BEGIN:VEVENT',
     'UID:' + eventId + '-' + next.id + '@4chess.cc', 'DTSTAMP:' + iso(Date.now()), 'DTSTART:' + iso(next.startsAt),
     'SUMMARY:' + title, 'URL:' + url.href, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
   downloadFile(new Blob([calendar], { type: 'text/calendar;charset=utf-8' }), eventId + '-' + next.id + '.ics');
@@ -636,14 +636,14 @@ function paintEvent() {
   $('title').textContent = shortTitle;
   const event = state.event;
   if (!event) {
-    document.title = shortTitle + ' · Diverge';
+    document.title = shortTitle + ' · ChessDiff';
     $('match-score').replaceChildren();
     return;
   }
   const title = eventTitle(event);
   $('title').textContent = eventId === 'wcc2026' ? shortTitle : title;
   $('title').title = title;
-  document.title = title + ' · Diverge';
+  document.title = title + ' · ChessDiff';
   const score = $('match-score');
   const names = event.players.map(player => Object.assign(document.createElement('span'), { className: 'score-full', textContent: playerName(player) }));
   const shortNames = { '14205483': lang === 'zh' ? '辛' : 'SIN', '46616543': lang === 'zh' ? '古' : 'GUK' };
@@ -1838,13 +1838,13 @@ function liveLinks(includeBranch = true) {
     event: eventId, round: state.round, lang, ply: String(state.cursor), orientation: board.orientation
   });
   if (state.game) query.set('game', state.game);
-  const baseLink = 'https://4chess.cc/live/?' + query;
+  const baseLink = 'https://chessdiff.com/live/?' + query;
   if (includeBranch && state.branch) {
     if (state.branch.line.length > MAX_SHARED_VARIATION) return null;
     query.set('line', state.branch.line.join('.'));
     query.set('base', state.branch.baseFen);
   }
-  const link = 'https://4chess.cc/live/?' + query;
+  const link = 'https://chessdiff.com/live/?' + query;
   return { link, qrLink: link.length <= MAX_POSTER_QR_URL ? link : baseLink };
 }
 

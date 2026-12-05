@@ -161,7 +161,7 @@ startCheckupReminders(api, async () => {
   }
   return ndjson([game('NewGame1', 'mate')]);
 });
-const sender = { frameId: 0, url: 'https://4chess.cc/analysis/' };
+const sender = { frameId: 0, url: 'https://chessdiff.com/analysis/' };
 const send = subscriptions => new Promise(resolve =>
   api.runtime.onMessage.fire({ type: 'CHECKUP_BACKGROUND_SYNC', subscriptions }, sender, resolve)
 );
@@ -170,7 +170,7 @@ const resolveReminder = reminder => new Promise(resolve =>
 );
 const input = { ...lichess, profileId: 'child', state: mergeCheckupObservation({}, first) };
 assert.equal(api.runtime.onMessage.fire({ type: 'CHECKUP_BACKGROUND_SYNC', subscriptions: [input] },
-  { ...sender, url: 'https://4chess.cc/guide' }, () => assert.fail('Non-studio sender accepted')), undefined);
+  { ...sender, url: 'https://chessdiff.com/guide' }, () => assert.fail('Non-studio sender accepted')), undefined);
 assert.equal((await send([{ ...input, platform: 'other' }])).ok, false);
 assert.equal((await send([input])).ok, true);
 assert.equal(alarm.periodInMinutes, CHECKUP_ALARM_MINUTES);
