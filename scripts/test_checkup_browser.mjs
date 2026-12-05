@@ -81,8 +81,11 @@ try {
   await page.locator('#btn-studio-new-profile').click();
   await editor.waitFor();
   await page.locator('#study-profile-cancel').click();
-  await page.locator('#btn-intuition-checkup').click();
+  await page.locator('#btn-mistake-bank').click();
+  const bankDialog = page.locator('#mistake-bank-dialog');
+  await bankDialog.getByRole('button', { name: 'Player checkup' }).click();
   await dialog.waitFor();
+  assert(await page.locator('#checkup-fit-method').isHidden(), 'Advanced options stay out of the first-run path');
   assert(await profileSelect.isHidden());
   await page.locator('#btn-checkup-new-profile').click();
   assert(await editor.isVisible());
@@ -458,7 +461,11 @@ try {
     app.maiaEngine.predict = async (fen, elo) => ({
       moves: [{ uci: fen.startsWith('rnbqkb1r') ? 'f3g1' : 'g1f3', rawProb: elo === 2200 ? 0.6 : 0.25 }]
     });
-    app.startPractice = (item, { queue }) => { window.reportPractice = { item, queue }; };
+    const startPractice = app.startPractice.bind(app);
+    app.startPractice = (item, options) => {
+      window.reportPractice = { item, queue: options.queue };
+      if (window.runRealReportPractice) startPractice(item, options);
+    };
   });
   const replayMoves = Array.from({ length: 14 }, (_, i) =>
     `${i + 1}. ${i % 2 ? 'Ng1 Ng8' : 'Nf3 Nf6'}`).join(' ');
@@ -469,11 +476,14 @@ try {
   await settings();
   await page.locator('[data-checkup-source="local"]').click();
   await page.locator('#checkup-pgn-text').fill(replayPgn);
+  await openDetails(dialog.locator('.checkup-advanced'));
   await page.locator('#checkup-fit-method').selectOption('fine');
 
   await page.locator('#btn-checkup-fetch').click();
-  await page.locator('#checkup-confirm-name').fill('Trainee');
-  await page.locator('#btn-checkup-start').click();
+  assert.equal(await page.locator('#checkup-confirm-name').inputValue(), '', 'A tied PGN batch asks who to analyze');
+  await dialog.locator('#checkup-batch-players').getByRole('button', { name: 'Select Trainee' }).click();
+  assert.equal(await page.locator('#checkup-confirm-name').inputValue(), 'Trainee');
+  await page.locator('#btn-checkup-start').press('Enter');
   await page.waitForFunction(() => window.__maiaStudioApp.checkup.latestReport?.traps?.length > 5 &&
     !window.__maiaStudioApp.checkup.busy);
   assert(await statistics.locator('.checkup-fit-breakdown').isHidden());
@@ -488,13 +498,86 @@ try {
   assert(await practiceFeatured.isVisible());
   assert.equal(await reportBox.locator('.checkup-summary-card .checkup-practice-featured').count(), 0);
   assert.equal(await featured.locator(':scope > .checkup-top-traps .checkup-trap-row').count(), 3);
+  assert.doesNotMatch(await featured.locator(':scope > .checkup-top-traps').innerText(), /→/, 'The recommended list keeps the solution hidden');
   assert.match(await reportBox.locator('.checkup-summary-record').innerText(), /Batch results\s*0 W 1 D 0 L\s*Score 50%/);
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     assert(await featured.evaluate(section => section.scrollWidth <= section.clientWidth));
     assert(await practiceFeatured.isVisible());
+    const [frame, button] = await Promise.all([dialog.boundingBox(), practiceFeatured.boundingBox()]);
+    assert(button.y + button.height <= frame.y + frame.height && button.height >= 44,
+      'The first training action is inside the initial mobile dialog viewport');
   }
+  const trainingReport = await page.evaluate(() => __maiaStudioApp.checkup.latestReport);
+  const firstRecommendation = featured.locator(':scope > .checkup-top-traps .checkup-trap-row').first();
+  await firstRecommendation.getByRole('button', { name: '+ Save to bank', exact: true }).click();
+  await featured.getByRole('button', { name: 'View saved positions (1)' }).waitFor();
+  const saveForLater = featured.getByRole('button', { name: 'Save for later (3)' });
+  await saveForLater.click();
+  const openSaved = featured.getByRole('button', { name: 'View saved positions (3)' });
+  await openSaved.waitFor();
+  assert(await featured.getByRole('button', { name: 'Saved in bank' }).first().isDisabled());
+  await page.evaluate(async () => {
+    const bank = __maiaStudioApp.mistakeBank;
+    const [first] = await bank.store.listTraps(bank.activeProfile.id);
+    await bank.store.upsertTrap({ ...first, id: 'unrelated-bank-position' });
+  });
+  await openSaved.click();
+  await bankDialog.waitFor();
+  const savedRows = bankDialog.locator('[data-trap-id]');
+  assert.deepEqual(await savedRows.evaluateAll(rows => rows.map(row => row.dataset.trapId).sort()),
+    trainingReport.traps.slice(0, 3).map(trap => trap.id).sort());
+  assert.doesNotMatch(await bankDialog.locator('#bank-trap-list').innerText(), /→/);
+  const bankPractice = bankDialog.locator('#btn-bank-practice');
+  assert.match(await bankPractice.innerText(), /3/);
+  assert((await bankPractice.boundingBox()).height >= 44);
+  assert(await bankDialog.locator('#btn-bank-export').isHidden(), 'Backup tools are collapsed by default');
+  await bankDialog.locator('#bank-phase-filter').selectOption('endgame');
+  await bankPractice.waitFor({ state: 'hidden' });
+  await bankDialog.locator('#bank-trap-list').getByRole('button', { name: 'View all saved positions' }).click();
+  await bankPractice.waitFor();
+  if (process.env.TEST_CHECKUP_CARDS) await bankDialog.screenshot({ path: process.env.TEST_CHECKUP_CARDS + '-bank.png' });
+  await bankDialog.getByRole('button', { name: 'Back to checkup report', exact: true }).click();
+  await dialog.waitFor();
+  assert.equal(await page.evaluate(() => __maiaStudioApp.checkup.latestReport.id), trainingReport.id);
+  await page.evaluate(async () => {
+    const app = __maiaStudioApp;
+    await app.mistakeBank.store.removeTrap('unrelated-bank-position');
+    const rootFen = app.checkup.latestReport.traps[0].fenBefore;
+    const { ChessBoard } = await import('/engine/chess-core.js');
+    window.realPracticeMove = new ChessBoard(rootFen).getLegalMoves({ includeSan: false })[0].uci;
+    const evaluate = app.stockfish.evaluate;
+    window.originalPracticeEvaluate = evaluate;
+    app.stockfish.evaluate = async (fen, depth) => ({
+      depth, scoreCp: fen === rootFen ? 300 : -300, pv: [window.realPracticeMove],
+      bestMove: { uci: window.realPracticeMove, san: 'Move' }
+    });
+    window.runRealReportPractice = true;
+  });
+  await practiceFeatured.click();
+  const practicePanel = page.locator('#practice-panel');
+  const selectedMove = await page.evaluate(() => window.realPracticeMove);
+  await page.locator(`#board-container [data-square="${selectedMove.slice(0, 2)}"]`).click();
+  await page.locator(`#board-container [data-square="${selectedMove.slice(2, 4)}"]`).click();
+  await practicePanel.getByText('This move works.', { exact: false }).waitFor();
+  await practicePanel.getByRole('button', { name: 'Next position' }).click();
+  const skip = practicePanel.getByRole('button', { name: 'Skip for now' });
+  await skip.click();
+  await skip.click();
+  await practicePanel.getByText('Independent 1 · With hints 0 · Revealed 0 · Retry later 2').waitFor();
+  await practicePanel.getByRole('button', { name: 'Back to checkup report' }).click();
+  await dialog.waitFor();
+  assert.equal(await page.evaluate(() => __maiaStudioApp.checkup.latestReport.id), trainingReport.id);
+  await page.waitForFunction(async id => (await __maiaStudioApp.mistakeBank.store.get('traps', id))?.srs.stage === 1,
+    trainingReport.traps[0].id);
+  await page.evaluate(() => {
+    const app = __maiaStudioApp;
+    app.stockfish.evaluate = window.originalPracticeEvaluate;
+    window.runRealReportPractice = false;
+    window.reportPractice = null;
+  });
   if (process.env.TEST_CHECKUP_CARDS) {
+    await featured.screenshot({ path: process.env.TEST_CHECKUP_CARDS + '-training.png' });
     await reportBox.locator('.checkup-summary-card').screenshot({ path: process.env.TEST_CHECKUP_CARDS + '-mobile-layout.png' });
   }
   await openDetails(statistics);
@@ -916,7 +999,7 @@ try {
       `All three metric values fit at ${width}px with the same font size`);
   }
   assert.deepEqual(errors, []);
-  console.log('PASS checkup workbench: incremental reports, overview cache and openings, profile isolation, reminders, safe cancellation, exact replay, topic practice, scoped share cards, PNG export and anonymous engine-free challenges.');
+  console.log('PASS checkup workbench: first-run controls, scoped save and practice return with SRS, incremental reports, overview cache and openings, profile isolation, reminders, safe cancellation, exact replay, topic practice, scoped share cards, PNG export and anonymous engine-free challenges.');
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));

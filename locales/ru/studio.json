@@ -932,5 +932,19 @@
   "returnBroadcast": "Вернуться к трансляции",
   "originChesscom": "Из Chess.com",
   "originLichess": "Из Lichess",
-  "originScan": "Из сканера"
+  "originScan": "Из сканера",
+  "checkupUsernameLabel": "Имя пользователя на платформе",
+  "checkupAdvanced": "Настройки анализа",
+  "checkupOpenSaved": "Сохранённые позиции ({count})",
+  "checkupSaveTop": "Сохранить на потом ({count})",
+  "checkupPracticeSaves": "При начале тренировки эти позиции сохраняются в банке ошибок для повторения.",
+  "checkupSavedCount": "В банк ошибок добавлены новые позиции ({count}).",
+  "checkupNoPractice": "В этих партиях нет подтверждённых ловушек для тренировки. Сами партии можно просмотреть ниже.",
+  "bankThisCheckup": "Позиции, сохранённые из этой проверки",
+  "bankViewAllSaved": "Показать все сохранённые позиции",
+  "bankNoFilterMatches": "Нет сохранённых позиций, подходящих под эти фильтры.",
+  "bankNoCheckupSaved": "Из этой проверки пока нет сохранённых позиций.",
+  "bankPhaseLabel": "Стадия партии",
+  "bankSortLabel": "Порядок сортировки",
+  "bankManagement": "Профиль и резервная копия"
 }

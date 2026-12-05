@@ -1494,3 +1494,33 @@ button,input,select,textarea { font-family:inherit; }
     padding:8px 9px;
   }
 }
+
+.checkup-advanced { margin:12px 0 0;color:var(--text-muted);font-size:13px; }
+.checkup-advanced > summary { width:fit-content;min-height:34px;padding-block:7px;cursor:pointer; }
+.checkup-advanced-options { display:flex;flex-wrap:wrap;gap:8px 16px;padding:4px 0 8px; }
+#checkup-batch-players { margin-bottom:10px; }
+#checkup-batch-players .btn-header[aria-pressed="true"] { background:var(--dg-green-soft);color:var(--brand-green); }
+.checkup-report-box > .checkup-report-meta { padding:0 2px 4px; }
+.checkup-featured-traps { border-color:var(--brand-green); }
+.checkup-featured-header { display:grid; }
+.checkup-featured-header h3 { font-size:15px; }
+.checkup-training-actions { display:flex;flex-wrap:wrap;gap:6px; }
+.checkup-training-hint { margin:0;font-size:12px;color:var(--text-muted); }
+.checkup-training-empty,.bank-report-context { padding:10px 12px;border-radius:10px;background:var(--dg-paper);font-size:13px; }
+.bank-report-context { display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-bottom:10px; }
+.bank-report-context strong { margin-inline-end:auto; }
+.bank-report-context[hidden],.checkup-training-actions [hidden],#checkup-batch-players[hidden],#btn-bank-practice[hidden] { display:none; }
+.bank-empty p { margin:0 0 8px; }
+@media(max-width:720px) {
+  .checkup-training-actions .btn-header,.checkup-trap-actions .btn-header,.bank-report-context .btn-header { min-height:44px;height:auto; }
+}
+.checkup-save-group[hidden],.bank-toolbar[hidden] { display:none; }
+.checkup-trap-actions .is-saved:disabled { opacity:1;color:var(--brand-green);border-color:transparent;background:transparent; }
+.bank-primary-actions > select { margin-inline-start:auto;max-width:min(100%,210px); }
+.bank-management { border-top:1px solid var(--dg-line);margin-top:12px;padding-top:6px; }
+.bank-management summary { width:fit-content;min-height:34px;padding-block:7px;cursor:pointer;color:var(--text-muted);font-size:13px; }
+.bank-management[open] summary { margin-bottom:8px; }
+.bank-backup-actions { display:flex;flex-wrap:wrap;gap:8px; }
+@media(max-width:720px) {
+  .bank-primary-actions .btn-header,.bank-toolbar .btn-header,.bank-trap-actions .btn-header { min-height:44px;height:auto; }
+}

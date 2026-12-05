@@ -932,5 +932,19 @@
   "returnBroadcast": "Wróć do transmisji",
   "originChesscom": "Z Chess.com",
   "originLichess": "Z Lichess",
-  "originScan": "Ze skanu"
+  "originScan": "Ze skanu",
+  "checkupUsernameLabel": "Nazwa użytkownika na platformie",
+  "checkupAdvanced": "Opcje analizy",
+  "checkupOpenSaved": "Zobacz zapisane pozycje ({count})",
+  "checkupSaveTop": "Zapisz na później ({count})",
+  "checkupPracticeSaves": "Rozpoczęcie treningu zapisuje te pozycje w banku błędów do późniejszej powtórki.",
+  "checkupSavedCount": "Zapisano nowe pozycje w banku błędów ({count}).",
+  "checkupNoPractice": "W tych partiach nie znaleziono potwierdzonych pułapek do ćwiczenia. Poniżej możesz obejrzeć partie.",
+  "bankThisCheckup": "Pozycje zapisane z tej diagnozy",
+  "bankViewAllSaved": "Zobacz wszystkie zapisane pozycje",
+  "bankNoFilterMatches": "Żadna zapisana pozycja nie pasuje do tych filtrów.",
+  "bankNoCheckupSaved": "Nie ma jeszcze zapisanych pozycji z tej diagnozy.",
+  "bankPhaseLabel": "Faza partii",
+  "bankSortLabel": "Sortuj pozycje",
+  "bankManagement": "Profil i kopia zapasowa"
 }

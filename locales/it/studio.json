@@ -932,5 +932,19 @@
   "returnBroadcast": "Torna alla trasmissione",
   "originChesscom": "Da Chess.com",
   "originLichess": "Da Lichess",
-  "originScan": "Da scansione"
+  "originScan": "Da scansione",
+  "checkupUsernameLabel": "Nome utente sulla piattaforma",
+  "checkupAdvanced": "Opzioni di analisi",
+  "checkupOpenSaved": "Vedi le posizioni salvate ({count})",
+  "checkupSaveTop": "Salva per dopo ({count})",
+  "checkupPracticeSaves": "Quando inizi ad allenarti, queste posizioni vengono salvate nella raccolta errori per ripassarle più avanti.",
+  "checkupSavedCount": "Hai salvato {count} nuove posizioni nella raccolta errori.",
+  "checkupNoPractice": "In queste partite non sono emerse trappole verificate su cui esercitarsi. Puoi comunque rivedere le partite qui sotto.",
+  "bankThisCheckup": "Posizioni salvate da questo check-up",
+  "bankViewAllSaved": "Vedi tutte le posizioni salvate",
+  "bankNoFilterMatches": "Nessuna posizione salvata corrisponde a questi filtri.",
+  "bankNoCheckupSaved": "Al momento non ci sono posizioni salvate da questo check-up.",
+  "bankPhaseLabel": "Fase della partita",
+  "bankSortLabel": "Ordina le posizioni",
+  "bankManagement": "Profilo e backup"
 }

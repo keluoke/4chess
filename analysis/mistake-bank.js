@@ -16,6 +16,7 @@ export class MistakeBank {
   sort = 'due';
   openGeneration = 0;
   refreshGeneration = 0;
+  renderGeneration = 0;
   savedIds = new Set();
   profiles = [];
   activeProfile = null;
@@ -45,6 +46,8 @@ export class MistakeBank {
     this.statsEl = document.getElementById('bank-stats-bar');
     this.statusEl = document.getElementById('bank-status-note');
     this.listEl = document.getElementById('bank-trap-list');
+    this.toolbar = document.getElementById('bank-toolbar');
+    this.reportContextEl = document.getElementById('bank-report-context');
     this.filterButtons = [...document.querySelectorAll('#mistake-bank-dialog [data-bank-filter]')];
 
     if (!this.supported) {
@@ -188,6 +191,7 @@ export class MistakeBank {
     const previousId = this.activeProfile?.id;
     this.profiles = profiles;
     this.activeProfile = profile;
+    if (this.reportContext?.profileId !== profile.id) this.reportContext = null;
     this.savedIds = new Set(traps.map(item => item.id));
     const due = traps.filter(item => (item.srs?.nextReviewAt ?? 0) <= Date.now()).length;
     if (this.badge) {
@@ -241,15 +245,22 @@ export class MistakeBank {
     this.renderProfileOptions(select);
   }
 
-  async open() {
+  async open({ report } = {}) {
     if (!this.allowed() || !this.dialog) return;
     const generation = ++this.openGeneration;
     await this.refreshState();
     if (generation !== this.openGeneration || !this.allowed()) return;
+    const previousContext = this.reportContext;
+    this.reportContext = report?.profileId === this.activeProfile?.id ? report : null;
+    if (this.reportContext?.ids || (previousContext && !this.reportContext)) {
+      this.filter = this.reportContext ? 'all' : 'due';
+      this.phase = 'all';
+      this.sort = 'due';
+    }
     await this.renderDialog();
     if (generation !== this.openGeneration || !this.allowed()) return;
     if (!this.dialog.open) this.dialog.showModal();
-    this.closeBtn?.focus();
+    (this.btnPractice && !this.btnPractice.disabled ? this.btnPractice : this.closeBtn)?.focus({ preventScroll: true });
   }
 
   close() {
@@ -403,12 +414,13 @@ export class MistakeBank {
     };
   }
 
-  async startPracticeQueue(queue, startItem = queue[0]) {
-    if (!this.allowed() || !queue.length) return;
+  async startPracticeQueue(queue, startItem = queue[0], bankReport = this.reportContext) {
+    if (!this.allowed() || !queue.length || queue.some(item => item.profileId !== this.activeProfile?.id)) return;
     this.close();
     this.app.startPractice(startItem, {
       queue,
       mode: 'bank',
+      bankReport,
       onItemResult: async (item, status) => {
         if (!item?.id) return;
         await this.store.recordPracticeResult(item.id, status);
@@ -417,13 +429,61 @@ export class MistakeBank {
     });
   }
 
+  filterReportTraps(traps, context = this.reportContext) {
+    if (!context?.ids) return traps;
+    const ids = new Set(context.ids);
+    return traps.filter(item => ids.has(item.id));
+  }
+
+  practiceSelection(traps) {
+    const now = Date.now();
+    const due = traps.filter(item => (item.srs?.nextReviewAt ?? 0) <= now);
+    return { queue: (due.length ? due : traps).slice(0, 5), due: !!due.length };
+  }
+
   async startDailyPractice() {
-    await this.refreshState();
-    const due = await this.store.listTraps(this.activeProfile.id, { filter: 'due', phase: this.phase });
-    const pool = due.length ? due : await this.store.listTraps(this.activeProfile.id, { filter: 'all', phase: this.phase });
-    const queue = pool.slice(0, 5);
-    if (!queue.length) return;
-    await this.startPracticeQueue(queue, queue[0]);
+    const { id } = this.activeProfile;
+    const { filter, phase, sort, reportContext, openGeneration } = this;
+    const traps = await this.store.listTraps(id, { filter, phase, sort });
+    if (openGeneration !== this.openGeneration || !this.dialog.open || this.activeProfile?.id !== id ||
+        this.store.getActiveProfileId() !== id || filter !== this.filter || phase !== this.phase || sort !== this.sort ||
+        reportContext !== this.reportContext) return;
+    const { queue } = this.practiceSelection(this.filterReportTraps(traps, reportContext));
+    await this.startPracticeQueue(queue);
+  }
+
+  action(label, run) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-header';
+    button.textContent = t(label);
+    button.onclick = run;
+    return button;
+  }
+
+  renderReportContext() {
+    if (!this.reportContextEl) return;
+    const context = this.reportContext;
+    this.reportContextEl.hidden = !context;
+    this.reportContextEl.replaceChildren();
+    if (!context) return;
+    const copy = document.createElement('strong');
+    copy.textContent = context.ids ? t('bankThisCheckup') : t('bankFilterAll');
+    const back = this.action('checkupReplayBack', () => {
+      this.close();
+      void context.onReturn();
+    });
+    this.reportContextEl.append(copy, back);
+    if (context.ids) this.reportContextEl.append(this.action('bankViewAllSaved', () => {
+      this.reportContext = { ...context, ids: null };
+      void this.renderDialog();
+    }));
+  }
+
+  resetFilters() {
+    this.filter = 'all';
+    this.phase = 'all';
+    void this.renderDialog();
   }
 
   async exportJson() {
@@ -459,13 +519,23 @@ export class MistakeBank {
     if (this.phaseSelect) this.phaseSelect.value = this.phase;
     if (this.sortSelect) this.sortSelect.value = this.sort;
 
-    const traps = await this.store.listTraps(this.activeProfile.id, { filter: this.filter, phase: this.phase, sort: this.sort });
-    const stats = await this.store.getProfileStats(this.activeProfile.id);
-    const dueCount = stats.dueTotal;
-    const checkups = await this.store.listCheckups(this.activeProfile.id);
+    const generation = ++this.renderGeneration;
+    const id = this.activeProfile.id;
+    const { filter, phase, sort, reportContext, openGeneration } = this;
+    const [matches, stats, checkups] = await Promise.all([
+      this.store.listTraps(id, { filter, phase, sort }),
+      this.store.getProfileStats(id),
+      this.store.listCheckups(id)
+    ]);
+    if (generation !== this.renderGeneration || openGeneration !== this.openGeneration || id !== this.activeProfile?.id ||
+        id !== this.store.getActiveProfileId()) return;
+    const traps = this.filterReportTraps(matches, reportContext);
+    this.renderReportContext();
+    const hasSaved = reportContext?.ids ? reportContext.ids.some(id => this.savedIds.has(id)) : stats.total > 0;
+    if (this.toolbar) this.toolbar.hidden = !hasSaved;
 
     if (this.statsEl) {
-      this.statsEl.hidden = !stats.total && !checkups.length;
+      this.statsEl.hidden = !!reportContext?.ids || (!stats.total && !checkups.length);
       if (!this.statsEl.hidden) {
         this.statsEl.replaceChildren();
         const summaryLine = document.createElement('span');
@@ -495,19 +565,31 @@ export class MistakeBank {
     }
 
     if (this.btnPractice) {
-      const totalInProfile = this.savedIds.size;
-      this.btnPractice.disabled = !totalInProfile;
-      this.btnPractice.textContent = dueCount > 0
-        ? t('bankStartDuePractice', { count: Math.min(5, dueCount) })
-        : t('bankStartAnyPractice', { count: Math.min(5, totalInProfile) });
+      const { queue, due } = this.practiceSelection(traps);
+      this.btnPractice.hidden = !queue.length;
+      this.btnPractice.disabled = !queue.length;
+      this.btnPractice.textContent = t(due ? 'bankStartDuePractice' : 'bankStartAnyPractice', { count: queue.length });
     }
 
     if (!this.listEl) return;
     this.listEl.replaceChildren();
     if (!traps.length) {
-      const empty = document.createElement('p');
+      const empty = document.createElement('div');
       empty.className = 'bank-empty';
-      empty.textContent = t(this.filter === 'due' && this.savedIds.size ? 'bankNoDueTraps' : 'bankEmpty');
+      const message = document.createElement('p');
+      if (hasSaved) {
+        message.textContent = t(filter === 'due' && phase === 'all' ? 'bankNoDueTraps' : 'bankNoFilterMatches');
+        empty.append(message, this.action('bankViewAllSaved', () => this.resetFilters()));
+      } else if (reportContext?.ids) {
+        message.textContent = t('bankNoCheckupSaved');
+        empty.append(message);
+      } else {
+        message.textContent = t('bankEmpty');
+        empty.append(message, this.action('checkupBtn', () => {
+          this.close();
+          void this.app.checkup?.open();
+        }));
+      }
       this.listEl.append(empty);
       return;
     }
@@ -520,7 +602,7 @@ export class MistakeBank {
       const header = document.createElement('div');
       header.className = 'bank-trap-header';
       const title = document.createElement('strong');
-      title.textContent = `${trap.moveNumber}${trap.turn === 'w' ? '. ' : '… '}${trap.playedSan} → ${trap.bestSan}`;
+      title.textContent = `${trap.moveNumber}${trap.turn === 'w' ? '. ' : '… '}${trap.playedSan}`;
       const meta = document.createElement('span');
       meta.className = 'bank-trap-meta';
       const parts = [
@@ -555,7 +637,7 @@ export class MistakeBank {
       btnDual.textContent = t('practiceDualEngine');
       btnDual.onclick = () => {
         this.close();
-        this.app.enterTemporaryPositionAnalysis?.(trap, { returnTo: 'bank' });
+        this.app.enterTemporaryPositionAnalysis?.(trap, { returnTo: 'bank', bankReport: this.reportContext });
       };
       actions.append(btnDual);
 

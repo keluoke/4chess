@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="analysis.css?v=20261125-position-poster">
   <link rel="stylesheet" href="../ui/chessboard.css?v=20261025-v115">
   <link rel="preload" href="../ui/fonts/InterVariable.woff2?v=4.1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="workbench.css?v=20261204-ux10x">
+  <link rel="stylesheet" href="workbench.css?v=20261205-checkup-training">
   <link rel="stylesheet" href="./review-share.css?v=20261125-poster-focus">
 </head>
 <body class="diverge-ui">
@@ -619,48 +619,54 @@
       <h2 id="mistake-bank-title" data-i18n="mistakeBankTitle">Intuition mistake bank</h2>
       <button type="button" class="btn-header" id="btn-close-mistake-bank" data-i18n="btnClose">Close</button>
     </div>
-    <div class="bank-profile-bar">
-      <select id="bank-profile-select" class="btn-header" aria-label="Profile"></select>
-      <button type="button" class="btn-header" id="btn-bank-edit-profile" data-i18n="bankEditProfile">Edit player names</button>
-      <button type="button" class="btn-header" id="btn-bank-new-profile" data-i18n="bankNewProfile">New profile</button>
-      <button type="button" class="btn-header" id="btn-bank-delete-profile" data-i18n="bankDeleteProfile" hidden>Delete profile</button>
+    <div id="bank-report-context" class="bank-report-context" hidden></div>
+    <div class="bank-primary-actions">
+      <button type="button" class="btn-header btn-primary" id="btn-bank-practice" disabled></button>
+      <select id="bank-profile-select" class="btn-header" data-i18n-aria="checkupProfile" aria-label="Profile"></select>
     </div>
-    <form id="bank-profile-form" class="bank-profile-form" hidden>
-      <input type="text" id="bank-profile-name" maxlength="40" required data-i18n-placeholder="bankProfileNamePlaceholder" placeholder="档案名称（如：孩子 / 自己）">
-      <input type="text" id="bank-profile-aliases" data-i18n-placeholder="bankProfileAliasesPlaceholder" placeholder="常用棋手名或平台 ID，用逗号分隔">
-      <div class="bank-profile-form-actions">
-        <button type="button" class="btn-header" id="btn-bank-profile-cancel" data-i18n="btnCancel">Cancel</button>
-        <button type="submit" class="btn-header btn-primary" data-i18n="bankSaveProfile">Save profile</button>
-      </div>
-    </form>
-    <p class="bank-status-note" id="bank-status-note" role="status"></p>
     <div class="bank-stats-bar" id="bank-stats-bar" hidden></div>
-    <div class="bank-toolbar">
+    <div class="bank-toolbar" id="bank-toolbar">
       <div class="bank-filters" role="group">
         <button type="button" class="btn-header" data-bank-filter="due" aria-pressed="true" data-i18n="bankFilterDue">Due today</button>
         <button type="button" class="btn-header" data-bank-filter="all" aria-pressed="false" data-i18n="bankFilterAll">All traps</button>
         <button type="button" class="btn-header" data-bank-filter="mastered" aria-pressed="false" data-i18n="bankFilterMastered">Mastered</button>
       </div>
       <div class="bank-selects">
-        <select id="bank-phase-filter" class="btn-header">
+        <select id="bank-phase-filter" class="btn-header" data-i18n-aria="bankPhaseLabel">
           <option value="all" data-i18n="bankPhaseAll">All phases</option>
           <option value="opening" data-i18n="bankPhase_opening">Opening</option>
           <option value="middlegame" data-i18n="bankPhase_middlegame">Middlegame</option>
           <option value="endgame" data-i18n="bankPhase_endgame">Endgame</option>
         </select>
-        <select id="bank-sort-filter" class="btn-header">
+        <select id="bank-sort-filter" class="btn-header" data-i18n-aria="bankSortLabel">
           <option value="due" data-i18n="bankSortDue">Due first</option>
           <option value="loss" data-i18n="bankSortLoss">Biggest loss</option>
         </select>
       </div>
     </div>
-    <div class="bank-primary-actions">
-      <button type="button" class="btn-header btn-primary" id="btn-bank-practice" disabled></button>
-      <button type="button" class="btn-header" id="btn-bank-export" data-i18n="bankExport">Export backup</button>
-      <button type="button" class="btn-header" id="btn-bank-import" data-i18n="bankImport">Import backup</button>
-      <input type="file" id="bank-import-file" accept=".json,application/json" hidden>
-    </div>
     <div class="bank-trap-list" id="bank-trap-list"></div>
+    <details class="bank-management">
+      <summary data-i18n="bankManagement">Profile and backup</summary>
+      <div class="bank-profile-bar">
+        <button type="button" class="btn-header" id="btn-bank-edit-profile" data-i18n="bankEditProfile">Edit player names</button>
+        <button type="button" class="btn-header" id="btn-bank-new-profile" data-i18n="bankNewProfile">New profile</button>
+        <button type="button" class="btn-header" id="btn-bank-delete-profile" data-i18n="bankDeleteProfile" hidden>Delete profile</button>
+      </div>
+      <form id="bank-profile-form" class="bank-profile-form" hidden>
+        <input type="text" id="bank-profile-name" maxlength="40" required data-i18n-placeholder="bankProfileNamePlaceholder" placeholder="档案名称（如：孩子 / 自己）">
+        <input type="text" id="bank-profile-aliases" data-i18n-placeholder="bankProfileAliasesPlaceholder" placeholder="常用棋手名或平台 ID，用逗号分隔">
+        <div class="bank-profile-form-actions">
+          <button type="button" class="btn-header" id="btn-bank-profile-cancel" data-i18n="btnCancel">Cancel</button>
+          <button type="submit" class="btn-header btn-primary" data-i18n="bankSaveProfile">Save profile</button>
+        </div>
+      </form>
+      <p class="bank-status-note" id="bank-status-note" role="status"></p>
+      <div class="bank-backup-actions">
+        <button type="button" class="btn-header" id="btn-bank-export" data-i18n="bankExport">Export backup</button>
+        <button type="button" class="btn-header" id="btn-bank-import" data-i18n="bankImport">Import backup</button>
+        <input type="file" id="bank-import-file" accept=".json,application/json" hidden>
+      </div>
+    </details>
   </dialog>
 
   <dialog class="checkup-dialog" id="checkup-dialog" aria-labelledby="checkup-title">
@@ -695,22 +701,9 @@
         <button type="button" class="btn-header" data-checkup-source="chesscom" aria-pressed="false">Chess.com</button>
         <button type="button" class="btn-header" data-checkup-source="local" aria-pressed="false" data-i18n="checkupSourceLocal">Local PGN batch</button>
       </div>
-      <label class="checkup-screen-control">
-        <span data-i18n="checkupScreenSetting">Screening rating</span>
-        <select id="checkup-screen-elo" class="btn-header">
-          <option value="" data-i18n="checkupScreenAuto">Auto (prefer game ratings)</option>
-        </select>
-      </label>
-      <label class="checkup-screen-control">
-        <span data-i18n="checkupFitSetting">Intuition fit</span>
-        <select id="checkup-fit-method" class="btn-header">
-          <option value="standard" data-i18n="checkupFitStandard">Standard (4 bands)</option>
-          <option value="fine" data-i18n="checkupFitFine">Detailed (6 bands, slower)</option>
-        </select>
-      </label>
     </div>
     <div id="checkup-username-row" class="checkup-input-row">
-      <input type="text" id="checkup-username" data-i18n-placeholder="checkupUsernamePlaceholder" placeholder="输入用户名（自动拉取最近 10 盘完赛标准棋）">
+      <input type="text" id="checkup-username" autocomplete="off" spellcheck="false" data-i18n-aria="checkupUsernameLabel" data-i18n-placeholder="checkupUsernamePlaceholder" placeholder="输入用户名（自动拉取最近 10 盘完赛标准棋）">
       <div id="checkup-player-choices" class="checkup-player-choices" role="group" data-i18n-aria="checkupPlayersFromGame" aria-label="本局棋手" hidden></div>
     </div>
     <div id="checkup-local-row" class="checkup-local-row" hidden>
@@ -726,11 +719,30 @@
     </div>
     <div id="checkup-confirm-box" class="checkup-confirm-box" hidden>
       <p id="checkup-confirm-prompt"></p>
+      <div id="checkup-batch-players" class="checkup-player-choices" role="group" data-i18n-aria="checkupConfirmNamePlaceholder" hidden></div>
       <div class="checkup-confirm-row">
-        <input type="text" id="checkup-confirm-name" data-i18n-placeholder="checkupConfirmNamePlaceholder" placeholder="确认统计的棋手名">
+        <input type="text" id="checkup-confirm-name" data-i18n-aria="checkupConfirmNamePlaceholder" data-i18n-placeholder="checkupConfirmNamePlaceholder" placeholder="确认统计的棋手名">
         <button type="button" class="btn-header btn-primary" id="btn-checkup-start" data-i18n="checkupStart">Start checkup</button>
       </div>
     </div>
+    <details class="checkup-advanced">
+      <summary data-i18n="checkupAdvanced">Analysis options</summary>
+      <div class="checkup-advanced-options">
+      <label class="checkup-screen-control">
+        <span data-i18n="checkupScreenSetting">Screening rating</span>
+        <select id="checkup-screen-elo" class="btn-header">
+          <option value="" data-i18n="checkupScreenAuto">Auto (prefer game ratings)</option>
+        </select>
+      </label>
+      <label class="checkup-screen-control">
+        <span data-i18n="checkupFitSetting">Intuition fit</span>
+        <select id="checkup-fit-method" class="btn-header">
+          <option value="standard" data-i18n="checkupFitStandard">Standard (4 bands)</option>
+          <option value="fine" data-i18n="checkupFitFine">Detailed (6 bands, slower)</option>
+        </select>
+      </label>
+      </div>
+    </details>
     </section>
     <div id="checkup-progress-box" class="checkup-progress-box" hidden>
       <div class="checkup-progress-info">
@@ -848,11 +860,11 @@
   </dialog>
 
   <script type="module" src="../ui/theme.js?v=20261130-i18n-r2"></script>
-  <script type="module" src="analysis.js?v=20261205-review-perf"></script>
+  <script type="module" src="analysis.js?v=20261205-checkup-training"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js?v=20261205-review-perf').catch((e) => {
+        navigator.serviceWorker.register('sw.js?v=20261205-checkup-training').catch((e) => {
           console.debug('[PWA] SW register skipped:', e);
         });
       });

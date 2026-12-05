@@ -31,10 +31,11 @@ export class ReviewPractice {
     return trig ? { from: trig.from, to: trig.to } : null;
   }
 
-  start(item, { queue = [item], mode = 'game', onItemResult = null } = {}) {
+  start(item, { queue = [item], mode = 'game', onItemResult = null, bankReport = null } = {}) {
     this.stop();
     if (!this.allowed()) return;
     this.mode = mode;
+    this.bankReport = mode === 'bank' ? bankReport : null;
     this.onItemResult = typeof onItemResult === 'function' ? onItemResult : null;
     this.queue = mode === 'bank'
       ? queue.filter(entry => !!entry?.fenBefore).slice()
@@ -115,7 +116,7 @@ export class ReviewPractice {
       ['reveal', 'practiceReveal', () => this.reveal()],
       ['analyze', 'practiceDualEngine', () => this.openDualEngineAnalysis()],
       ['share', 'shareCardBtn', () => this.openShareCard()],
-      ['skip', 'practiceSkip', () => this.next(true)], ['exit', 'practiceBack', () => this.returnToWorkbench()]
+      ['skip', 'practiceSkip', () => this.next(true)], ['exit', this.mode === 'bank' ? 'bankBackToBank' : 'practiceBack', () => this.returnToWorkbench()]
     ]) {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'btn-header'; button.textContent = t(label);
       button.onclick = action; controls.append(button); this.controls[key] = button;
@@ -497,20 +498,36 @@ export class ReviewPractice {
     }
     this.panel.append(list);
     const back = document.createElement('button'); back.type = 'button'; back.className = 'btn-header btn-primary'; back.textContent = t(mode === 'bank' ? 'bankBackToBank' : 'practiceBack');
-    back.onclick = () => this.returnToWorkbench(); this.panel.append(back);
+    const actions = document.createElement('div'); actions.className = 'practice-controls';
+    back.onclick = () => this.returnToWorkbench(); actions.append(back);
+    const bankReport = this.bankReport;
+    const origin = this.origin;
+    if (bankReport) {
+      const report = document.createElement('button');
+      report.type = 'button'; report.className = 'btn-header'; report.textContent = t('checkupReplayBack');
+      report.onclick = () => {
+        if (!this.finished || this.bankReport !== bankReport || !this.allowed() || this.epoch !== this.app.gameEpoch) return;
+        this.stop();
+        this.app.restorePracticeOrigin?.(origin);
+        void bankReport.onReturn();
+      };
+      actions.append(report);
+    }
+    this.panel.append(actions);
     back.focus({ preventScroll: true });
   }
 
   returnToWorkbench(move) {
     const origin = this.origin;
     const mode = this.mode;
+    const bankReport = this.bankReport;
     this.stop();
     if (mode === 'bank') {
       if (move?.fenBefore) {
-        this.app.enterTemporaryPositionAnalysis?.(move, { returnTo: 'bank' });
+        this.app.enterTemporaryPositionAnalysis?.(move, { returnTo: 'bank', bankReport });
       } else {
         this.app.restorePracticeOrigin?.(origin);
-        this.app.mistakeBank?.open?.();
+        this.app.mistakeBank?.open?.({ report: bankReport });
       }
       return;
     }
@@ -528,6 +545,7 @@ export class ReviewPractice {
     if (this.app.el?.boardContainer) this.app.el.boardContainer.inert = false;
     this.origin = null;
     this.mode = 'game';
+    this.bankReport = null;
     this.onItemResult = null;
     if (this.panel) this.panel.hidden = true;
     if (this.app.reviewResult) this.app.renderBlunderCards?.();

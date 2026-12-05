@@ -932,5 +932,19 @@
   "returnBroadcast": "Voltar à transmissão",
   "originChesscom": "Do Chess.com",
   "originLichess": "Do Lichess",
-  "originScan": "Da captura"
+  "originScan": "Da captura",
+  "checkupUsernameLabel": "Nome de usuário na plataforma",
+  "checkupAdvanced": "Opções de análise",
+  "checkupOpenSaved": "Ver posições salvas ({count})",
+  "checkupSaveTop": "Salvar para depois ({count})",
+  "checkupPracticeSaves": "Ao começar a praticar, estas posições são salvas no banco de erros para revisão futura.",
+  "checkupSavedCount": "{count} novas posições salvas no seu banco de erros.",
+  "checkupNoPractice": "Nenhuma armadilha verificada para praticar nestas partidas. Você ainda pode rever as partidas abaixo.",
+  "bankThisCheckup": "Posições salvas desta avaliação",
+  "bankViewAllSaved": "Ver todas as posições salvas",
+  "bankNoFilterMatches": "Nenhuma posição salva corresponde a estes filtros.",
+  "bankNoCheckupSaved": "Nenhuma posição desta avaliação está salva no momento.",
+  "bankPhaseLabel": "Fase da partida",
+  "bankSortLabel": "Ordenar posições",
+  "bankManagement": "Perfil e backup"
 }

@@ -932,5 +932,19 @@
   "returnBroadcast": "Retour à la retransmission",
   "originChesscom": "Depuis Chess.com",
   "originLichess": "Depuis Lichess",
-  "originScan": "Depuis le scan"
+  "originScan": "Depuis le scan",
+  "checkupUsernameLabel": "Nom d’utilisateur sur la plateforme",
+  "checkupAdvanced": "Options d’analyse",
+  "checkupOpenSaved": "Voir les positions enregistrées ({count})",
+  "checkupSaveTop": "Enregistrer pour plus tard ({count})",
+  "checkupPracticeSaves": "Commencer l’entraînement enregistre ces positions dans votre carnet d’erreurs pour les revoir plus tard.",
+  "checkupSavedCount": "{count} nouvelles positions enregistrées dans votre carnet d’erreurs.",
+  "checkupNoPractice": "Aucun piège vérifié à travailler dans ces parties. Vous pouvez toujours revoir les parties ci-dessous.",
+  "bankThisCheckup": "Positions enregistrées depuis ce bilan",
+  "bankViewAllSaved": "Voir toutes les positions enregistrées",
+  "bankNoFilterMatches": "Aucune position enregistrée ne correspond à ces filtres.",
+  "bankNoCheckupSaved": "Aucune position de ce bilan n’est actuellement enregistrée.",
+  "bankPhaseLabel": "Phase de la partie",
+  "bankSortLabel": "Tri des positions",
+  "bankManagement": "Profil et sauvegarde"
 }

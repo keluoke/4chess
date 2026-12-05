@@ -932,5 +932,19 @@
   "returnBroadcast": "返回直播",
   "originChesscom": "来自 Chess.com",
   "originLichess": "来自 Lichess",
-  "originScan": "来自棋图扫描"
+  "originScan": "来自棋图扫描",
+  "checkupUsernameLabel": "平台用户名",
+  "checkupAdvanced": "分析选项",
+  "checkupOpenSaved": "查看已收藏（{count} 题）",
+  "checkupSaveTop": "收藏稍后练（{count} 题）",
+  "checkupPracticeSaves": "开始练习时，这些题会收入错题本，方便以后复习。",
+  "checkupSavedCount": "已将 {count} 道新题收入错题本。",
+  "checkupNoPractice": "这批棋局没有发现经验证的直觉陷阱。仍可在下方回看原局。",
+  "bankThisCheckup": "本次体检收藏的题",
+  "bankViewAllSaved": "查看全部错题",
+  "bankNoFilterMatches": "当前筛选条件下没有错题。",
+  "bankNoCheckupSaved": "目前没有收藏本次体检的题。",
+  "bankPhaseLabel": "棋局阶段",
+  "bankSortLabel": "排序",
+  "bankManagement": "档案与备份"
 }

@@ -112,6 +112,7 @@ export class IntuitionCheckup {
     this.btnFetch = document.getElementById('btn-checkup-fetch');
     this.confirmBox = document.getElementById('checkup-confirm-box');
     this.confirmPrompt = document.getElementById('checkup-confirm-prompt');
+    this.batchPlayers = document.getElementById('checkup-batch-players');
     this.confirmNameInput = document.getElementById('checkup-confirm-name');
     this.btnStart = document.getElementById('btn-checkup-start');
     this.progressBox = document.getElementById('checkup-progress-box');
@@ -308,6 +309,19 @@ export class IntuitionCheckup {
         this.renderReport(this.latestReport);
       };
     }
+    for (const [input, submit] of [[this.usernameInput, this.btnFetch], [this.confirmNameInput, this.btnStart]]) {
+      input?.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.isComposing || this.busy) return;
+        event.preventDefault();
+        submit?.click();
+      });
+    }
+    this.localPgnInput?.addEventListener('input', () => {
+      if (!this.pendingBatch) return;
+      this.pendingBatch = null;
+      this.setStatus('');
+      this.renderSourceControls();
+    });
     if (this.btnSelectFiles && this.localFilesInput) {
       this.btnSelectFiles.onclick = () => this.localFilesInput.click();
       this.localFilesInput.onchange = async event => {
@@ -354,7 +368,7 @@ export class IntuitionCheckup {
     await this.prepareBatch();
   }
 
-  async open({ account, view } = {}) {
+  async open({ account, view, returnTo } = {}) {
     if (!this.allowed() || !this.dialog || this.running || this.fetching) return;
     const generation = ++this.openGeneration;
     const epoch = this.app.gameEpoch;
@@ -394,7 +408,7 @@ export class IntuitionCheckup {
     if (generation !== this.openGeneration || epoch !== this.app.gameEpoch || currentProfileId !== profileId || !this.allowed()) return;
     this.history = loadedHistory;
     this.reportScope = 'rolling';
-    const replay = this.replayReturn;
+    const replay = returnTo || this.replayReturn;
     const canReturn = !account && !view && replay?.epoch === epoch && replay.profileId === profileId;
     const returnReport = canReturn ? loadedHistory.find(item => item.id === replay.reportId) : null;
     const returnOverview = canReturn && replay.overview && this.overviewCache.has(replay.overview.key);
@@ -421,7 +435,10 @@ export class IntuitionCheckup {
       if (this.overviewSection && !returnOverview && view !== 'overview') this.overviewSection.open = false;
       this.dialog.showModal();
     }
-    if (view) {
+    if (returnTo && returnReport) {
+      this.setView('report', true);
+      this.dialog.scrollTop = returnTo.scrollTop || 0;
+    } else if (view) {
       this.setView(view);
     } else if (returnOverview) {
       this.overviewRestore = replay.overview;
@@ -970,6 +987,7 @@ export class IntuitionCheckup {
       let games = [];
       let sourceLabel = 'local-pgn-batch';
       let suggestedName = '';
+      let detected = null;
       if (source === 'local') {
         const raw = this.localPgnInput?.value?.trim() || '';
         const chunks = splitMultiPgn(raw).slice(0, MAX_LOCAL_GAMES);
@@ -977,7 +995,8 @@ export class IntuitionCheckup {
           .map(pgn => ({ pgn, meta: parsePgnMeta(pgn) }))
           .filter(item => FairPlayGuard.verifyConcludedGame(item.pgn).ok);
         const profile = this.app.mistakeBank?.activeProfile;
-        suggestedName = detectBatchPlayer(games, profile).suggestedName;
+        detected = detectBatchPlayer(games, profile);
+        suggestedName = detected.matchedAlias || (detected.candidates.length === 1 ? detected.suggestedName : '');
       } else {
         const username = this.usernameInput?.value?.trim() || '';
         if (!username) {
@@ -1047,11 +1066,13 @@ export class IntuitionCheckup {
       if (this.confirmPrompt) {
         this.confirmPrompt.textContent = t('checkupConfirmPerspective', { count: games.length });
       }
-      if (this.confirmNameInput) {
-        this.confirmNameInput.value = suggestedName;
-      }
+      if (this.confirmNameInput) this.confirmNameInput.value = suggestedName;
+      this.renderBatchPlayers(detected?.candidates || []);
       this.setStatus('');
       this.renderSourceControls();
+      const nextControl = suggestedName ? this.btnStart : this.batchPlayers?.firstElementChild || this.confirmNameInput;
+      nextControl?.focus();
+      this.confirmBox?.scrollIntoView({ block: 'nearest' });
     } catch (err) {
       if (current() && err?.name !== 'AbortError') {
         this.setStatus(t('checkupFetchFailed', { error: err.message }));
@@ -1063,6 +1084,29 @@ export class IntuitionCheckup {
         this.renderSourceControls();
       }
     }
+  }
+
+  renderBatchPlayers(candidates) {
+    if (!this.batchPlayers) return;
+    this.batchPlayers.replaceChildren();
+    for (const { name, count } of candidates.slice(0, 4)) {
+      const button = this.reportButton(`${name} · ${count}`, () => {
+        this.confirmNameInput.value = name;
+        this.confirmNameInput.dispatchEvent(new Event('input'));
+        this.btnStart?.focus();
+      });
+      button.setAttribute('aria-label', t('checkupChoosePlayer', { player: name }));
+      this.batchPlayers.append(button);
+    }
+    this.batchPlayers.hidden = !this.batchPlayers.childElementCount;
+    const sync = () => {
+      const value = normalizeAlias(this.confirmNameInput?.value);
+      [...this.batchPlayers.children].forEach((button, index) => {
+        button.setAttribute('aria-pressed', String(value === candidates[index].key));
+      });
+    };
+    if (this.confirmNameInput) this.confirmNameInput.oninput = sync;
+    sync();
   }
 
   async startRun(batch = this.pendingBatch, targetPlayer = this.confirmNameInput?.value?.trim() || '') {
@@ -1154,6 +1198,9 @@ export class IntuitionCheckup {
       if (this.stopDialog?.open) this.stopDialog.close();
       if (this.closeWhenStopped && current()) this.close();
       this.renderSourceControls();
+      if (current() && this.dialog?.open && this.view === 'report' && !this.reportBox?.hidden) {
+        this.reportBox?.focus({ preventScroll: true });
+      }
       restoreReview?.();
     }
   }
@@ -1200,6 +1247,8 @@ export class IntuitionCheckup {
     const archivedReport = report;
     report = report ? this.displayedReport(report) : null;
     this.reportBox.replaceChildren();
+    this.reportSaveControls = [];
+    this.reportBankButton = null;
     this.renderReportTools(archivedReport, report);
     if (this.reportEmpty) this.reportEmpty.hidden = this.busy || !!report || !!this.fallbackReport;
     if (!report) {
@@ -1248,7 +1297,7 @@ export class IntuitionCheckup {
     }
     metaRow.append(overview);
 
-    summary.append(metaRow);
+    this.reportBox.append(metaRow);
 
     const profile = document.createElement('div');
     profile.className = 'checkup-profile-grid';
@@ -1308,9 +1357,8 @@ export class IntuitionCheckup {
       note.textContent = t(report.stability.missingCoverage ? 'checkupStabilityLegacy' : 'checkupStabilityNotScreened');
       summary.append(note, this.reportButton(t(action.label), action.run));
     }
-    this.reportBox.append(summary);
-
     this.renderReportTraps(report, featured);
+    this.reportBox.append(summary);
     this.renderReportGames(report, archivedReport);
     const details = this.reportDetails(t('checkupStatisticsDetails'), 'checkup-statistics');
     const breakdown = document.createElement('div');
@@ -1651,45 +1699,92 @@ export class IntuitionCheckup {
     return button;
   }
 
+  reportContext(report) {
+    return {
+      reportId: report.id, profileId: report.profileId, scope: this.reportScope, fitSpeedSelection: this.fitSpeedSelection,
+      expanded: [...this.reportBox.querySelectorAll('[data-report-section][open]')].map(details => details.dataset.reportSection)
+    };
+  }
+
+  bankContext(report) {
+    const returnTo = { ...this.reportContext(report), epoch: this.app.gameEpoch, scrollTop: this.dialog.scrollTop };
+    return {
+      profileId: report.profileId,
+      ids: this.trapIds(report, report.traps || report.topTraps || []),
+      onReturn: () => this.open({ returnTo })
+    };
+  }
+
+  trapIds(report, traps) {
+    return traps.map(trap => trapId(report.profileId, trap.fenBefore, trap.playedUci || trap.uci));
+  }
+
+  saveButton(report, traps, label, className = '') {
+    const button = this.reportButton(label, () => this.saveReportTraps(report, traps), className);
+    this.reportSaveControls.push({ button, ids: this.trapIds(report, traps), label });
+    return button;
+  }
+
+  syncReportSaves() {
+    const saved = this.app.mistakeBank?.savedIds;
+    for (const { button, ids, label } of this.reportSaveControls || []) {
+      const complete = ids.every(id => saved?.has(id));
+      button.disabled = this.savingTraps || complete;
+      button.classList.toggle('is-saved', complete);
+      if (button.classList.contains('checkup-save-group')) button.hidden = complete;
+      button.textContent = complete ? t('bankSaved') : label;
+    }
+    if (this.reportBankButton) {
+      const count = this.reportBankButton.ids.filter(id => saved?.has(id)).length;
+      this.reportBankButton.button.hidden = !count;
+      this.reportBankButton.button.textContent = t('checkupOpenSaved', { count });
+    }
+  }
+
   async saveReportTraps(report, traps, { practice = false } = {}) {
     const bank = this.app.mistakeBank;
     const profileId = bank?.activeProfile?.id;
     const generation = this.openGeneration;
     const current = () => this.allowed() && !this.busy && this.dialog?.open &&
-      this.openGeneration === generation && bank?.activeProfile?.id === profileId;
+      this.openGeneration === generation && bank?.activeProfile?.id === profileId && bank?.store.getActiveProfileId() === profileId;
     if (!bank || !profileId || !current() || this.savingTraps || (report.profileId && report.profileId !== profileId)) return;
     this.savingTraps = true;
+    this.syncReportSaves();
     try {
       let added = 0;
       const queue = [];
+      const seen = new Set();
       for (const trap of traps) {
         if (!current()) return;
         const scoped = { ...trap, profileId, id: trapId(profileId, trap.fenBefore, trap.playedUci || trap.uci) };
-        const saved = await bank.store.upsertTrap(scoped);
+        if (seen.has(scoped.id)) continue;
+        seen.add(scoped.id);
+        const existing = bank.savedIds.has(scoped.id) ? await bank.store.get('traps', scoped.id) : null;
+        if (!current()) return;
+        const saved = existing ? { record: existing } : await bank.store.upsertTrap(scoped);
         if (saved?.record) queue.push(saved.record);
         if (saved?.added) added++;
       }
       await bank.refreshState();
       if (!current()) return;
       if (practice && queue.length) {
+        const context = this.bankContext(report);
         this.close();
-        await bank.startPracticeQueue(queue);
+        await bank.startPracticeQueue(queue, queue[0], context);
       } else {
-        this.app.showToast?.(t('bankSavedBatchToast', { count: added }));
+        this.setStatus(t(added ? 'checkupSavedCount' : 'bankSaved', { count: added }));
       }
     } catch {
       if (current()) this.setStatus(t('checkupTrapSaveError'));
     } finally {
       this.savingTraps = false;
+      this.syncReportSaves();
     }
   }
 
   openReportGame(report, game, trap) {
     const focusMove = trap ? { ply: trap.ply, uci: trap.playedUci || trap.uci, fenBefore: trap.fenBefore } : null;
-    this.openReplay(game, focusMove, {
-      reportId: report.id, profileId: report.profileId, scope: this.reportScope, fitSpeedSelection: this.fitSpeedSelection,
-      expanded: [...this.reportBox.querySelectorAll('[data-report-section][open]')].map(details => details.dataset.reportSection)
-    });
+    this.openReplay(game, focusMove, this.reportContext(report));
   }
 
   openReplay(game, focusMove, returnTo) {
@@ -1718,7 +1813,8 @@ export class IntuitionCheckup {
       const main = document.createElement('div');
       main.className = 'checkup-trap-main';
       const title = document.createElement('strong');
-      title.textContent = `${trap.moveNumber}${trap.turn === 'w' ? '. ' : '… '}${trap.playedSan} → ${trap.bestSan}`;
+      const played = `${trap.moveNumber}${trap.turn === 'w' ? '. ' : '… '}${trap.playedSan}`;
+      title.textContent = compact ? played : `${played} → ${trap.bestSan}`;
       const opponent = [trap.source?.white, trap.source?.black].find(name => name && normalizeAlias(name) !== normalizeAlias(report.playerName));
       const detail = document.createElement('small');
       const repeats = trap.occurrences?.length || 0;
@@ -1751,6 +1847,7 @@ export class IntuitionCheckup {
       }, 'checkup-trap-practice-btn'));
       if (!compact || !game?.pgn) actions.append(this.reportButton(t('checkupTrapPracticeOne'),
         () => this.saveReportTraps(report, [trap], { practice: true }), 'checkup-trap-practice-btn'));
+      actions.append(this.saveButton(report, [trap], t('bankSave'), 'checkup-trap-practice-btn'));
       row.append(actions);
       list.append(row);
     }
@@ -1759,7 +1856,15 @@ export class IntuitionCheckup {
 
   renderReportTraps(report, featured) {
     const traps = report.traps || report.topTraps || [];
-    if (!featured.length) return;
+    if (!featured.length) {
+      if (report.stability.density != null) {
+        const empty = document.createElement('p');
+        empty.className = 'checkup-training-empty';
+        empty.textContent = t('checkupNoPractice');
+        this.reportBox.append(empty);
+      }
+      return;
+    }
     const section = document.createElement('section');
     section.className = 'checkup-featured-traps';
     section.setAttribute('aria-labelledby', 'checkup-featured-title');
@@ -1768,8 +1873,23 @@ export class IntuitionCheckup {
     const title = document.createElement('h3');
     title.id = 'checkup-featured-title';
     title.textContent = t('checkupFeaturedTraps');
-    header.append(title, this.reportButton(t('checkupPracticeTop', { count: featured.length }),
-      () => this.saveReportTraps(report, featured, { practice: true }), 'btn-primary checkup-practice-featured'));
+    header.append(title);
+    const nextActions = document.createElement('div');
+    nextActions.className = 'checkup-training-actions';
+    const practice = this.reportButton(t('checkupPracticeTop', { count: featured.length }),
+      () => this.saveReportTraps(report, featured, { practice: true }), 'btn-primary checkup-practice-featured');
+    const bankButton = this.reportButton('', () => {
+      if (!this.allowed() || this.busy || this.savingTraps) return;
+      const context = this.bankContext(report);
+      this.close();
+      void this.app.mistakeBank.open({ report: context });
+    });
+    this.reportBankButton = { button: bankButton, ids: [...new Set(this.trapIds(report, traps))] };
+    nextActions.append(practice, this.saveButton(report, featured, t('checkupSaveTop', { count: featured.length }), 'checkup-save-group'), bankButton);
+    const hint = document.createElement('p');
+    hint.className = 'checkup-training-hint';
+    hint.textContent = t('checkupPracticeSaves');
+    header.append(nextActions, hint);
     section.append(header, this.renderTrapRows(report, featured, true));
 
     const details = this.reportDetails(t('checkupTrapDetails', { count: traps.length }), 'checkup-all-traps');
@@ -1777,11 +1897,11 @@ export class IntuitionCheckup {
       if (!details.open) return;
       details.ontoggle = null;
       details.append(this.renderTrapRows(report, traps));
+      this.syncReportSaves();
     };
     const actions = document.createElement('div');
     actions.className = 'checkup-report-actions';
-    actions.append(this.reportButton(t('checkupSaveAll', { count: traps.length }),
-      () => this.saveReportTraps(report, traps)));
+    actions.append(this.saveButton(report, traps, t('checkupSaveAll', { count: traps.length }), 'checkup-save-group'));
     for (const topic of TRAP_TOPICS) {
       const matching = traps.filter(trap => checkupTrapTopics(trap).includes(topic));
       if (!matching.length) continue;
@@ -1792,6 +1912,7 @@ export class IntuitionCheckup {
     details.append(actions);
     section.append(details);
     this.reportBox.append(section);
+    this.syncReportSaves();
   }
 
   renderReportGames(report, archivedReport) {

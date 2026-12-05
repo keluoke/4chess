@@ -5,9 +5,9 @@ import { ReviewExplorer } from './review-explorer.js?v=20261130-ux-brilliant';
 import { ReviewOverview } from './review-overview.js?v=20261130-ux-brilliant';
 import { ReviewCommentary } from './review-commentary.js?v=20261124-intuition-labels';
 import { ConsequencePlayer } from './consequence-player.js?v=20261124-intuition-labels';
-import { MistakeBank } from './mistake-bank.js?v=20261124-intuition-labels';
+import { MistakeBank } from './mistake-bank.js?v=20261205-checkup-training';
 import { resolvePerspective } from './study-store.js?v=20261124-checkup-cards-r2';
-import { IntuitionCheckup } from './checkup-runner.js?v=20261204-perf-r3';
+import { IntuitionCheckup } from './checkup-runner.js?v=20261205-checkup-training';
 import { checkupGameContext } from './checkup-archives.js?v=20261130-ux-r2';
 import { StudyProfileControls, inferProfileSide } from './study-profile-controls.js?v=20261130-navbar-r2';
 import { CheckupReminders } from './checkup-reminders.js?v=20261125-checkup-polish';
@@ -17,7 +17,7 @@ import { CHESS_PIECES_SVG } from './chess-pieces.js';
 import { parseFenBoard } from './share-card.js?v=20261130-i18n-r2';
 import { PositionPosterDialog } from './position-poster-dialog.js?v=20261130-i18n-r2';
 import { coreTurningPoints, moveQuality, intuitionKind, canPractice, INTUITION_KINDS, selectReviewObservations, selectReviewMoves } from '../engine/review-policy.js?v=20261130-ux-brilliant';
-import { ReviewPractice } from './review-practice.js?v=20261125-trend-lines';
+import { ReviewPractice } from './review-practice.js?v=20261205-checkup-training';
 import { authorizeScan, setScanAvailability, showScanLock } from './scan-authorization.js?v=20261121-study-reminders';
 /**
  * Maia-3 Standalone Deep Analysis Studio Application Coordinator
@@ -2068,7 +2068,7 @@ class AnalysisStudioApp {
     if (this.practice.inProgress) this.reviewCommentary.cancelOverview();
   }
 
-  enterTemporaryPositionAnalysis(item, { returnTo = 'practice' } = {}) {
+  enterTemporaryPositionAnalysis(item, { returnTo = 'practice', bankReport = null } = {}) {
     if (this.scanSourceLocked || !item?.fenBefore) return;
     if (this.isPlaying) this.toggleAutoPlay();
     this.consequencePlayer?.stop();
@@ -2076,7 +2076,7 @@ class AnalysisStudioApp {
     this.positionAnalysis.cancel();
     const origin = returnTo === 'practice' ? null : this.capturePracticeOrigin();
     this.tempPositionReturn = {
-      returnTo,
+      returnTo, bankReport,
       epoch: this.gameEpoch,
       orientation: this.boardUI.orientation,
       hasAnalysisInput: this.hasAnalysisInput,
@@ -2136,7 +2136,7 @@ class AnalysisStudioApp {
       return;
     }
     this.restorePracticeOrigin(ret.origin);
-    if (ret.returnTo === 'bank') this.mistakeBank?.open?.();
+    if (ret.returnTo === 'bank') this.mistakeBank?.open?.({ report: ret.bankReport });
   }
 
   capturePracticeOrigin() {

@@ -932,5 +932,19 @@
   "returnBroadcast": "Return to broadcast",
   "originChesscom": "From Chess.com",
   "originLichess": "From Lichess",
-  "originScan": "From Diagram Scan"
+  "originScan": "From Diagram Scan",
+  "checkupUsernameLabel": "Platform username",
+  "checkupAdvanced": "Analysis options",
+  "checkupOpenSaved": "View saved positions ({count})",
+  "checkupSaveTop": "Save for later ({count})",
+  "checkupPracticeSaves": "Starting practice saves these positions to your mistake bank for later review.",
+  "checkupSavedCount": "Saved {count} new positions to your mistake bank.",
+  "checkupNoPractice": "This checkup found no verified traps to practice in these games. You can still review the games below.",
+  "bankThisCheckup": "Saved from this checkup",
+  "bankViewAllSaved": "View all saved positions",
+  "bankNoFilterMatches": "No saved positions match these filters.",
+  "bankNoCheckupSaved": "No positions from this checkup are currently saved.",
+  "bankPhaseLabel": "Game phase",
+  "bankSortLabel": "Sort positions",
+  "bankManagement": "Profile and backup"
 }
