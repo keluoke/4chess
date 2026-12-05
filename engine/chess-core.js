@@ -684,7 +684,7 @@ export class ChessBoard {
     return legal;
   }
 
-  moveToSan(move, legalMoves = null) {
+  moveToSan(move, legalMoves = null, { includeCheck = true } = {}) {
     if (move.castling === 'K' || move.castling === 'k') return 'O-O';
     if (move.castling === 'Q' || move.castling === 'q') return 'O-O-O';
 
@@ -722,12 +722,13 @@ export class ChessBoard {
     san += toSq;
     if (move.promo) san += `=${move.promo.toUpperCase()}`;
 
-    // Check / Checkmate detection
-    const state = this.makeMove(move);
-    if (this.inCheck(this.turn)) {
-      san += this.hasAnyLegalMove() ? '+' : '#';
+    if (includeCheck) {
+      const state = this.makeMove(move);
+      if (this.inCheck(this.turn)) {
+        san += this.hasAnyLegalMove() ? '+' : '#';
+      }
+      this.undoMove(state);
     }
-    this.undoMove(state);
 
     return san;
   }

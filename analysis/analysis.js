@@ -2300,6 +2300,8 @@ class AnalysisStudioApp {
 
   renderMoveList() {
     cancelMotion(this.notationMarker);
+    cancelMotion(this.activeNotationMove);
+    this.activeNotationMove = null;
     this.el.moveNotationTable.replaceChildren();
     if (!this.moves || this.moves.length === 0) return;
 
@@ -2438,11 +2440,12 @@ class AnalysisStudioApp {
 
   highlightMoveRow(ply) {
     const table = this.el.moveNotationTable;
-    const previous = table.querySelector('.notation-move.active');
+    const previous = this.activeNotationMove;
     cancelMotion(this.notationMarker);
     this.notationMarker?.remove();
-    const all = table.querySelectorAll('.notation-move');
-    all.forEach(el => { cancelMotion(el); el.classList.remove('active'); });
+    cancelMotion(previous);
+    previous?.classList.remove('active');
+    this.activeNotationMove = null;
     if (ply === 0) {
       table.scrollTop = 0;
     }
@@ -2450,6 +2453,7 @@ class AnalysisStudioApp {
     if (ply > 0) {
       const activeEl = document.getElementById(`move-ply-${ply}`);
       if (activeEl) {
+        this.activeNotationMove = activeEl;
         activeEl.classList.add('active');
         this.notationMarker ||= document.createElement('span');
         this.notationMarker.className = 'notation-selection';

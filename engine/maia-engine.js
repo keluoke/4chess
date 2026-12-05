@@ -440,16 +440,14 @@ export class MaiaEngine {
   }
 
   _buildCacheKey(fen, elo, history) {
-    let histKey = 'nohist';
-    if (history && Array.isArray(history) && history.length > 0) {
-      histKey = history.map(h => {
+    const histKey = Array.isArray(history) && history.length
+      ? JSON.stringify(history.map(h => {
         if (typeof h === 'string') return h;
+        if (h instanceof ChessBoard) return [h.getFen()];
         if (h && typeof h.fen === 'string') return h.fen;
-        return String(h);
-      }).join(';');
-    } else if (typeof history === 'string' && history.length > 0) {
-      histKey = history;
-    }
+        return null;
+      }))
+      : '';
     const modelTag = this.modelKey || this.modelName || 'maia3';
     return `${fen}_${elo}_${modelTag}_v2h_${histKey}`;
   }
@@ -512,10 +510,7 @@ export class MaiaEngine {
 
     const tStart = performance.now();
     const out = new Array(requests.length);
-    const missIndices = [];
-    const missItems = [];
-    const missChess = [];
-    const missKeys = [];
+    const missesByKey = new Map();
 
     for (let i = 0; i < requests.length; i++) {
       const r = requests[i];
@@ -531,13 +526,18 @@ export class MaiaEngine {
         continue;
       }
 
+      const pending = missesByKey.get(cacheKey);
+      if (pending) {
+        pending.indices.push(i);
+        continue;
+      }
+
       const chess = new ChessBoard(fen);
       if (!chess.isValid) {
         out[i] = null;
         continue;
       }
-      const legalMoves = chess.getLegalMoves({ includeSan: false });
-      if (legalMoves.length === 0) {
+      if (!chess.hasAnyLegalMove()) {
         out[i] = {
           isAvailable: true,
           isMaiaReady: this.isReady,
@@ -560,50 +560,54 @@ export class MaiaEngine {
         continue;
       }
 
-      missIndices.push(i);
-      missItems.push({ fen, elo, history, sfRes, chessBoard: chess, targetElo: elo });
-      missChess.push(chess);
-      missKeys.push(cacheKey);
+      missesByKey.set(cacheKey, { fen, elo, history, chess, indices: [i] });
     }
 
-    if (missIndices.length === 0) return out;
+    if (missesByKey.size === 0) return out;
+    const misses = [...missesByKey.values()];
 
     let rawResults = null;
     if (this.worker) {
       const reqId = ++this.workerReqId;
-      rawResults = await new Promise((resolve, reject) => {
-        this.workerPending.set(reqId, { resolve, reject });
-        this._registerAbortWatcher(reqId, abortCheck, () => {
-          this.worker?.postMessage({ type: 'abort', id: reqId });
-          this.workerPending.delete(reqId);
-          resolve(null);
+      try {
+        rawResults = await new Promise((resolve, reject) => {
+          this.workerPending.set(reqId, { resolve, reject });
+          this._registerAbortWatcher(reqId, abortCheck, () => {
+            this.worker?.postMessage({ type: 'abort', id: reqId });
+            this.workerPending.delete(reqId);
+            resolve(null);
+          });
+          this.worker.postMessage({
+            type: 'predictBatch',
+            id: reqId,
+            data: { items: misses.map(({ fen, elo, history }) => ({ fen, elo, history })), priority }
+          });
         });
-        this.worker.postMessage({
-          type: 'predictBatch',
-          id: reqId,
-          data: { items: missItems.map(m => ({ fen: m.fen, elo: m.elo, history: m.history })), priority }
-        });
-      });
-      this._clearAbortWatcher(reqId);
+      } finally {
+        this.workerPending.delete(reqId);
+        this._clearAbortWatcher(reqId);
+      }
     } else {
       rawResults = await this.maiaInBrowser.predictBatch(
-        missItems.map(m => ({ chessBoard: m.chessBoard, targetElo: m.elo, history: m.history })),
+        misses.map(({ chess, elo, history }) => ({ chessBoard: chess, targetElo: elo, history })),
         abortCheck
       );
     }
 
     if (!rawResults || abortCheck?.()) return null;
 
-    for (let k = 0; k < missIndices.length; k++) {
-      const maiaRes = rawResults[k];
+    let k = 0;
+    for (const [cacheKey, { fen, elo, chess, indices }] of missesByKey) {
+      const maiaRes = rawResults[k++];
       if (!maiaRes) continue;
-      const r = missItems[k];
-      const formatted = this._formatPrediction(r.fen, r.elo, missChess[k], maiaRes, r.sfRes, tStart);
+      const formatted = this._formatPrediction(fen, elo, chess, maiaRes, null, tStart);
       if (this.lruCache.size >= this.MAX_CACHE_SIZE) {
         this.lruCache.delete(this.lruCache.keys().next().value);
       }
-      this.lruCache.set(missKeys[k], formatted);
-      out[missIndices[k]] = formatted;
+      this.lruCache.set(cacheKey, formatted);
+      for (const index of indices) {
+        out[index] = this.attachStockfishResult(formatted, requests[index].sfRes, elo);
+      }
     }
 
     return out;
@@ -630,9 +634,7 @@ export class MaiaEngine {
       console.warn(`[Maia Engine] Invalid FEN rejected: "${fen}"`);
       return null;
     }
-    const legalMoves = chess.getLegalMoves({ includeSan: false });
-
-    if (legalMoves.length === 0) {
+    if (!chess.hasAnyLegalMove()) {
       return {
         isAvailable: true,
         isMaiaReady: this.isReady,

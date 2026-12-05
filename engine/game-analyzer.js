@@ -415,14 +415,13 @@ export class GameAnalyzer {
 
     for (let i = 0; i < moves.length; i++) {
       const mItem = moves[i];
-      const legals = chess.getLegalMoves();
+      const legals = chess.getLegalMoves({ includeSan: false });
       positions[i].legalMovesCount = legals.length;
       // SAN is case-sensitive: Bxc3 (bishop) and bxc3 (pawn) are different moves.
       const cleanSan = mItem.san.replace(/[+#?!]/g, '');
-      const matched = legals.find(m => {
-        const mClean = m.san.replace(/[+#?!]/g, '');
-        return mClean === cleanSan || m.uci === cleanSan;
-      });
+      const matched = legals.find(move => move.uci === cleanSan ||
+        ((move.castling || cleanSan.includes(move.toSq)) &&
+          chess.moveToSan(move, legals, { includeCheck: false }) === cleanSan));
 
       if (!matched) {
         console.warn(`[GameAnalyzer] Move replay stopped at ply ${i + 1}: ${mItem.san}`);

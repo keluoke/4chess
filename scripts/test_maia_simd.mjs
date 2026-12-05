@@ -252,5 +252,31 @@ const [c1, c2] = await Promise.all([
 ]);
 assert(c1?.moves?.length === 20 && c2?.moves?.length === 20, 'P1 #1 coalesced main-thread predict must return 20 moves to both callers');
 assert.equal(predictCallCount, 2, `Expected 2 total inferences (1 single + 1 coalesced pair), got ${predictCallCount}`);
-mainEngine.dispose();
 console.log('PASS P1 #1 Main-thread MaiaEngine.predict (no Worker) + in-flight coalescing');
+
+mainEngine.lruCache.clear();
+let batchInputs = 0;
+const originalBatch = wasm.predictBatch.bind(wasm);
+wasm.predictBatch = async (inputs, ...args) => {
+  batchInputs += inputs.length;
+  return originalBatch(inputs, ...args);
+};
+const request = { fen: testFen, elo: 1900, history: [ChessBoard.INITIAL_FEN] };
+const sfFirst = { bestMove: { uci: 'e7e5', san: 'e5' } };
+const sfSecond = { bestMove: { uci: 'c7c5', san: 'c5' } };
+const batch = await mainEngine.predictBatch([
+  { ...request, sfRes: sfFirst },
+  { ...request, elo: 1500 },
+  { ...request, history: [] },
+  { ...request, sfRes: sfSecond },
+  request,
+]);
+assert.equal(batchInputs, 3, 'Only identical FEN, Elo and history merge');
+assert.deepEqual(batch.map(p => p.elo), [1900, 1500, 1900, 1900, 1900]);
+assert.deepEqual(batch.map(p => p.stockfish), [sfFirst, null, null, sfSecond, null]);
+assert.deepEqual(batch[0].moves.map(m => m.rawProb), batch[4].moves.map(m => m.rawProb));
+assert.deepEqual(await mainEngine.predictBatch([request]), [batch[4]]);
+assert.deepEqual(await mainEngine.predict(request.fen, request.elo, null, null, request.history), batch[4]);
+assert.equal(batchInputs, 3, 'Stockfish from one request does not enter the prediction cache');
+mainEngine.dispose();
+console.log('PASS Maia batch shares identical inference and preserves order, context and per-request Stockfish');

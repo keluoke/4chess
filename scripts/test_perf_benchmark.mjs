@@ -547,7 +547,7 @@ try {
     const exports = WebAssembly.Module.exports(mod).map(e => e.name);
     return {
       swUrl: reg.active?.scriptURL || '',
-      hasNewCache: keys.includes('4chess-review-20261204-ux10x-r2'),
+      hasNewCache: keys.includes('4chess-review-20261205-review-perf'),
       hasPackB: exports.includes('pack_b_n8'),
       hasPolicyLegal: exports.includes('policy_legal_logits'),
     };
@@ -563,10 +563,10 @@ try {
   console.log(`PASS P1 #2 Idle WebGPU Device-Lost Recovery (single predict first) -> wasm-simd verified`);
   console.log(`PASS P2 #3 StockfishPool 80ms idleMs active-lease protection & post-release reclaim verified`);
   console.log(`PASS P2 #4 Forced WASM Worker foreground preemption verified (fg=${chromeRes.wasmPreemptMs}ms < batch24, trend23M_fg=${chromeRes.trendPreemptMs}ms < trend6)`);
-  assert(pwaUpgrade.swUrl.includes('sw.js?v=20261204-ux10x-r2'), `Expected sw.js?v=20261204-ux10x-r2, got ${pwaUpgrade.swUrl}`);
-  assert(pwaUpgrade.hasNewCache, 'Expected 4chess-review-20261204-ux10x-r2 cache');
+  assert(pwaUpgrade.swUrl.includes('sw.js?v=20261205-review-perf'), `Expected sw.js?v=20261205-review-perf, got ${pwaUpgrade.swUrl}`);
+  assert(pwaUpgrade.hasNewCache, 'Expected 4chess-review-20261205-review-perf cache');
   assert(pwaUpgrade.hasPackB && pwaUpgrade.hasPolicyLegal, 'Expected upgraded WASM exports pack_b_n8 & policy_legal_logits');
-  console.log(`PASS P2 #3 PWA Upgrade: cache=4chess-review-20261204-ux10x-r2, exports=[pack_b_n8, policy_legal_logits]`);
+  console.log(`PASS P2 #3 PWA Upgrade: cache=4chess-review-20261205-review-perf, exports=[pack_b_n8, policy_legal_logits]`);
   assert.equal(chromeRes.p2Schema.schemaVersion, 12);
   assert(chromeRes.p2Schema.gameKey.startsWith('v12_'), `Expected v12_ key, got ${chromeRes.p2Schema.gameKey}`);
   assert(chromeRes.p2Schema.deterministicQuick, 'Expected deterministic quick review across repeated runs');

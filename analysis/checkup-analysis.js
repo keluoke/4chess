@@ -76,8 +76,8 @@ function* checkupDecisions(positions, userSide) {
   for (let mi = 0; mi < positions.length - 1; mi++) {
     const move = positions[mi + 1];
     if (move.turn !== userSide || move.ply <= 12) continue;
-    const fenBefore = positions[mi].fen;
-    if (new ChessBoard(fenBefore).getLegalMoves().length <= 1) continue;
+    const { fen: fenBefore, legalMovesCount } = positions[mi];
+    if (legalMovesCount <= 1) continue;
     const historySlice = positions.slice(Math.max(0, mi - 7), mi).map(pos => pos.fen);
     yield { move, mi, fenBefore, historySlice };
   }
