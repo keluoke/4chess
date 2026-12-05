@@ -475,7 +475,7 @@ try {
   const perspectiveDownload = page.waitForEvent('download');
   await page.locator('#btn-share-card-download').click();
   const posterFile = await perspectiveDownload;
-  assert.equal(posterFile.suggestedFilename(), 'diverge-wcc-' + current.id + '-4-poster.png');
+  assert.equal(posterFile.suggestedFilename(), 'chessdiff-wcc-' + current.id + '-4-poster.png');
   if (process.env.LIVE_SCREENSHOTS) await posterFile.saveAs(path.join(process.env.LIVE_SCREENSHOTS, 'poster-full.png'));
   await page.locator('#btn-close-share-card').click();
   await page.locator('#language').selectOption('zh');
@@ -674,7 +674,7 @@ try {
   const cold = await coldShared.newPage();
   const downloads = [];
   cold.on('request', request => {
-    if (/weights\.4chess|engines\.js|stockfish.*wasm|maia-worker/.test(request.url())) downloads.push(request.url());
+    if (/weights\.(?:chessdiff|4chess)|engines\.js|stockfish.*wasm|maia-worker/.test(request.url())) downloads.push(request.url());
   });
   await mockBroadcast(coldShared);
   let sharedReady = false;

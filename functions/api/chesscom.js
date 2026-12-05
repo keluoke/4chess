@@ -47,7 +47,7 @@ export async function onRequest(context) {
       const response = await fetch(targetUrl, {
         headers: {
           'Accept': 'application/json',
-          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) 4ChessReview/1.0'
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ChessDiff/1.0'
         },
         signal: AbortSignal.timeout(5000)
       });

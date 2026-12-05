@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { GameAnalyzer } from '../engine/game-analyzer.js';
 import { MaiaEngine, modelSourceCandidates } from '../engine/maia-engine.js';
+import { getModelCacheKey } from '../engine/model-loader.js';
 import { MaiaInBrowserEngine } from '../engine/maia-inbrowser.js';
 import { StockfishInBrowser } from '../engine/stockfish-inbrowser.js';
 import { ModelCache } from '../engine/model-cache.js';
@@ -79,4 +80,10 @@ assert.deepEqual(modelSourceCandidates('79m', 'https://cdn.example.test/models/?
 assert.deepEqual(modelSourceCandidates('23m', 'https://cdn.example.test/maia3_23m.bin?version=1'), ['https://cdn.example.test/maia3_23m.bin?version=1', MAIA_VARIANTS['23m'].url]);
 assert.deepEqual(modelSourceCandidates('5m', MAIA_VARIANTS['79m'].url), [MAIA_VARIANTS['5m'].url]);
 assert.deepEqual(modelSourceCandidates('5m', 'models/maia3_model.bin'), [MAIA_VARIANTS['5m'].url]);
+assert.deepEqual(modelSourceCandidates('5m', 'https://weights.4chess.cc/maia3_model.bin'), [MAIA_VARIANTS['5m'].url]);
+assert.deepEqual(modelSourceCandidates('23m', 'https://weights.4chess.cc/'), [MAIA_VARIANTS['23m'].url]);
+assert.deepEqual(modelSourceCandidates('79m', 'https://weights.4chess.cc/maia3_model.bin'), [MAIA_VARIANTS['79m'].url]);
+for (const spec of Object.values(MAIA_VARIANTS)) {
+  assert.equal(getModelCacheKey(spec.url), getModelCacheKey(spec.url.replace('weights.chessdiff.com', 'weights.4chess.cc')));
+}
 console.log('✅ Engine versions: distinct review caches, no legacy model substitution, metadata checks and switch cancellation.');

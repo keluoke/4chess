@@ -565,7 +565,7 @@ export class ShareCardModal {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = this.currentContext.filename?.(format) || `diverge-move-${moveNum}-${format}.png`;
+    link.download = this.currentContext.filename?.(format) || `chessdiff-move-${moveNum}-${format}.png`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (this.statusEl) this.statusEl.textContent = t('shareCardDownloaded', {}, this.currentContext.lang);

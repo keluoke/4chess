@@ -7,14 +7,14 @@ import { ReviewCommentary } from './review-commentary.js?v=20261124-intuition-la
 import { ConsequencePlayer } from './consequence-player.js?v=20261205-trap-practice';
 import { MistakeBank } from './mistake-bank.js?v=20261205-trap-practice';
 import { resolvePerspective } from './study-store.js?v=20261124-checkup-cards-r2';
-import { IntuitionCheckup } from './checkup-runner.js?v=20261205-trap-source';
+import { IntuitionCheckup } from './checkup-runner.js?v=20261206-v130';
 import { checkupGameContext } from './checkup-archives.js?v=20261130-ux-r2';
 import { StudyProfileControls, inferProfileSide } from './study-profile-controls.js?v=20261130-navbar-r2';
 import { CheckupReminders } from './checkup-reminders.js?v=20261125-checkup-polish';
-import { ReviewShare } from './review-share.js?v=20261130-navbar-r2';
+import { ReviewShare } from './review-share.js?v=20261206-v130';
 import { RecentGamesPicker } from './recent-games.js?v=20261130-i18n-r2';
 import { CHESS_PIECES_SVG } from './chess-pieces.js';
-import { parseFenBoard } from './share-card.js?v=20261130-i18n-r2';
+import { parseFenBoard } from './share-card.js?v=20261206-v130';
 import { PositionPosterDialog } from './position-poster-dialog.js?v=20261130-i18n-r2';
 import { coreTurningPoints, moveQuality, intuitionKind, canPractice, INTUITION_KINDS, selectReviewObservations, selectReviewMoves } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { ReviewPractice } from './review-practice.js?v=20261205-trap-practice';

@@ -25,7 +25,7 @@ try {
   const page = await context.newPage();
   const errors = [], downloads = [];
   page.on('pageerror', error => errors.push(error.message));
-  context.on('request', req => { if (req.url().includes('weights.4chess.cc')) downloads.push(req.url()); });
+  context.on('request', req => { if (req.url().includes('weights.chessdiff.com')) downloads.push(req.url()); });
   page.on('console', message => { if (/成功就绪|已就绪|下载模型/.test(message.text())) console.log(message.text()); });
   await page.goto(process.env.STUDIO_URL || `http://127.0.0.1:${server.address().port}/analysis/?lang=${process.env.STUDIO_LANG || 'zh'}`);
   await page.waitForFunction(() => window.__maiaStudioApp?.positions.length);

@@ -27,7 +27,7 @@ async function launch() {
       customDownloads++;
       return route.fulfill({ body: fixture('79m'), contentType: 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*' } });
     }
-    if (url.hostname === 'weights.4chess.cc') {
+    if (url.hostname === 'weights.chessdiff.com') {
       if (offline) return route.abort();
       downloads++;
       return route.fulfill({ body: weights, contentType: 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' } });

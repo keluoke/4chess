@@ -144,7 +144,7 @@ export class PositionPosterDialog {
     }
     if (!current()) return;
     try {
-      const { renderPositionPoster } = await import('./position-poster.js?v=20261125-position-poster');
+      const { renderPositionPoster } = await import('./position-poster.js?v=20261206-v130');
       const moveNumber = board.fullMoves + (board.turn === 'w' ? '. ' : '… ');
       const san = move.san || move.playedSan;
       const cp = Number.isFinite(move.evalBeforeCp) && move.evalBefore && move.evalBefore !== '?'

@@ -1,4 +1,4 @@
-import { buildShareCardSpec, drawShareBoard, prepareShareBoards, wrapTextLines } from './share-card.js?v=20261130-i18n-r2';
+import { buildShareCardSpec, drawShareBoard, prepareShareBoards, wrapTextLines } from './share-card.js?v=20261206-v130';
 import { drawShareQr, shareQr } from './share-export.js?v=20261124-divergence-cards';
 import { RATINGS, TREND_TICKS, trendX, trendY } from './maia-trend-geometry.js';
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Cloudflare R2 / CDN 极速分发配置脚本
-# 针对专属域名 weights.4chess.cc 进行一键指引与上传
+# 针对专属域名 weights.chessdiff.com 进行一键指引与上传
 # ==============================================================================
 
 set -e
@@ -13,7 +13,7 @@ MODEL_79M_FP16="$DIR/models/maia3_79m_fp16.bin"
 MODEL_79M="$DIR/models/maia3_79m.bin"
 
 echo "================================================================="
-echo "🧠 Maia-3 · Cloudflare CDN (weights.4chess.cc) 模型上传向导"
+echo "🧠 Maia-3 · Cloudflare CDN (weights.chessdiff.com) 模型上传向导"
 echo "================================================================="
 echo "1. 5M 轻量推荐 (28MB):       $MODEL_5M"
 echo "2. 23M 平衡首选 (104MB):     $MODEL_23M"

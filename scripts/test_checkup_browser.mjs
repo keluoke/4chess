@@ -779,7 +779,7 @@ try {
   await share.getByRole('button', { name: 'Download PNG' }).click();
   const png = await download;
   const bytes = fs.readFileSync(await png.path());
-  assert.equal(png.suggestedFilename(), 'diverge-profile.png');
+  assert.equal(png.suggestedFilename(), 'chessdiff-profile.png');
   assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1280, 720]);
   if (process.env.TEST_CHECKUP_CARDS) await png.saveAs(process.env.TEST_CHECKUP_CARDS + '-report.png');
   await share.getByRole('button', { name: 'Copy image' }).click();
@@ -827,7 +827,7 @@ try {
   await recipient.route('https://weights.chessdiff.com/**', route => route.abort());
   const engineRequests = [];
   recipient.on('request', request => {
-    if (/\b(maia-engine|maia-worker|stockfish|weights\.4chess)/i.test(request.url())) engineRequests.push(request.url());
+    if (/\b(maia-engine|maia-worker|stockfish|weights\.(?:chessdiff|4chess))/i.test(request.url())) engineRequests.push(request.url());
   });
   const puzzle = await recipient.newPage();
   puzzle.on('pageerror', error => errors.push(error.message));

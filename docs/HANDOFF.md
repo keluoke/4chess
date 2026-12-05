@@ -5,11 +5,11 @@
 ## Current State
 
 - **Status**: `READY`
-- **Last Agent**: `Coco`
-- **Base Commit**: `d36f561`（旧扩展识图兼容），品牌迁移主提交 `76f07ef`。
-- **Online**: Cloudflare Pages 生产站为 [chessdiff.com](https://chessdiff.com/)。`4chess.cc`、`www.4chess.cc` 和 `www.chessdiff.com` 已验证 301，保留路径和查询串。浏览器验证旧分析链接的棋谱片段和定位步数。旧域的 `/api/`、`/migrate/` 与已安装扩展发出的带验证令牌的识图链接保留兼容。
+- **Last Agent**: `Ant`
+- **Base Commit**: `e3626ed` 之后新增 `1.3.0` 品牌迁移评审优化与商店发版准备。
+- **Online**: Cloudflare Pages 生产站为 [chessdiff.com](https://chessdiff.com/)。`4chess.cc`、`www.4chess.cc` 和 `www.chessdiff.com` 已验证 301，保留路径和查询串。旧域的 `/api/`、`/migrate/` 与已安装扩展发出的带验证令牌的识图链接保留兼容。
 - **Next / Open Items**:
-  - Chrome Web Store 当前公开版为 1.2.18。扩展源码和九语商店文案已改名，验证 ZIP 位于 `releases/verification/chessdiff-extension-v1.2.18.zip`。公开商店更新需另行发版。
+  - Chrome Web Store 当前公开版为 1.2.18；`1.3.0` 商店包已生成至 `releases/chessdiff-extension-v1.3.0.zip`，九语详情文案、审核说明与权限理由见 [STORE_LISTING.md](../chrome-web-store/STORE_LISTING.md) 与 [SUBMISSION_CHECKLIST.md](../chrome-web-store/SUBMISSION_CHECKLIST.md)。商店后台截图与演示视频如仍为旧品牌画面，建议同步替换。
   - 旧网页学习数据通过 [学习记录迁移](https://chessdiff.com/migrate/?lang=zh) 导出并导入。新域 PWA 需按新站安装。
   - 隐私政策继续使用已配置飞书 MX 的 `contact@4chess.cc`。新域目前没有邮件接收记录。
   - 甲联直播预计算依赖当前计算主机。赛事按既有配置到期清理。
@@ -17,6 +17,16 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-06 · `Ant` · 品牌迁移评审优化与 v1.3.0 商店发版准备
+- **Upgrade & Fixes**:
+  - `engine/model-sources.js` 与 `background.js` 增加旧版 `weights.4chess.cc` 与 `4chess.cc` 持久化偏好自动迁移（保留 `ModelCache` 的 `weights.4chess.cc` 键归一化实现零流量复用），确保 1.2.18 升级用户不命中已移除的旧 `host_permissions`。
+  - 修复 `test_model_cache_browser.mjs`、`test_perf_benchmark.mjs`、`test_engine_versions_browser.mjs`、`test_review_share_browser.mjs`、`test_checkup_browser.mjs` 与 `test_live_browser.mjs` 中的旧域名/旧文件名/旧缓存版本断言。
+  - 将用户可见下载文件名与日历 UID 统一为 `chessdiff-*` / `@chessdiff.com`（`review-share.js`、`checkup-share.js`、`share-card.js`、`live.js`），更新 `functions/api/chesscom.js` UA 为 `ChessDiff/1.0`，修正中文页空格与 `/privacy/#zh` 链接，同步升级 PWA 缓存至 `chessdiff-review-20261206-v130`。
+- **Store Release (`1.3.0`)**:
+  - `manifest.json`、`package.json`、`package-lock.json` 升版至 `1.3.0`。
+  - 清理 `chrome-web-store/listing-copy.json` 中英/简中遗留的 `Diverge` 与 `4chess` 文案，补全简中详情中的 PNG 分享卡、错题原局定位、间隔重练与本地 AI 点评说明；同步更新 `STORE_LISTING.md`、`listing-*.txt`、`_locales/*/messages.json`、`SUBMISSION_CHECKLIST.md`、`PRIVACY_POLICY.md` 与 `privacy/index.html`。
+- **Verification**: `npm run store:check`、`npm test`、`npm run build`、`npm run package && node scripts/test_package_integrity.mjs`（224 files）、`npm run test:browser`、`npm run test:model-cache`、`npm run test:floating-handoff`、`node scripts/test_live_browser.mjs` 与 `node scripts/test_perf_benchmark.mjs` 全部通过。
 
 ### 2026-12-05 · `Coco` · ChessDiff 品牌与域名迁移（`76f07ef`、`d36f561`）
 - **Product**: 首页、工作台、直播、PWA、扩展、九语文案、二维码、分享图片与链接、SEO、隐私政策、指南和 GitHub About 更新为 ChessDiff。Pages 继续使用原项目与数据绑定，权重桶同时保留旧地址，内置模型沿用已有缓存键。
@@ -42,9 +52,3 @@
   - `analysis/sw.js`、`analysis/index.html`、`analysis/*.js`、`scripts/test_perf_benchmark.mjs`：升级缓存版本至 `4chess-review-20261205-pgn-glyphs` 与 `?v=20261205-pgn-glyphs`。
   - `scripts/test_san_case_replay.mjs`：新增 Chess.com `getPGN()` 真实 `☒` 棋谱、URL 往返、多层 RAV 变着、符号型 NAG、DOM 兜底与 `BoardDetector` 回归用例。
 - **Verification**: `node scripts/test_san_case_replay.mjs`、`node scripts/test_game_analyzer.mjs`、`npm test`、`npm run build`（114 项预缓存）、`npm run test:floating-handoff`、`npm run test:browser` 全部通过；线上 `https://4chess.cc/analysis/` 实测 59 半步完整加载无截断。
-
-### 2026-12-05 · `Coco` · 体检报告到错题练习（`1b83024`）
-- **Journey**: 初次体检直接选平台或 PGN，分析选项收起；PGN 里的棋手可点选，多人身份不清时由玩家确认。报告顶部显示三道可训练的验证题，默认隐藏推荐答案；支持立即练习、收藏推荐题或逐题收藏。
-- **Follow-through**: 收藏后显示本报告已收藏数，打开错题本只看本次报告的收藏。练习数量按当前筛选计算，空筛选可一键恢复。错题本将账号管理和备份收起。练习结算和错题本均能返回同一份报告，保留报告范围与已展开内容。
-- **Verification**: `npm test`、`npm run build`（114 项预缓存）、`npm run test:browser` 与最终体检专项通过。Chromium 覆盖 320/390px 首屏和 44px 点击区，空错题本导流、棋手选择、单题及成组收藏、报告范围隔离、真实棋盘交互、SRS 记录回写和返回原报告；离线套件使用真实 Stockfish 判题。九语本地化检查通过。
-- **Scope**: 网页体检和错题本。PWA 缓存为 `4chess-review-20261205-checkup-training`。回归走通任务，用户层面的留存和完成率待实际使用数据验证。

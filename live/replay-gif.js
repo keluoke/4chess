@@ -1,5 +1,5 @@
 import { GIFEncoder, applyPalette, quantize } from './vendor/gifenc-1.0.3.js';
-import { drawShareBoard, parseFenBoard, parseUciSquares, prepareShareBoards } from '../analysis/share-card.js?v=20261130-i18n-r2';
+import { drawShareBoard, parseFenBoard, parseUciSquares, prepareShareBoards } from '../analysis/share-card.js?v=20261206-v130';
 
 export async function encodeReplayGif({ snapshot, orientation, players, openingLabel, isCurrent }) {
   const pieces = await prepareShareBoards();

@@ -19,7 +19,7 @@ chrome.runtime.onInstalled.addListener(async () => {
       chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' });
     } catch (e) {}
   }
-  // Initialize default user settings in chrome.storage.local
+  // Initialize default user settings and migrate legacy first-party domains in chrome.storage.local
   const defaults = {
     defaultElo: 1900,
     preferredBackend: 'inbrowser',
@@ -27,8 +27,28 @@ chrome.runtime.onInstalled.addListener(async () => {
     showArrows: true,
     heatmapOpacity: 0.55
   };
-  const saved = await chrome.storage.local.get(Object.keys(defaults));
-  await chrome.storage.local.set(Object.fromEntries(Object.entries(defaults).filter(([key]) => saved[key] === undefined)));
+  const saved = await chrome.storage.local.get([...Object.keys(defaults), 'cloudflareCdnUrl', 'webReviewBaseUrl']);
+  const updates = Object.fromEntries(Object.entries(defaults).filter(([key]) => saved[key] === undefined));
+  if (typeof saved.cloudflareCdnUrl === 'string' && saved.cloudflareCdnUrl.trim()) {
+    try {
+      const cdnUrl = new URL(saved.cloudflareCdnUrl.trim());
+      if (cdnUrl.hostname === 'weights.4chess.cc') {
+        cdnUrl.hostname = 'weights.chessdiff.com';
+        updates.cloudflareCdnUrl = cdnUrl.href;
+      }
+    } catch {}
+  }
+  if (typeof saved.webReviewBaseUrl === 'string' && saved.webReviewBaseUrl.trim()) {
+    try {
+      const webUrl = new URL(saved.webReviewBaseUrl.trim());
+      if (webUrl.hostname === '4chess.cc' || webUrl.hostname === 'www.4chess.cc') {
+        updates.webReviewBaseUrl = 'https://chessdiff.com/analysis';
+      }
+    } catch {}
+  }
+  if (Object.keys(updates).length) {
+    await chrome.storage.local.set(updates);
+  }
 });
 
 if (chrome.storage?.session?.setAccessLevel) {
@@ -169,7 +189,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         let targetUrl = chrome.runtime.getURL('analysis/index.html');
 
         if (useWeb) {
-          let base = (settings?.webReviewBaseUrl || 'https://chessdiff.com/analysis').replace(/\/+$/, '');
+          let rawBase = (settings?.webReviewBaseUrl || 'https://chessdiff.com/analysis').replace(/\/+$/, '');
+          try {
+            const parsedBase = new URL(rawBase);
+            if (parsedBase.hostname === '4chess.cc' || parsedBase.hostname === 'www.4chess.cc') {
+              rawBase = 'https://chessdiff.com/analysis';
+            }
+          } catch {}
+          let base = rawBase;
           if (!base.endsWith('/analysis')) {
             base = `${base}/analysis`;
           }

@@ -34,7 +34,7 @@ Share a chess position as a PNG
 From a key move in the analysis studio, open Share card to show the position and compare Stockfish’s recommendation with the played move or Maia’s first choice. Copy the image or download a landscape or portrait PNG. The card is generated on your device.
 
 Mistake Bank and Intuition Checkup in the web studio
-On chessdiff.com, save intuition traps to a local Mistake Bank and revisit them with spaced practice. Intuition Checkup looks for patterns across up to 10 recent finished Chess.com or Lichess games. You can also import a PGN with multiple games. Study profiles and reports stay in the browser. Enable optional reminders for a linked profile to see new completed games and open its checkup from the extension popup.
+On chessdiff.com, save intuition traps to a local Mistake Bank and revisit them with spaced practice, wrong-move consequence previews, and direct links back to the original finished game when available. Intuition Checkup looks for patterns across up to 10 recent finished Chess.com or Lichess games. You can also import a PGN with multiple games. Study profiles and reports stay in the browser. Enable optional reminders for a linked profile to see new completed games and open its checkup from the extension popup.
 
 Image to FEN
 Found a diagram in an article or a forum post? Open the extension and choose Scan page. Check the pieces and whose turn it is, then correct any square before confirming. Play a move on the recognized board, copy its FEN or open it in the studio. The scanner reads visible static diagrams. A diagram alone may leave castling and en passant rights unclear. You can edit the FEN to supply them.
@@ -45,7 +45,7 @@ On supported Chrome installations, opt in to local AI commentary for an English 
 Local analysis and fair play
 Diagram recognition, Stockfish analysis and Maia inference run in your browser. Screenshots stay on your device. Maia downloads the selected model on demand and caches it for reuse. Importing a public game link contacts the chess platform. During live games, ChessDiff disables analysis and clears candidate moves, arrows and heatmaps. Review unlocks when it detects a confirmed finish.
 
-Diverge is an independent project. Chess.com and Lichess are supported platforms.
+ChessDiff is an independent project. Chess.com and Lichess are supported platforms.
 
 Guide: https://chessdiff.com/guide/
 Studio: https://chessdiff.com/analysis/?lang=en
@@ -386,16 +386,22 @@ ChessDiff 提供 Chess.com 和 Lichess 免费完赛复盘。用 Stockfish 查看
 扫描网页中的棋盘局面
 在信息流、文章、论坛或学习图片里看到棋图，点击工具栏弹窗中的“扫描当前页面”即可自动识别并进入互动棋盘。识别失败或需要换一张棋盘时，可以框选重试。检查棋子、方向与行棋方，需要时直接修正局面，再确认分析。
 
-弹窗使用 SF19 Lite 给出最多三条合法引擎分支。你可以点击或拖动棋子探索变化、绘制思考箭头、切换观看视角并复制 FEN。点击“深入探索引擎与直觉的分歧”，把当前局面或个人分支交给 4chess 网页分析工作台，进一步比较 Maia 候选。扫描读取当前可见的静态图片；单张棋图无法恢复完整对局历史，也未必能确定轮到谁走。
+弹窗使用 SF19 Lite 给出最多三条合法引擎分支。你可以点击或拖动棋子探索变化、绘制思考箭头、切换观看视角并复制 FEN。点击“深入探索引擎与直觉的分歧”，把当前局面或个人分支交给 ChessDiff 网页分析工作台，进一步比较 Maia 候选。扫描读取当前可见的静态图片；单张棋图无法恢复完整对局历史，也未必能确定轮到谁走。
 
 复盘已结束的棋局
 在受支持的分析台和完赛棋局中，悬浮窗对比人类候选与引擎建议，可用走法箭头和落点概率热力图辅助理解。工作台支持导入 PGN 文件、粘贴 PGN 或 FEN，以及受支持的公开对局链接。整局复盘提供精度得分、优劣走势图、记谱与妙手／俗手等关键步；只有一个局面时不显示整局精度或棋局走势图。
 
-近期诊断与错题练习
-在 chessdiff.com 的工作台，可按档案绑定公开棋手账号，诊断最近最多 10 盘完赛棋。把关键错题存进错题本，按间隔重练。你可以为档案开启新局提醒，在扩展图标看到红点后，直接从弹窗打开对应档案的诊断。
+分享局面卡片（PNG）
+在工作台的关键着法上打开“分享卡片”，对比 Stockfish 推荐与实战着法或 Maia 直觉首选。卡片在本地生成，支持直接复制图片或下载横版、竖版 PNG。
+
+近期诊断与错题重练
+在 chessdiff.com 的工作台，可按档案绑定公开棋手账号，诊断最近最多 10 盘完赛棋，也可导入多局 PGN。将直觉陷阱存进本地错题本，按间隔重复重练，重走实战错着时会演示后果变化，并可一键回看原局错着前局面。为档案开启新局提醒后，在扩展图标看到红点即可直接打开对应档案的诊断。
+
+浏览器端 AI 复盘点评（可选）
+在支持的 Chrome 环境中，可选择开启本地 AI 点评，获取英文整局总结与关键步注释；不启用时标准复盘说明同样完整可用。
 
 自由探索与统一设置
-在分析棋盘上走棋形成个人分支，用键盘回看、右键拖动画箭头，查看简洁的候选谱。支持中英文、浅深主题、直觉等级分，以及 Maia-3 5M、23M、79M 三档模型。弹窗和悬浮窗使用 SF19 Lite；SF19 标准版是独立网页版的可选项。大模型首次下载更大、计算更慢。设置可保存，并与同一 Chrome 配置中的4chess 分析工作台同步。
+在分析棋盘上走棋形成个人分支，用键盘回看、右键拖动画箭头，查看简洁的候选谱。支持九种语言、浅深主题、直觉等级分，以及 Maia-3 5M、23M、79M 三档模型。弹窗和悬浮窗使用 SF19 Lite；SF19 标准版是独立网页版的可选项。大模型首次下载更大、计算更慢。设置可保存，并与同一 Chrome 配置中的 ChessDiff 分析工作台同步。
 
 本地计算与公平竞技
 识别和引擎推理在浏览器中完成，截图不上传。模型按需下载并可本地缓存；导入公开对局会请求相应棋类平台，进入工作台时会在浏览器内传递所选棋谱或局面。具体存储和网络行为见隐私政策。

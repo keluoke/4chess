@@ -1,6 +1,8 @@
-# Diverge 1.2.1 英文商店素材
+# ChessDiff 1.3.0 英文商店素材
 
-在 Chrome Web Store 后台选择 English。[1.2.1 扩展包](../../releases/diverge-extension-v1.2.1.zip)提供本地化标题和摘要。详情使用 [listing-en.txt](../listing-en.txt)。
+在 Chrome Web Store 后台选择 English。`1.3.0` 扩展包（`releases/chessdiff-extension-v1.3.0.zip`）提供本地化标题和摘要。详情使用 [listing-en.txt](../listing-en.txt)。
+
+> 注意：以下归档截图与视频录制于早期 `1.2.1` 版本，画面仍显示原品牌标识，建议在商店后台同步替换为 ChessDiff 新版截图。
 
 | 顺序 | 英文截图 | 展示内容 |
 | --- | --- | --- |
@@ -18,13 +20,13 @@
 
 **YouTube title**
 
-Diverge for Chrome | Review a chess game and scan a diagram to FEN
+ChessDiff for Chrome | Review a chess game and scan a diagram to FEN
 
 **YouTube description**
 
-Watch Stockfish and Maia disagree in Byrne–Fischer, then retry a mistake from the game. Scan a diagram, check a piece and play a move. The final example shows how Diverge locks during live games.
+Watch Stockfish and Maia disagree in Byrne–Fischer, then retry a mistake from the game. Scan a diagram, check a piece and play a move. The final example shows how ChessDiff locks during live games.
 
-[Get Diverge on the Chrome Web Store](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo) · [Try the Fischer sample](https://4chess.cc/analysis/?lang=en)
+[Get ChessDiff on the Chrome Web Store](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo) · [Try the Fischer sample](https://chessdiff.com/analysis/?lang=en)
 
 ## 英文社区草稿
 
@@ -36,15 +38,15 @@ Watch Stockfish and Maia disagree in Byrne–Fischer, then retry a mistake from 
 
 After 17. Kf1 in Byrne–Fischer, would you take the rook on d1? Maia’s first choice at 1900 Elo is the capture. Stockfish prefers 17…Be6, the bishop move Fischer actually played.
 
-I built Diverge so you can try both ideas on the board. The free Chrome extension also turns diagrams from articles into playable positions. If you try it with one of your own games, I’d love to hear which position you chose and whether the comparison helped.
+I built ChessDiff so you can try both ideas on the board. The free Chrome extension also turns diagrams from articles into playable positions. If you try it with one of your own games, I’d love to hear which position you chose and whether the comparison helped.
 
-[Chrome extension](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo) · [Fischer sample in the web studio](https://4chess.cc/analysis/?lang=en)
+[Chrome extension](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo) · [Fischer sample in the web studio](https://chessdiff.com/analysis/?lang=en)
 
 ### Lichess community
 
 **A way to retry a mistake from your own finished game**
 
-I make Diverge, a free, open-source chess study tool. After a Lichess game, open the finished game in the review studio, pick a mistake and try the position again with the candidates hidden. Then compare your idea with Stockfish’s line and Maia’s prediction for the rating you choose. The extension locks during live games.
+I make ChessDiff, a free, open-source chess study tool. After a Lichess game, open the finished game in the review studio, pick a mistake and try the position again with the candidates hidden. Then compare your idea with Stockfish’s line and Maia’s prediction for the rating you choose. The extension locks during live games.
 
 I’m interested in how this works with real games. Which move did you want to retry, and could you find it easily?
 
@@ -52,4 +54,4 @@ I’m interested in how this works with real games. Which move did you want to r
 
 ### 使用后的评价邀请
 
-If you’ve tried Diverge on a game or a diagram, would you share an honest review? It helps other players to know what worked for you and what could be better. [Write a Chrome Web Store review](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo/reviews)
+If you’ve tried ChessDiff on a game or a diagram, would you share an honest review? It helps other players to know what worked for you and what could be better. [Write a Chrome Web Store review](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo/reviews)

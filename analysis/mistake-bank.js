@@ -10,7 +10,7 @@ import {
 } from './study-store.js?v=20261124-checkup-cards-r2';
 import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261205-pgn-glyphs';
 import { gameLinkInput, readPgnTags } from '../engine/chess-notation.js?v=20261120-import';
-import { renderCheckupMiniBoard } from './checkup-fit-view.js?v=20261130-ux-r2';
+import { renderCheckupMiniBoard } from './checkup-fit-view.js?v=20261206-v130';
 import { getLang, t } from './i18n.js?v=20261130-lang-dock';
 
 function playerName(value) {

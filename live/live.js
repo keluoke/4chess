@@ -221,7 +221,7 @@ function showNextOnCalendar() {
   const url = new URL('/live/', location.origin);
   url.search = new URLSearchParams({ event: eventId, round: next.id, lang });
   const calendar = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ChessDiff//Chess Live//EN', 'BEGIN:VEVENT',
-    'UID:' + eventId + '-' + next.id + '@4chess.cc', 'DTSTAMP:' + iso(Date.now()), 'DTSTART:' + iso(next.startsAt),
+    'UID:' + eventId + '-' + next.id + '@chessdiff.com', 'DTSTAMP:' + iso(Date.now()), 'DTSTART:' + iso(next.startsAt),
     'SUMMARY:' + title, 'URL:' + url.href, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
   downloadFile(new Blob([calendar], { type: 'text/calendar;charset=utf-8' }), eventId + '-' + next.id + '.ics');
 }
@@ -1991,7 +1991,7 @@ $('moment').onclick = () => {
     event: [eventTitle(state.event), roundName(round)].filter(Boolean).join(' · '),
     broadcastSource: state.event.provider === 'lichess' ? 'Lichess Broadcast' : eventTitle(state.event),
     headline, players: players.filter(Boolean).join(' vs '), ...links,
-    filename: [eventId === 'wcc2026' ? 'diverge-wcc' : 'diverge-' + eventId, round.id, String(ply), branch && 'variation', 'poster'].filter(Boolean).join('-') + '.png'
+    filename: [eventId === 'wcc2026' ? 'chessdiff-wcc' : 'chessdiff-' + eventId, round.id, String(ply), branch && 'variation', 'poster'].filter(Boolean).join('-') + '.png'
   };
   $('share-card-link-field').hidden = true;
   $('share-card-qr-note').hidden = links.qrLink === links.link;

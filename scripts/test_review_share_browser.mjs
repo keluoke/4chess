@@ -70,7 +70,7 @@ try {
   const download = page.waitForEvent('download');
   await page.locator('#review-share-png').click();
   const png = await download;
-  assert.equal(png.suggestedFilename(), 'diverge-game-review.png');
+  assert.equal(png.suggestedFilename(), 'chessdiff-game-review.png');
   const bytes = fs.readFileSync(await png.path());
   assert.equal(bytes.readUInt32BE(16), 1080);
   assert(bytes.readUInt32BE(20) >= 1000, 'The report uses a vertical layout');
@@ -142,7 +142,7 @@ try {
   const engineAssets = [];
   recipient.on('request', request => {
     const url = new URL(request.url());
-    if (url.pathname.endsWith('.wasm') || /maia-worker|stockfish-inbrowser|weights\.4chess/.test(request.url())) engineAssets.push(request.url());
+    if (url.pathname.endsWith('.wasm') || /maia-worker|stockfish-inbrowser|weights\.(?:chessdiff|4chess)/.test(request.url())) engineAssets.push(request.url());
   });
   const view = await recipient.newPage();
   view.on('pageerror', error => errors.push(error.message));

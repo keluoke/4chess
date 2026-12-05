@@ -12,12 +12,12 @@ import {
   checkupFitForSpeed, checkupReportStability, checkupTrend, prepareCheckupOverview
 } from './checkup-insights.js?v=20261130-ux-r2';
 import { renderCheckupOverview, renderOverviewSpeeds } from './checkup-overview.js?v=20261124-intuition-labels';
-import { CheckupShare, checkupCardData, checkupChallengeCard, overviewCardData } from './checkup-share.js?v=20261125-checkup-polish';
+import { CheckupShare, checkupCardData, checkupChallengeCard, overviewCardData } from './checkup-share.js?v=20261206-v130';
 import { checkupFitBands } from './checkup-fit.js?v=20261124-checkup-cards-r2';
 import {
   checkupFitScope, checkupPositionView, checkupReportDateRange, checkupScoreSummary, renderCheckupFit,
   renderCheckupFitSummary, renderCheckupMiniBoard, renderCheckupStability, withCheckupFit
-} from './checkup-fit-view.js?v=20261130-ux-r2';
+} from './checkup-fit-view.js?v=20261206-v130';
 
 // Keep the original module entry points available to existing callers.
 export {

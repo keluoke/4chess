@@ -1,10 +1,10 @@
 /**
- * 4Chess Review PWA Service Worker (v1.1.0)
+ * ChessDiff PWA Service Worker (v1.3.0)
  * Provides offline capabilities, versioned caching for Stockfish WASM, app shell, and UI assets.
  * Implements Network-First for entry HTML and Cache-First for static assets.
  */
 
-const CACHE_NAME = 'chessdiff-review-20261205-chessdiff';
+const CACHE_NAME = 'chessdiff-review-20261206-v130';
 
 // Exact URLs used by the workbench and its local workers. The Pages build validates this list.
 const STATIC_ASSETS = [
@@ -14,7 +14,7 @@ const STATIC_ASSETS = [
   "./live-entry.js?v=20261201-team-r4",
   "./shared-review.js?v=20261130-lang-dock",
   "./review-share.css?v=20261125-poster-focus",
-  "./review-share.js?v=20261130-navbar-r2",
+  "./review-share.js?v=20261206-v130",
   "./review-snapshot.js?v=20261130-ux-r2",
   "./manifest.webmanifest",
   "./favicon.svg?v=2",
@@ -28,7 +28,7 @@ const STATIC_ASSETS = [
   "../ui/fonts/InterVariable.woff2?v=4.1",
   "./workbench.css?v=20261205-trap-practice",
   "../ui/theme.js?v=20261130-i18n-r2",
-  "./analysis.js?v=20261205-trap-practice",
+  "./analysis.js?v=20261206-v130",
   "./recent-games.js?v=20261130-i18n-r2",
   "./board-controls.js?v=20261130-navbar-r2",
   "../ui/studio-controls.svg",
@@ -38,22 +38,22 @@ const STATIC_ASSETS = [
   "./study-store.js?v=20261124-checkup-cards-r2",
   "./consequence-player.js?v=20261205-trap-practice",
   "./mistake-bank.js?v=20261205-trap-practice",
-  "./checkup-runner.js?v=20261205-trap-source",
+  "./checkup-runner.js?v=20261206-v130",
   "./checkup-archives.js?v=20261130-ux-r2",
   "./checkup-analysis.js?v=20261204-perf-r3",
   "./checkup-insights.js?v=20261130-ux-r2",
   "./checkup-fit.js?v=20261124-checkup-cards-r2",
-  "./checkup-fit-view.js?v=20261130-ux-r2",
+  "./checkup-fit-view.js?v=20261206-v130",
   "./checkup-overview.js?v=20261124-intuition-labels",
-  "./checkup-share.js?v=20261125-checkup-polish",
+  "./checkup-share.js?v=20261206-v130",
   "./share-export.js?v=20261124-divergence-cards",
   "./challenge-link.js?v=20261124-checkup-cards-r2",
   "./challenge.js?v=20261130-i18n-r2",
   "./checkup-reminders.js?v=20261125-checkup-polish",
   "./study-profile-controls.js?v=20261130-navbar-r2",
   "../engine/checkup-watch.js?v=20261124-checkup-cards-r2",
-  "./share-card.js?v=20261130-i18n-r2",
-  "./position-poster.js?v=20261125-position-poster",
+  "./share-card.js?v=20261206-v130",
+  "./position-poster.js?v=20261206-v130",
   "./position-poster-dialog.js?v=20261130-i18n-r2",
   "../engine/chess-facts.js?v=20261118-summary-ai",
   "./board-ui.js?v=20261124-divergence-cards",

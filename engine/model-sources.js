@@ -7,6 +7,9 @@ export function modelSourceCandidates(variant, input = '') {
   try {
     const url = new URL(input.trim());
     if (['https:', 'http:'].includes(url.protocol)) {
+      if (url.hostname === 'weights.4chess.cc') {
+        url.hostname = 'weights.chessdiff.com';
+      }
       if (/\.bin$/i.test(url.pathname)) {
         const name = url.pathname.split('/').pop();
         const known = Object.values(MAIA_VARIANTS).some(model => new URL(model.url).pathname.split('/').pop() === name);

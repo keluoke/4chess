@@ -1,4 +1,4 @@
-"""Pull authorized live broadcast jobs from 4chess and run the Qimi engine libraries."""
+"""Pull authorized live broadcast jobs from chessdiff.com and run the Qimi engine libraries."""
 import argparse
 import asyncio
 import json

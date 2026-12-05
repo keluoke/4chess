@@ -33,7 +33,7 @@ scripts/local-config.json
 artifacts/
 
 
-# Isolated generated products; load releases/diverge-extension-vVERSION in Chrome
+# Isolated generated products; load releases/chessdiff-extension-vVERSION in Chrome
 releases/
 dist/
 .build_staging/

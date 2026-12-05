@@ -1,11 +1,11 @@
 import { t, getLang } from './i18n.js?v=20261130-lang-dock';
-import { drawShareBoard, parseFenBoard, parseUciSquares, prepareShareBoards, readStudioShareBoard } from './share-card.js?v=20261130-i18n-r2';
+import { drawShareBoard, parseFenBoard, parseUciSquares, prepareShareBoards, readStudioShareBoard } from './share-card.js?v=20261206-v130';
 import { summarizeCheckupOverview } from './checkup-insights.js?v=20261130-ux-r2';
 import { CHECKUP_CLOSE_LOG_GAP } from './checkup-fit.js?v=20261124-checkup-cards-r2';
 import { checkupChallengeUrl } from './challenge-link.js?v=20261124-checkup-cards-r2';
 import {
   checkupFitBandLabel, checkupFitComparison, checkupFitScope, checkupFitStatusLabel, checkupHeadlineText, checkupRatingLine, checkupScoreSummary
-} from './checkup-fit-view.js?v=20261130-ux-r2';
+} from './checkup-fit-view.js?v=20261206-v130';
 import { checkupPercent, overviewSummary } from './checkup-overview.js?v=20261124-intuition-labels';
 import { canvasPng, CHECKUP_URL, copyPng, downloadPng, drawShareQr, shareQr, showCopyField, SHARE_PAPER } from './share-export.js?v=20261124-divergence-cards';
 
@@ -340,7 +340,7 @@ export class CheckupShare {
       };
     }
     this.png.onclick = () => {
-      if (this.blob && this.allowed()) downloadPng(this.blob, 'diverge-' + this.activeData.kind + '.png');
+      if (this.blob && this.allowed()) downloadPng(this.blob, 'chessdiff-' + this.activeData.kind + '.png');
     };
     this.image.onclick = () => this.copy('image');
     this.text.onclick = () => this.copy('text');
