@@ -6,16 +6,22 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Coco`
-- **Base Commit**: `5083c12`（性能优化，扩展版本号仍为 `v1.2.18`）
-- **4chess.cc Online**: Cloudflare Pages 已部署 `5083c12`。工作台 HTML、PWA Service Worker、工作台/体检 JS 及三份棋局/推理引擎模块共 7 项与该提交逐字节匹配。Chrome 验证线上 PGN 导入、切棋与新版 PWA 缓存，并用本地供给的正式 CDN 权重验证线上 Worker 将 16 条相同请求合为 1 条、返回 16 份结果。
+- **Base Commit**: `1b83024`（体检到错题练习体验）
+- **4chess.cc Online**: Cloudflare Pages 已部署 `1b83024`。8 项线上 HTML、JS、CSS、PWA 与中文文案资源和该提交逐字节一致。390px 中文 Chrome 在生产站用受控棋谱与引擎结果走通选棋手、报告首屏练习入口、收藏三题、查看本次错题、返回同一份报告。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
-  - 扩展商店待上传新版本：`releases/diverge-extension-v1.2.18.zip`（含 WebGPU + WASM-SIMD 加速、优先级抢占与丢设备回退、Stockfish 确定性并发池、Popup 上下文调度台与悬浮窗状态卡片升级）。
+  - 上轮实测 Chrome 更新端点下发 `v1.2.18`，该构建早于 `5083c12`。体检和错题本的本轮更新随网页部署生效。
 
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-05 · `Coco` · 体检报告到错题练习（`1b83024`）
+- **Journey**: 初次体检直接选平台或 PGN，分析选项收起；PGN 里的棋手可点选，多人身份不清时由玩家确认。报告顶部显示三道可训练的验证题，默认隐藏推荐答案；支持立即练习、收藏推荐题或逐题收藏。
+- **Follow-through**: 收藏后显示本报告已收藏数，打开错题本只看本次报告的收藏。练习数量按当前筛选计算，空筛选可一键恢复。错题本将账号管理和备份收起。练习结算和错题本均能返回同一份报告，保留报告范围与已展开内容。
+- **Verification**: `npm test`、`npm run build`（114 项预缓存）、`npm run test:browser` 与最终体检专项通过。Chromium 覆盖 320/390px 首屏和 44px 点击区，空错题本导流、棋手选择、单题及成组收藏、报告范围隔离、真实棋盘交互、SRS 记录回写和返回原报告；离线套件使用真实 Stockfish 判题。九语本地化检查通过。
+- **Scope**: 网页体检和错题本。PWA 缓存为 `4chess-review-20261205-checkup-training`。回归走通任务，用户层面的留存和完成率待实际使用数据验证。
 
 ### 2026-12-05 · `Coco` · 合并重复 Maia 请求并缩短复盘与切棋路径（`5083c12`）
 - **Summary**: 同批次相同 FEN、Elo、历史和模型只推理一次，按原顺序返回，各条请求的 Stockfish 结果单独附加。PGN 回放按需生成候选 SAN，体检复用回放已计算的合法着法数。切棋仅更新新旧记谱高亮。PWA 缓存更新至 `4chess-review-20261205-review-perf`。
@@ -49,12 +55,3 @@
   5. **P2 · 同盘 `ChessBoard` 对象复用混淆不同历史**：`engine/maia-inbrowser.js` 改用 `chessBoard.getFen()`（移除易变 `_cachedFen`）并为 `ChessBoard[]` / 字符串 / `{ fen }` 历史生成完整 `histKey`。
   6. **缓存版本升级**：全量更新至 `?v=20261204-perf-r3`（`CACHE_NAME = '4chess-review-20261204-perf-r3'`）。
 - **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（`lockMs=3.7ms`）及 `node scripts/test_perf_benchmark.mjs` 全部通过。新增回归全部命中：主线程无 Worker `MaiaEngine.predict` 返回 20 候选且并发合并为 1 次推理；同盘不同 `ChessBoard[]` 历史 `predictBatch` 差异 `7.05e-4`、与单局偏差 `0.00e+0`；空闲 `device.destroy()` + `await device.lost` 后首调 `predict()` 自动切至 `wasm-simd`；`StockfishPool({ idleMs: 80 })` 活跃搜索不被回收、`release()` 后 150ms 回收；强制 WASM Worker 24 盘后台批处理下前台抢占 `43.4ms` 先于批处理完成；Chrome WebGPU 9 异盘热跑 `5M=17.0ms`、`23M=30.6ms`、`79M=100.9ms`（`maxProbDiff <= 3.11e-8`）。
-
-### 2026-12-04 · `Ant` · Coco 评审 P1/P2 修复与第二轮全栈性能优化（调度抢占 + GPU 丢设备恢复 + 64×64/GEMV/QKV/合法着法内核 + 确定性复盘池）
-- **Summary**:
-  1. **P1 并发卡死修复**：`engine/maia-webgpu.js` 增加 `_submitQueue` 串行互斥与 `try/finally unmap()`；`engine/maia-worker.js` 改写为严格串行优先级队列（`priority=0` 前台切棋抢占旧前台并能在批处理块间插队，保证每条请求单次明确返回结果/`cancelled`/错误），`engine/maia-engine.js` 新增在途同请求合并（`_inFlight`）。
-  2. **P1 GPU 丢失自动恢复**：`engine/maia-inbrowser.js` 记录 `_loadSpec`，在 `device.lost`/`destroy()` 后按需从缓存重载并初始化 WASM-SIMD/JS，重试当前及后续请求并通过 `onBackendChange` 同步更新 `backendName` 与 UI 状态。
-  3. **P2 PWA 升级与缓存隔离**：全量引擎/分析/直播模块与 `analysis/sw.js`（`CACHE_NAME = '4chess-review-20261204-perf-r2'`）、`analysis/index.html` 统一升级为 `?v=20261204-perf-r2`，`maia-inbrowser.js` 启动 WASM 前防御性校验 `pack_b_n8`/`sgemm_packed`/`policy_legal_logits` 导出。
-  4. **P2 Stockfish 确定性与内存回收**：`GameAnalyzer.SCHEMA_VERSION` 升至 `12`（缓存键 `v12_`）；复用 Worker 调用 `prepareNewGame()` 发送 `ucinewgame`，Step 1 改用连续切片、`quick` 模式 Step 1.5 保持串行、`deep` 模式按实际搜索耗时扣减预算；`analysis/analysis.js` 按步数自适应保守并发（2/3/4），`StockfishPool` 增加 60 秒空闲自动回收。
-  5. **第二轮性能压榨**：WebGPU 升级为 64×64（4×4 寄存器分块）MatMul + `M<=8` 专用 `SHADER_GEMV` + 融合 `QKV` 投影 + GPU `sameBoard` 广播 + 仅回读合法着法 `SHADER_POLICY_LEGAL`；WASM-SIMD 升级为 `KC=256` 三级分块 `sgemm_packed` + `policy_legal_logits`；`predictBatch` 共享同盘 `ChessBoard` 与 8-ply 历史分词缓存；`analysis/checkup-analysis.js` 改为每 8 步微批流式接续 Stockfish 筛查。
-- **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（含 `lockMs=1.6ms` 活局 150ms 内锁定与离线重载）及 `node scripts/test_perf_benchmark.mjs` 全部通过。Chrome 实测：5M-FP32 单局 `8.86ms` / 批处理 `1.36ms/pos` / 9 Elo 趋势 `13.5ms`（`maxProbDiff=5.27e-9`）、23M-FP16 单局 `7.90ms` / 批处理 `3.17ms/pos` / 9 Elo `30.5ms`（`maxProbDiff=3.11e-8`）、79M-FP16 单局 `19.64ms` / 批处理 `10.98ms/pos` / 9 Elo `101.0ms`（`maxProbDiff=1.86e-8`）；P1 #1 后台 24 盘批处理并发下前台抢占 `fgP95=6.1ms`（0 GPU 错误）；P1 #2 `device.destroy()` 自动切换 `wasm-simd` 并保持精度；P2 #3 旧 SW 缓存升级到 `4chess-review-20261204-perf-r2`；P2 #4 `v12_` 连续快评完全确定性，58 半步 Stockfish D12 并发池 `259ms`（单核 `717ms`，2.77x）。
