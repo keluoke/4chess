@@ -950,5 +950,15 @@
   "bankSourceGame": "Partida de origen",
   "bankSourceUnavailable": "Partida de origen no disponible",
   "bankOpenSourceGame": "Revisar partida de origen",
-  "bankSourceMismatch": "No se pudo verificar esta jugada en la partida de origen."
+  "bankSourceMismatch": "No se pudo verificar esta jugada en la partida de origen.",
+  "bankPracticeOne": "Volver a intentar esta posición",
+  "bankStockfishLine": "Línea de Stockfish",
+  "bankLeadInTwo": "Ver las dos jugadas anteriores",
+  "bankLeadInOne": "Ver la jugada anterior",
+  "bankTrapMenu": "Acciones de la posición",
+  "bankTrapMaia": "Maia {elo} · {prob}% para la jugada errónea",
+  "bankRepeatedTrap": "Jugaste el mismo movimiento que en la partida.",
+  "bankStageAdvanced": "Etapa de repaso {from} → {to} · Próximo repaso {next}",
+  "bankNextReview": "Próximo repaso {next}",
+  "bankAvoidedTrap": "Encontraste una jugada que evita la trampa."
 }

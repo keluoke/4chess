@@ -10,6 +10,7 @@ import {
 } from './study-store.js?v=20261124-checkup-cards-r2';
 import { GameAnalyzer } from '../engine/game-analyzer.js?v=20261205-pgn-glyphs';
 import { gameLinkInput, readPgnTags } from '../engine/chess-notation.js?v=20261120-import';
+import { renderCheckupMiniBoard } from './checkup-fit-view.js?v=20261130-ux-r2';
 import { getLang, t } from './i18n.js?v=20261130-lang-dock';
 
 function playerName(value) {
@@ -48,13 +49,13 @@ function sameTrap(a, b) {
     (a?.playedUci || a?.uci) === (b.playedUci || b.uci);
 }
 
-function exactGame(trap, source) {
+function sourcePositions(trap, source) {
   if (!source) return false;
   const ply = source.ply ?? trap.ply;
   if (!Number.isSafeInteger(ply) || ply < 1) return false;
   const positions = GameAnalyzer.buildPositionChain(GameAnalyzer.parsePgn(source.pgn));
   return !positions.isPartial && positions[ply]?.uci === (trap.playedUci || trap.uci) &&
-    positions[ply - 1]?.fen === trap.fenBefore;
+    positions[ply - 1]?.fen === trap.fenBefore ? positions : null;
 }
 
 function legacyKey(trap) {
@@ -370,7 +371,7 @@ export class MistakeBank {
       if (!games.has(game)) games.set(game, gameSource(game));
       const source = games.get(game);
       const found = game.trapEvidence?.some(candidate => sameTrap(candidate, trap));
-      if (source && (found || (!game.trapEvidence?.length && exactGame(trap, source)))) sources.set(trap.id, { ...source, ply: trap.ply });
+      if (source && (found || (!game.trapEvidence?.length && sourcePositions(trap, source)))) sources.set(trap.id, { ...source, ply: trap.ply });
     }
     return sources;
   }
@@ -419,11 +420,20 @@ export class MistakeBank {
     return line;
   }
 
+  practiceLeadIn(trap) {
+    if (!trap.source?.pgn) return null;
+    const ply = trap.source.ply ?? trap.ply;
+    const positions = sourcePositions(trap, trap.source);
+    if (!positions || ply < 2) return null;
+    const start = Math.max(0, ply - 3);
+    return { fen: positions[start].fen, steps: positions.slice(start + 1, ply) };
+  }
+
   sourceGameButton(trap, source) {
     if (!source || !Number.isSafeInteger(source.ply ?? trap.ply) || (source.ply ?? trap.ply) < 1) return null;
     const button = this.action('bankOpenSourceGame', () => {
       if (!this.allowed()) return;
-      if (source.pgn && !exactGame(trap, source)) {
+      if (source.pgn && !sourcePositions(trap, source)) {
         const status = document.createElement('span');
         status.setAttribute('role', 'status');
         status.textContent = t('bankSourceMismatch');
@@ -569,14 +579,21 @@ export class MistakeBank {
     this.close();
     const sourcedQueue = queue.map(trap => ({ ...trap, source: this.sourceFor(trap, bankReport) }));
     const sourcedStart = sourcedQueue.find(trap => trap.id === startItem?.id) || sourcedQueue[0];
+    let writes = Promise.resolve();
     this.app.startPractice(sourcedStart, {
       queue: sourcedQueue,
       mode: 'bank',
       bankReport,
-      onItemResult: async (item, status) => {
-        if (!item?.id) return;
-        await this.store.recordPracticeResult(item.id, status);
-        await this.refreshState();
+      onItemResult: (item, status) => {
+        const save = writes.then(async () => {
+          const before = await this.store.get('traps', item.id);
+          if (!before) return null;
+          const after = await this.store.recordPracticeResult(item.id, status);
+          await this.refreshState();
+          return after && { before: before.srs, after: after.srs };
+        });
+        writes = save.catch(() => {});
+        return save;
       }
     });
   }
@@ -755,75 +772,60 @@ export class MistakeBank {
       const header = document.createElement('div');
       header.className = 'bank-trap-header';
       const title = document.createElement('strong');
-      title.textContent = `${trap.moveNumber}${trap.turn === 'w' ? '. ' : '… '}${trap.playedSan}`;
+      title.textContent = t('practiceRound', {
+        side: t(trap.turn === 'b' ? 'reviewBlack' : 'reviewWhite'), round: trap.moveNumber || 1
+      });
       const meta = document.createElement('span');
       meta.className = 'bank-trap-meta';
-      const parts = [
-        t(`bankPhase_${trap.phase || 'middlegame'}`),
-        this.formatDue(trap)
-      ].filter(Boolean);
-      meta.textContent = parts.join(' · ');
+      meta.textContent = [t(`bankPhase_${trap.phase || 'middlegame'}`), this.formatDue(trap)].join(' · ');
       header.append(title, meta);
 
       const source = this.sourceFor(trap, reportContext);
-      const sub = document.createElement('p');
-      sub.className = 'bank-trap-sub';
-      const lossStr = Number.isFinite(trap.eslLoss) ? trap.eslLoss.toFixed(1) : null;
-      const temptation = Number.isFinite(trap.humanProb) && trap.elo && lossStr
-        ? t('bankTrapTemptation', { elo: trap.elo, prob: Math.round(trap.humanProb * 100), loss: lossStr })
-        : lossStr ? t('bankTrapLossOnly', { loss: lossStr }) : '';
-      sub.textContent = [temptation, trap.srs?.streak ? t('bankStreak', { count: trap.srs.streak }) : ''].filter(Boolean).join(' · ');
+      const main = document.createElement('div');
+      main.className = 'bank-trap-main';
+      const retry = this.action('retryMove', () => this.startPracticeQueue([trap], trap));
+      retry.classList.add('bank-trap-open');
+      retry.setAttribute('aria-label', `${retry.textContent} · ${title.textContent}`);
+      main.append(this.sourceLine(source), header);
+      const metrics = [];
+      if (Number.isFinite(trap.humanProb) && trap.humanProb >= 0 && trap.humanProb <= 1 && Number.isFinite(trap.elo)) {
+        metrics.push(t('bankTrapMaia', { elo: trap.elo, prob: Math.round(trap.humanProb * 100) }));
+      }
+      if (Number.isFinite(trap.eslLoss)) metrics.push(t('bankTrapLossOnly', { loss: Number(trap.eslLoss.toFixed(1)) }));
+      if (metrics.length) {
+        const details = document.createElement('small');
+        details.className = 'bank-trap-sub';
+        details.textContent = metrics.join(' · ');
+        main.append(details);
+      }
+      main.append(retry);
 
+      const menu = document.createElement('details');
+      menu.className = 'bank-trap-menu';
+      const summary = document.createElement('summary');
+      summary.className = 'btn-header';
+      summary.textContent = '…';
+      summary.setAttribute('aria-label', t('bankTrapMenu'));
       const actions = document.createElement('div');
       actions.className = 'bank-trap-actions';
-
-      const btnRetry = document.createElement('button');
-      btnRetry.type = 'button';
-      btnRetry.className = 'btn-header btn-primary';
-      btnRetry.textContent = t('retryMove');
-      btnRetry.onclick = () => this.startPracticeQueue([trap], trap);
-      actions.append(btnRetry);
       const sourceButton = this.sourceGameButton(trap, source);
       if (sourceButton) actions.append(sourceButton);
-
-      const btnDual = document.createElement('button');
-      btnDual.type = 'button';
-      btnDual.className = 'btn-header';
-      btnDual.textContent = t('practiceDualEngine');
-      btnDual.onclick = () => {
+      actions.append(this.action('practiceDualEngine', () => {
         this.close();
-        this.app.enterTemporaryPositionAnalysis?.(trap, { returnTo: 'bank', bankReport: this.reportContext });
-      };
-      actions.append(btnDual);
-
-      if (this.app.consequencePlayer?.canPlay(trap)) {
-        const btnWatch = document.createElement('button');
-        btnWatch.type = 'button';
-        btnWatch.className = 'btn-header';
-        btnWatch.textContent = t('consequenceWatch');
-        btnWatch.onclick = () => {
-          this.close();
-          document.body.classList.remove('empty-study');
-          const intro = document.getElementById('empty-study-intro');
-          if (intro) intro.hidden = true;
-          this.app.consequencePlayer.play(trap, { mode: 'played' });
-        };
-        actions.append(btnWatch);
-      }
-
-      const btnRemove = document.createElement('button');
-      btnRemove.type = 'button';
-      btnRemove.className = 'btn-header';
-      btnRemove.textContent = t('bankRemove');
-      btnRemove.onclick = async () => {
+        this.app.enterTemporaryPositionAnalysis?.({ ...trap, source }, { returnTo: 'bank', bankReport: this.reportContext });
+      }));
+      actions.append(this.action('bankRemove', async () => {
         await this.store.removeTrap(trap.id);
         await this.refreshState();
         await this.renderDialog();
         this.app.renderBlunderCards?.();
-      };
-      actions.append(btnRemove);
+      }));
+      menu.append(summary, actions);
 
-      card.append(this.sourceLine(source), header, sub, actions);
+      const trigger = trap.triggerMove;
+      const diagram = renderCheckupMiniBoard(trap.fenBefore, trigger?.from && trigger?.to ? trigger.from + trigger.to : null);
+      diagram.classList.add('bank-trap-board');
+      card.append(diagram, main, menu);
       this.listEl.append(card);
     }
   }

@@ -1526,5 +1526,55 @@ button,input,select,textarea { font-family:inherit; }
 }
 
 .bank-trap-source { margin:0 0 6px;color:var(--text-main);font-size:12px;overflow-wrap:anywhere; }
-.practice-game-source { display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:0 0 10px; }
-.practice-game-source .bank-trap-source { margin:0; }
+.bank-study-header { display:flex;align-items:center;justify-content:space-between;gap:8px 18px;min-width:0;text-align:start; }
+.bank-study-header[hidden],.bank-study-active #game-meta-badge,.bank-study-active .studio-header-actions,
+.bank-study-active .board-controls .btn-nav-group,.bank-study-active .mobile-study-tabs { display:none; }
+.bank-study-header .bank-trap-source { margin:0;font-size:14px;font-weight:650; }
+.bank-study-round { color:var(--text-muted);font-size:12px; }
+.bank-study-header progress { display:block;width:min(100%,190px);height:5px;margin-top:4px;accent-color:var(--dg-green); }
+.bank-study-header .btn-header { flex-shrink:0; }
+.bank-study-active.temp-position-analysis .analysis-scroll > :not(.position-analysis,#temp-analysis-banner) { display:none!important; }
+.bank-study-active .practice-context { display:none; }
+
+.bank-trap-list { max-height:none;overflow:visible; }
+.bank-trap-item { position:relative;display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:start;gap:10px;padding:11px; }
+.bank-trap-item:has(.bank-trap-open:focus-visible) { outline:2px solid var(--dg-green);outline-offset:2px; }
+.bank-trap-item:has(.bank-trap-open:hover) { border-color:var(--dg-green); }
+.bank-trap-item .bank-trap-board { width:100%; }
+.bank-trap-main .bank-trap-source { margin-bottom:4px; }
+.bank-trap-main .bank-trap-sub { display:block;margin:4px 0;color:var(--text-muted); }
+.bank-trap-open.btn-header { position:static;min-height:0;height:auto;padding:0;border:0;background:none;box-shadow:none;font-size:12px;font-weight:650;color:var(--dg-green); }
+.bank-trap-open.btn-header::after { content:'';position:absolute;inset:0;border-radius:inherit; }
+.bank-trap-menu { position:relative;z-index:1; }
+.bank-trap-menu[open] { z-index:3; }
+.bank-trap-menu summary { display:grid;place-items:center;list-style:none;cursor:pointer;width:32px;min-height:32px;padding:0; }
+.bank-trap-menu summary::-webkit-details-marker { display:none; }
+.bank-trap-menu .bank-trap-actions { display:grid;position:absolute;right:0;top:calc(100% + 5px);min-width:150px;max-width:75vw;padding:6px;background:var(--dg-surface);border:1px solid var(--dg-line);border-radius:10px;box-shadow:var(--dg-shadow); }
+.bank-trap-menu:not([open]) .bank-trap-actions { display:none; }
+.bank-trap-menu .btn-header { white-space:normal; }
+
+.practice-trap-evidence:empty,.practice-schedule:empty { display:none; }
+.practice-trap-evidence,.practice-schedule { border-radius:12px;padding:9px 12px;background:var(--dg-green-soft);color:var(--dg-ink); }
+.practice-trap-evidence.is-repeat { background:var(--dg-red-soft); }
+.practice-comparison p { display:flex;justify-content:space-between;align-items:baseline;gap:8px; }
+.practice-comparison p strong { text-align:end; }
+.practice-trap-comparison { display:grid;gap:6px;border:0;padding:0; }
+.practice-trap-comparison p { margin:0;padding:8px 12px;border:1px solid var(--dg-line);border-radius:10px;background:var(--dg-paper); }
+
+@media (min-width:721px) {
+  .bank-study-active .studio-navbar { position:relative; }
+  .bank-study-active .studio-header-center { flex:1 1 0;order:0;justify-content:flex-end; }
+  .bank-study-header { width:100%;min-height:40px;justify-content:flex-end; }
+  .bank-study-header > div { position:absolute;inset-inline-start:50%;max-width:45%;transform:translateX(-50%);text-align:center; }
+  .bank-study-header progress { margin-inline:auto; }
+  .bank-study-active.temp-position-analysis .analysis-column { grid-column:2/-1; }
+}
+@media (max-width:720px) {
+  .bank-study-active .studio-header-center { flex:1 1 100%; }
+  .bank-study-header { width:100%; }
+  .bank-study-header .btn-header { min-height:44px;height:auto; }
+  .bank-trap-item { grid-template-columns:62px minmax(0,1fr) auto; }
+  .bank-trap-menu summary { width:44px;min-height:44px; }
+}
+.practice-controls kbd { margin-inline-start:6px;padding:1px 4px;border:1px solid currentColor;border-radius:4px;font:inherit;font-size:10px; }
+@media (pointer:coarse) { .practice-controls kbd { display:none; } }

@@ -124,7 +124,9 @@ export class ConsequencePlayer {
     this.currentMove = null;
     if (this.bar) this.bar.hidden = true;
     if (restore && move && epoch === this.app.gameEpoch) {
-      if (Number.isInteger(move.ply) && move.ply > 0 && this.app.positions?.length > move.ply) {
+      if (Number.isInteger(move.ply) && move.ply > 0 &&
+          this.app.positions?.[move.ply - 1]?.fen === move.fenBefore &&
+          this.app.positions?.[move.ply]?.uci === (move.uci || move.playedUci)) {
         this.app.goToPly(move.ply, { before: true, silent: true });
       } else if (move.fenBefore) {
         this.app.boardUI?.setPosition?.(move.fenBefore, null);

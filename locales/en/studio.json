@@ -950,5 +950,15 @@
   "bankSourceGame": "Source game",
   "bankSourceUnavailable": "Source game unavailable",
   "bankOpenSourceGame": "Review source game",
-  "bankSourceMismatch": "Could not verify this move in the source game."
+  "bankSourceMismatch": "Could not verify this move in the source game.",
+  "bankPracticeOne": "Retry this position",
+  "bankStockfishLine": "Stockfish line",
+  "bankLeadInTwo": "Replay the last two moves",
+  "bankLeadInOne": "Replay the previous move",
+  "bankTrapMenu": "Position actions",
+  "bankTrapMaia": "Maia {elo} predicts {prob}% for the trap move",
+  "bankRepeatedTrap": "You played the same move as in the game.",
+  "bankStageAdvanced": "Review stage {from} → {to} · Next review {next}",
+  "bankNextReview": "Next review {next}",
+  "bankAvoidedTrap": "You found a way around the trap."
 }

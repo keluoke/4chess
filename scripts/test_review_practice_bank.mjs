@@ -232,7 +232,7 @@ try {
   const cards = [...document.querySelectorAll('#bank-trap-list .bank-trap-item')];
   assert.equal(cards.length, 6);
   const sixthId = cards[5].dataset.trapId;
-  cards[5].querySelector('.btn-primary').click();
+  cards[5].querySelector('.bank-trap-open').click();
   assert.equal(startedPractice?.item?.id, sixthId, 'Clicking 6th card Retry must open the 6th trap, not #1');
   assert.deepEqual(startedPractice?.opts?.queue?.map(q => q.id), [sixthId]);
 

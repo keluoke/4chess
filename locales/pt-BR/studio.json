@@ -950,5 +950,15 @@
   "bankSourceGame": "Partida de origem",
   "bankSourceUnavailable": "Partida de origem indisponível",
   "bankOpenSourceGame": "Rever partida de origem",
-  "bankSourceMismatch": "Não foi possível verificar este lance na partida de origem."
+  "bankSourceMismatch": "Não foi possível verificar este lance na partida de origem.",
+  "bankPracticeOne": "Tentar esta posição novamente",
+  "bankStockfishLine": "Linha do Stockfish",
+  "bankLeadInTwo": "Rever os dois últimos lances",
+  "bankLeadInOne": "Rever o lance anterior",
+  "bankTrapMenu": "Ações da posição",
+  "bankTrapMaia": "Maia {elo} · {prob}% para o lance errado",
+  "bankRepeatedTrap": "Você jogou o mesmo lance da partida.",
+  "bankStageAdvanced": "Etapa de revisão {from} → {to} · Próxima revisão {next}",
+  "bankNextReview": "Próxima revisão {next}",
+  "bankAvoidedTrap": "Você encontrou um lance que evita a armadilha."
 }

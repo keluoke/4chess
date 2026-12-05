@@ -950,5 +950,15 @@
   "bankSourceGame": "Partie d’origine",
   "bankSourceUnavailable": "Partie d’origine indisponible",
   "bankOpenSourceGame": "Revoir la partie d’origine",
-  "bankSourceMismatch": "Impossible de vérifier ce coup dans la partie d’origine."
+  "bankSourceMismatch": "Impossible de vérifier ce coup dans la partie d’origine.",
+  "bankPracticeOne": "Réessayer cette position",
+  "bankStockfishLine": "Variante Stockfish",
+  "bankLeadInTwo": "Revoir les deux derniers coups",
+  "bankLeadInOne": "Revoir le coup précédent",
+  "bankTrapMenu": "Actions de la position",
+  "bankTrapMaia": "Maia {elo} · {prob}% pour le coup fautif",
+  "bankRepeatedTrap": "Vous avez rejoué le même coup que dans la partie.",
+  "bankStageAdvanced": "Niveau de révision {from} → {to} · Prochaine révision {next}",
+  "bankNextReview": "Prochaine révision {next}",
+  "bankAvoidedTrap": "Vous avez trouvé un coup qui évite le piège."
 }

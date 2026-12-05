@@ -950,5 +950,15 @@
   "bankSourceGame": "Ursprungspartie",
   "bankSourceUnavailable": "Ursprungspartie nicht verfügbar",
   "bankOpenSourceGame": "Ursprungspartie ansehen",
-  "bankSourceMismatch": "Dieser Zug konnte in der Ursprungspartie nicht bestätigt werden."
+  "bankSourceMismatch": "Dieser Zug konnte in der Ursprungspartie nicht bestätigt werden.",
+  "bankPracticeOne": "Stellung erneut lösen",
+  "bankStockfishLine": "Stockfish-Variante",
+  "bankLeadInTwo": "Letzte zwei Züge abspielen",
+  "bankLeadInOne": "Letzten Zug abspielen",
+  "bankTrapMenu": "Aktionen für diese Stellung",
+  "bankTrapMaia": "Maia {elo} · {prob}% für den Fehlerzug",
+  "bankRepeatedTrap": "Du hast denselben Zug wie in der Partie gespielt.",
+  "bankStageAdvanced": "Wiederholungsstufe {from} → {to} · Nächste Wiederholung {next}",
+  "bankNextReview": "Nächste Wiederholung {next}",
+  "bankAvoidedTrap": "Du hast die Falle umgangen."
 }

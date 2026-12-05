@@ -950,5 +950,15 @@
   "bankSourceGame": "Исходная партия",
   "bankSourceUnavailable": "Исходная партия недоступна",
   "bankOpenSourceGame": "Посмотреть исходную партию",
-  "bankSourceMismatch": "Не удалось проверить этот ход в исходной партии."
+  "bankSourceMismatch": "Не удалось проверить этот ход в исходной партии.",
+  "bankPracticeOne": "Решить позицию снова",
+  "bankStockfishLine": "Вариант Stockfish",
+  "bankLeadInTwo": "Посмотреть два последних хода",
+  "bankLeadInOne": "Посмотреть предыдущий ход",
+  "bankTrapMenu": "Действия для позиции",
+  "bankTrapMaia": "Maia {elo} · {prob}% за ошибочный ход",
+  "bankRepeatedTrap": "Вы сделали тот же ход, что и в партии.",
+  "bankStageAdvanced": "Этап повторения {from} → {to} · Следующее повторение {next}",
+  "bankNextReview": "Следующее повторение {next}",
+  "bankAvoidedTrap": "Вы нашли ход, который позволяет избежать ловушки."
 }

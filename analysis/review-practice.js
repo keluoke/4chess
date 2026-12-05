@@ -1,8 +1,8 @@
-import { t } from './i18n.js?v=20261130-lang-dock';
+import { getLang, t } from './i18n.js?v=20261130-lang-dock';
 import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { retryVerdict, canPractice } from '../engine/review-policy.js?v=20261130-ux-brilliant';
 import { legalVariation } from '../engine/position-lines.js';
-import { buildReplaySteps } from './consequence-player.js?v=20261124-intuition-labels';
+import { buildReplaySteps } from './consequence-player.js?v=20261205-trap-practice';
 import { soundEffects } from './sound-effects.js?v=20261025-v115';
 
 export class ReviewPractice {
@@ -51,17 +51,22 @@ export class ReviewPractice {
     this.showItem();
   }
 
+  updateHeader() {
+    if (this.mode === 'bank') this.app.setBankStudyContext?.(this.item, { index: this.index, total: this.queue.length });
+  }
+
   showItem() {
     const app = this.app;
     if (!this.allowed() || this.epoch !== app.gameEpoch) { this.stop(); return; }
     this.stopVariationTimer();
+    this.stopLeadIn();
     this.generation++;
     this.active = true; this.suspended = false; this.busy = false; this.answering = true;
     this.item = this.queue[this.index];
     this.hinted = this.revealed = this.hasAttempt = false;
     this.submittedMove = null; this.submittedFen = null;
     this.verdict = null; this.attempts = 0; this.referenceResult = null;
-    this.variationSteps = []; this.variationCursor = 0; this.variationLabel = '';
+    this.variationSteps = []; this.variationCursor = 0; this.variationLabel = ''; this.variationColor = null;
     this.variationBaseFen = this.item.fenBefore; this.variationBaseMove = this.triggerLastMove();
     this.branchMoves = []; this.branchCursor = 0;
 
@@ -80,6 +85,7 @@ export class ReviewPractice {
     app.positionAnalysis?.cancel?.();
     document.body.classList.add('practice-active');
     app.boardUI?.clearArrows?.(); app.positionAnalysis?.clearOverlays?.();
+    this.updateHeader();
     this.renderPanel();
   }
 
@@ -90,20 +96,14 @@ export class ReviewPractice {
       app.el.boardStatusText.textContent = t('practiceRound', { side, round: this.item.moveNumber || 1 });
     }
     const mobileContext = document.getElementById('practice-context');
-    if (mobileContext) mobileContext.textContent = `${t('practiceProgress', { current: this.index + 1, total: this.queue.length })} · ${app.el?.boardStatusText?.textContent || ''}`;
+    const titleText = this.mode === 'bank' && this.queue.length === 1
+      ? t('bankPracticeOne') : t('practiceProgress', { current: this.index + 1, total: this.queue.length });
+    if (mobileContext) mobileContext.textContent = `${titleText} · ${app.el?.boardStatusText?.textContent || ''}`;
     this.panel = document.getElementById('practice-panel');
     this.panel.hidden = false; this.panel.replaceChildren();
-    const title = document.createElement('h2'); title.textContent = t('practiceProgress', { current: this.index + 1, total: this.queue.length });
+    const title = document.createElement('h2'); title.textContent = titleText;
     this.panel.append(title);
-    if (this.mode === 'bank' && app.mistakeBank?.sourceLine) {
-      const source = this.item.source;
-      const context = document.createElement('div');
-      context.className = 'practice-game-source';
-      context.append(app.mistakeBank.sourceLine(source));
-      const button = app.mistakeBank.sourceGameButton(this.item, source);
-      if (button) context.append(button);
-      this.panel.append(context);
-    }
+    this.leadIn = this.mode === 'bank' ? app.mistakeBank?.practiceLeadIn?.(this.item) : null;
 
     const trig = this.triggerMoveForItem();
     if (trig?.san) {
@@ -114,6 +114,8 @@ export class ReviewPractice {
     }
 
     this.message = document.createElement('p'); this.message.setAttribute('role', 'status'); this.message.textContent = t('retryPrompt');
+    this.trapEvidence = document.createElement('p'); this.trapEvidence.className = 'practice-trap-evidence';
+    this.scheduleNote = document.createElement('p'); this.scheduleNote.className = 'practice-schedule'; this.scheduleNote.setAttribute('role', 'status');
     this.stepperBox = document.createElement('div'); this.stepperBox.className = 'practice-stepper'; this.stepperBox.hidden = true;
     this.branchNote = document.createElement('p'); this.branchNote.className = 'practice-branch-note'; this.branchNote.hidden = true;
     this.comparison = document.createElement('div'); this.comparison.className = 'practice-comparison';
@@ -131,15 +133,35 @@ export class ReviewPractice {
       button.onclick = action; controls.append(button); this.controls[key] = button;
     }
     this.controls.next.classList.add('btn-primary');
-    this.panel.append(this.message, this.stepperBox, this.branchNote, this.comparison, controls);
+    if (this.mode === 'bank') {
+      const shortcut = document.createElement('kbd');
+      shortcut.textContent = 'Enter';
+      shortcut.setAttribute('aria-hidden', 'true');
+      this.controls.next.append(shortcut);
+    }
+    if (this.leadIn) {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'btn-header';
+      button.textContent = t(this.leadIn.steps.length === 2 ? 'bankLeadInTwo' : 'bankLeadInOne');
+      button.onclick = () => this.playLeadIn();
+      this.controls.context = button;
+      this.panel.append(button);
+    }
+    this.panel.append(this.message, this.trapEvidence, this.comparison, this.stepperBox, this.branchNote, this.scheduleNote, controls);
     this.syncControls();
     this.renderStepper();
     title.tabIndex = -1; title.focus({ preventScroll: true });
-    if (mobileContext?.getClientRects().length) mobileContext.scrollIntoView({ block: 'start' });
-    else this.panel.scrollIntoView({ block: 'nearest' });
+    if (this.mode === 'bank' && globalThis.matchMedia?.('(max-width:720px)')?.matches) {
+      app.el?.boardContainer?.closest('.board-column')?.scrollIntoView({ block: 'start' });
+    } else if (mobileContext?.getClientRects().length) {
+      mobileContext.scrollIntoView({ block: 'start' });
+    } else {
+      this.panel.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   canAdvance() {
+    if (this.mode === 'bank' && this.answering) return false;
     const key = this.itemKey(this.item);
     return this.revealed || this.verdict === 'retryGood' || ['independent', 'hinted', 'revealed'].includes(this.results?.get(key)?.status);
   }
@@ -155,8 +177,11 @@ export class ReviewPractice {
     this.controls.analyze.hidden = !postAnswer;
     this.controls.share.hidden = !postAnswer || !this.app.shareCard;
     this.controls.skip.hidden = ready;
-    for (const [key, button] of Object.entries(this.controls)) button.disabled = (this.busy && key !== 'exit') || (key === 'next' && !ready);
-    if (this.app.el?.boardContainer) this.app.el.boardContainer.inert = this.busy;
+    if (this.controls.context) this.controls.context.hidden = !this.answering;
+    for (const [key, button] of Object.entries(this.controls)) {
+      button.disabled = ((this.busy || !!this.leadInTimer) && key !== 'exit') || (key === 'next' && !ready);
+    }
+    if (this.app.el?.boardContainer) this.app.el.boardContainer.inert = this.busy || !!this.leadInTimer;
   }
 
   stopVariationTimer() {
@@ -164,7 +189,34 @@ export class ReviewPractice {
     this.variationTimer = null;
   }
 
-  loadVariation({ baseFen, baseMove = null, pv = [], label = '', limit = 4 } = {}) {
+  stopLeadIn() {
+    clearInterval(this.leadInTimer);
+    this.leadInTimer = null;
+  }
+
+  playLeadIn() {
+    if (!this.active || !this.answering || this.busy || !this.allowed() || this.epoch !== this.app.gameEpoch ||
+        this.leadInTimer || !this.leadIn?.steps.length) return;
+    const { fen, steps } = this.leadIn;
+    const generation = this.generation;
+    this.app.boardUI.setPosition(fen);
+    let index = 0;
+    this.leadInTimer = setInterval(() => {
+      if (!this.active || this.generation !== generation || !this.allowed() || this.epoch !== this.app.gameEpoch) {
+        this.stop();
+        return;
+      }
+      const step = steps[index++];
+      this.app.boardUI.setPosition(step.fen, { from: step.from, to: step.to });
+      if (index === steps.length) {
+        this.stopLeadIn();
+        this.syncControls();
+      }
+    }, 380);
+    this.syncControls();
+  }
+
+  loadVariation({ baseFen, baseMove = null, pv = [], label = '', limit = 4, color = null } = {}) {
     this.stopVariationTimer();
     this.branchMoves = [];
     this.branchCursor = 0;
@@ -173,6 +225,8 @@ export class ReviewPractice {
     this.variationSteps = pv.length ? buildReplaySteps(this.variationBaseFen, pv, limit) : [];
     this.variationCursor = 0;
     this.variationLabel = label;
+    this.variationColor = color;
+    if (color) this.showVariationArrow();
     this.renderStepper();
   }
 
@@ -260,19 +314,29 @@ export class ReviewPractice {
     this.renderStepper();
   }
 
+  showVariationArrow() {
+    const steps = this.variationSteps;
+    const step = steps[this.variationCursor] || steps.at(-1);
+    if (this.variationColor && step) {
+      this.app.boardUI?.setArrows?.([{ from: step.from, to: step.to, color: this.variationColor }]);
+    }
+  }
+
   syncBoardToVariation({ sound = false } = {}) {
     if (this.variationCursor === 0) {
       this.app.boardUI?.setPosition?.(this.variationBaseFen, this.variationBaseMove);
+      this.showVariationArrow();
       return;
     }
     const step = this.variationSteps[this.variationCursor - 1];
     if (step) {
       this.app.boardUI?.setPosition?.(step.fen, { from: step.from, to: step.to });
       if (sound) soundEffects?.playSoundForMove?.(step.san);
+      this.showVariationArrow();
     }
   }
 
-  toggleVariationPlay() {
+  toggleVariationPlay({ sound = true } = {}) {
     if (!this.active || this.busy || !this.variationSteps.length || this.branchMoves.length > 0) return;
     if (this.variationTimer) {
       this.stopVariationTimer();
@@ -284,13 +348,14 @@ export class ReviewPractice {
       this.syncBoardToVariation();
     }
     this.variationTimer = setInterval(() => {
-      if (!this.active || this.busy || this.variationCursor >= this.variationSteps.length) {
+      if (!this.active || this.busy || !this.allowed() || this.epoch !== this.app.gameEpoch ||
+          this.variationCursor >= this.variationSteps.length) {
         this.stopVariationTimer();
         this.renderStepper();
         return;
       }
       this.variationCursor++;
-      this.syncBoardToVariation({ sound: true });
+      this.syncBoardToVariation({ sound });
       this.renderStepper();
     }, 750);
     this.renderStepper();
@@ -298,12 +363,14 @@ export class ReviewPractice {
 
   handleBoardMove(move, fenAfter) {
     if (!this.active || !this.allowed() || this.epoch !== this.app.gameEpoch) { this.stop(); return; }
+    if (this.leadInTimer) return;
     if (this.busy) {
       if (this.submittedFen) this.app.boardUI?.setPosition?.(this.submittedFen);
       return;
     }
     if (this.canExploreAfterAnswer()) {
       this.stopVariationTimer();
+      this.app.boardUI?.clearArrows?.();
       this.branchMoves = [
         ...this.branchMoves.slice(0, this.branchCursor),
         { uci: move.uci, san: move.san, from: move.fromSq, to: move.toSq, fen: fenAfter }
@@ -337,6 +404,7 @@ export class ReviewPractice {
   suspendForTempAnalysis() {
     if (!this.active) return;
     this.stopVariationTimer();
+    this.stopLeadIn();
     this.active = false;
     this.suspended = true;
     document.body.classList.remove('practice-active');
@@ -350,6 +418,7 @@ export class ReviewPractice {
     document.body.classList.add('practice-active');
     if (orientation) this.app.boardUI?.setOrientation?.(orientation);
     if (this.panel) this.panel.hidden = false;
+    this.updateHeader();
     if (this.branchMoves.length > 0 && this.branchCursor > 0) {
       const step = this.branchMoves[this.branchCursor - 1];
       this.app.boardUI?.setPosition?.(step.fen, { from: step.from, to: step.to });
@@ -362,6 +431,7 @@ export class ReviewPractice {
     }
     this.syncControls();
     this.renderStepper();
+    this.panel?.querySelector('h2')?.focus({ preventScroll: true });
   }
 
   retry() {
@@ -370,6 +440,12 @@ export class ReviewPractice {
     this.branchCursor = 0;
     this.variationSteps = [];
     this.variationCursor = 0;
+    this.variationColor = null;
+    this.app.boardUI?.clearArrows?.();
+    if (this.trapEvidence) {
+      this.trapEvidence.textContent = '';
+      this.trapEvidence.classList.remove('is-repeat');
+    }
     this.answering = true;
     this.hasAttempt = false;
     this.verdict = null;
@@ -382,10 +458,24 @@ export class ReviewPractice {
     this.renderStepper();
   }
 
+  showTrapEvidence() {
+    const { humanProb, elo, eslLoss } = this.item;
+    const info = [];
+    if (Number.isFinite(humanProb) && humanProb >= 0 && humanProb <= 1 && Number.isFinite(elo)) {
+      info.push(t('bankTrapMaia', { elo, prob: Math.round(humanProb * 100) }));
+    }
+    if (Number.isFinite(eslLoss)) info.push(t('bankTrapLossOnly', { loss: Number(eslLoss.toFixed(1)) }));
+    if (this.verdict === 'retryGood' && !this.revealed && (this.item.playedUci || this.item.uci) &&
+        this.submittedMove?.uci !== (this.item.playedUci || this.item.uci)) info.unshift(t('bankAvoidedTrap'));
+    this.trapEvidence.textContent = info.join(' · ');
+  }
+
   feedback(best, move, played) {
     if (!this.comparison) return;
     const rows = [];
     const showComparison = this.revealed || this.verdict === 'retryGood';
+    if (this.mode === 'bank' && showComparison) this.showTrapEvidence();
+    this.comparison.classList.toggle('practice-trap-comparison', this.mode === 'bank' && showComparison);
     const before = this.item.fenBefore;
     if (move?.san) rows.push(['practiceYourMove', move.san]);
     const playedSan = this.item.san || this.item.playedSan;
@@ -393,19 +483,24 @@ export class ReviewPractice {
     if (showComparison && best?.bestMove?.san) {
       const pv = best.pv?.[0] === best.bestMove.uci ? best.pv : [best.bestMove.uci];
       const line = this.formatLine(before, pv);
-      rows.push(['practiceBestLine', line || best.bestMove.san]);
+      rows.push([this.mode === 'bank' ? 'bankStockfishLine' : 'practiceBestLine', line || best.bestMove.san]);
     }
-    if (showComparison && this.item.maiaTopSan && this.item.divergenceStatus === 'confirmed') {
+    if (showComparison && this.mode !== 'bank' && this.item.maiaTopSan && this.item.divergenceStatus === 'confirmed') {
       rows.push(['practiceMaiaMove', this.item.maiaTopSan]);
     }
-    if (this.verdict === 'retryAgain' && played?.pv?.length) {
-      const line = this.formatLine(this.submittedFen, played.pv);
+    const reply = this.mode === 'bank' ? this.variationSteps.map(step => step.uci) : played?.pv;
+    if (this.verdict === 'retryAgain' && reply?.length) {
+      const line = this.formatLine(this.submittedFen, reply);
       if (line) rows.push(['practiceReply', line]);
     }
     this.comparison.replaceChildren();
     for (const [label, value] of rows) {
       const row = document.createElement('p');
-      row.textContent = `${t(label)} · ${value}`;
+      const name = document.createElement('span');
+      name.textContent = t(label);
+      const content = document.createElement('strong');
+      content.textContent = value;
+      row.append(name, content);
       this.comparison.append(row);
     }
   }
@@ -421,7 +516,20 @@ export class ReviewPractice {
     const record = { status, attempts: this.attempts || 0 };
     this.results?.set(key, record);
     if (this.mode !== 'bank') this.app.practiceResults.set(this.item.ply, record);
-    this.onItemResult?.(this.item, status, record);
+    if (this.mode === 'bank' && achieved === 'independent' && status === 'independent') return;
+    const results = this.results;
+    const canShow = () => this.active && this.results === results && this.itemKey(this.item) === key && this.scheduleNote?.isConnected;
+    Promise.resolve(this.onItemResult?.(this.item, status, record)).then(change => {
+      if (!change?.after || !canShow() || !['independent', 'hinted', 'revealed', 'attempted'].includes(status)) return;
+      const time = Number(change.after.nextReviewAt);
+      if (!Number.isFinite(time) || !Number.isFinite(new Date(time).getTime())) return;
+      const next = new Intl.DateTimeFormat(getLang(), { dateStyle: 'medium' }).format(time);
+      const before = (change.before?.stage ?? 0) + 1;
+      const after = (change.after.stage ?? 0) + 1;
+      this.scheduleNote.textContent = t(after > before ? 'bankStageAdvanced' : 'bankNextReview', { from: before, to: after, next });
+    }).catch(() => {
+      if (canShow()) this.scheduleNote.textContent = t('checkupTrapSaveError');
+    });
   }
 
   referenceReady(best) { return Number.isFinite(best?.scoreCp) && !best.isBound && (best.terminal || best.depth >= 12); }
@@ -437,7 +545,7 @@ export class ReviewPractice {
   reveal() { return this.assist(true); }
 
   async assist(reveal) {
-    if (!this.active || this.busy || !this.allowed() || this.epoch !== this.app.gameEpoch) return;
+    if (!this.active || this.busy || this.leadInTimer || !this.allowed() || this.epoch !== this.app.gameEpoch) return;
     const generation = ++this.generation;
     const current = () => this.active && generation === this.generation && this.epoch === this.app.gameEpoch && this.allowed();
     this.busy = true; this.message.textContent = t('retryChecking'); this.syncControls();
@@ -467,7 +575,7 @@ export class ReviewPractice {
   }
 
   next(skip = false) {
-    if (!this.active || this.busy) return;
+    if (!this.active || this.busy || this.leadInTimer) return;
     if (!this.allowed() || this.epoch !== this.app.gameEpoch) { this.stop(); return; }
     if (!skip && !this.canAdvance()) return;
     const key = this.itemKey(this.item);
@@ -546,6 +654,11 @@ export class ReviewPractice {
   stop() {
     if (!this.inProgress) return;
     this.stopVariationTimer();
+    this.stopLeadIn();
+    if (this.mode === 'bank') {
+      this.app.setBankStudyContext?.(null);
+      this.app.boardUI?.clearArrows?.();
+    }
     this.generation++;
     this.active = this.finished = this.suspended = false;
     if (this.busy) this.app.stockfish?.stop?.();
@@ -562,6 +675,7 @@ export class ReviewPractice {
 
   async submit(move, fenAfter) {
     const app = this.app;
+    if (this.leadInTimer) return;
     if (this.busy) { app.boardUI.setPosition(this.submittedFen); return; }
     if (!this.active || !this.allowed() || this.epoch !== app.gameEpoch) { this.stop(); return; }
     this.stopVariationTimer();
@@ -570,7 +684,15 @@ export class ReviewPractice {
     const generation = ++this.generation;
     this.busy = true; this.answering = false; this.hasAttempt = true; this.submittedFen = fenAfter; this.submittedMove = move;
     this.attempts = (this.attempts || 0) + 1;
-    this.message.textContent = t('retryChecking'); this.syncControls();
+    const isBank = this.mode === 'bank';
+    const sameTrap = isBank && this.item.divergenceStatus === 'confirmed' && move.uci === (this.item.playedUci || this.item.uci);
+    this.message.textContent = t(sameTrap ? 'bankRepeatedTrap' : 'retryChecking');
+    if (sameTrap) {
+      this.trapEvidence.classList.add('is-repeat');
+      this.showTrapEvidence();
+    }
+    this.syncControls();
+    let playReply = false;
     const current = () => this.active && generation === this.generation && this.epoch === app.gameEpoch && this.allowed();
     try {
       const best = await this.reference(current);
@@ -582,31 +704,47 @@ export class ReviewPractice {
       const played = await app.stockfish.evaluate(fenAfter, 13, 6000, 1);
       if (!current()) return;
       this.verdict = played?.isBound ? 'retryUncertain' : retryVerdict(best, played);
-      this.message.textContent = t(this.verdict);
+      this.message.textContent = t(this.verdict === 'retryAgain' && sameTrap ? 'bankRepeatedTrap' : this.verdict);
       this.record(this.revealed ? 'revealed' : this.verdict === 'retryGood' ? this.hinted ? 'hinted' : 'independent' : this.verdict === 'retryUncertain' ? 'uncertain' : 'attempted');
-      this.feedback(best, move, played);
       if (this.verdict === 'retryGood' && best?.bestMove?.uci) {
         const pv = best.pv?.[0] === best.bestMove.uci ? best.pv : [best.bestMove.uci];
         this.loadVariation({
           baseFen: this.item.fenBefore,
           baseMove: this.triggerLastMove(),
           pv,
+          color: isBank ? 'green' : null,
           label: t('practiceVariationBest')
         });
-      } else if (this.verdict === 'retryAgain' && played?.pv?.length) {
+        if (isBank) this.syncBoardToVariation();
+      } else if (this.verdict === 'retryAgain') {
+        const archived = this.item.verifiedPlayedPv || this.item.playedPv;
+        const verifiedReply = sameTrap && archived?.[0] === move.uci ? archived.slice(1) : [];
+        const pv = verifiedReply.length ? verifiedReply : played?.pv || [];
         this.loadVariation({
           baseFen: this.submittedFen,
           baseMove: move ? { from: move.fromSq, to: move.toSq } : null,
-          pv: played.pv,
+          pv,
+          color: isBank ? 'red' : null,
+          limit: isBank ? 3 : 4,
           label: t('practiceVariationReply')
         });
+        playReply = sameTrap && this.variationSteps.length > 0;
+        if (isBank) this.syncBoardToVariation();
       } else {
         this.loadVariation({ baseFen: this.submittedFen, pv: [] });
       }
+      this.feedback(best, move, played);
     } catch {
       if (current()) { this.verdict = 'retryUncertain'; this.record('uncertain'); this.message.textContent = t('retryUncertain'); }
     } finally {
-      if (generation === this.generation) { this.busy = false; this.syncControls(); }
+      if (generation === this.generation) {
+        this.busy = false;
+        this.syncControls();
+        if (playReply && current() && !document.hidden &&
+            !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+          this.toggleVariationPlay({ sound: false });
+        }
+      }
     }
   }
 }

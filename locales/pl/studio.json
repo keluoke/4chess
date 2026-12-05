@@ -950,5 +950,15 @@
   "bankSourceGame": "Partia źródłowa",
   "bankSourceUnavailable": "Partia źródłowa niedostępna",
   "bankOpenSourceGame": "Przejrzyj partię źródłową",
-  "bankSourceMismatch": "Nie udało się zweryfikować tego ruchu w partii źródłowej."
+  "bankSourceMismatch": "Nie udało się zweryfikować tego ruchu w partii źródłowej.",
+  "bankPracticeOne": "Rozwiąż tę pozycję ponownie",
+  "bankStockfishLine": "Wariant Stockfisha",
+  "bankLeadInTwo": "Odtwórz dwa ostatnie ruchy",
+  "bankLeadInOne": "Odtwórz poprzedni ruch",
+  "bankTrapMenu": "Działania dla pozycji",
+  "bankTrapMaia": "Maia {elo} · {prob}% dla błędnego ruchu",
+  "bankRepeatedTrap": "Zagrano ten sam ruch co w partii.",
+  "bankStageAdvanced": "Etap powtórki {from} → {to} · Następna powtórka {next}",
+  "bankNextReview": "Następna powtórka {next}",
+  "bankAvoidedTrap": "Udało się ominąć pułapkę."
 }

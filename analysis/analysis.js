@@ -4,8 +4,8 @@ import { IntuitionReview } from './intuition-review.js?v=20261204-perf-r3';
 import { ReviewExplorer } from './review-explorer.js?v=20261130-ux-brilliant';
 import { ReviewOverview } from './review-overview.js?v=20261130-ux-brilliant';
 import { ReviewCommentary } from './review-commentary.js?v=20261124-intuition-labels';
-import { ConsequencePlayer } from './consequence-player.js?v=20261124-intuition-labels';
-import { MistakeBank } from './mistake-bank.js?v=20261205-trap-source';
+import { ConsequencePlayer } from './consequence-player.js?v=20261205-trap-practice';
+import { MistakeBank } from './mistake-bank.js?v=20261205-trap-practice';
 import { resolvePerspective } from './study-store.js?v=20261124-checkup-cards-r2';
 import { IntuitionCheckup } from './checkup-runner.js?v=20261205-trap-source';
 import { checkupGameContext } from './checkup-archives.js?v=20261130-ux-r2';
@@ -17,7 +17,7 @@ import { CHESS_PIECES_SVG } from './chess-pieces.js';
 import { parseFenBoard } from './share-card.js?v=20261130-i18n-r2';
 import { PositionPosterDialog } from './position-poster-dialog.js?v=20261130-i18n-r2';
 import { coreTurningPoints, moveQuality, intuitionKind, canPractice, INTUITION_KINDS, selectReviewObservations, selectReviewMoves } from '../engine/review-policy.js?v=20261130-ux-brilliant';
-import { ReviewPractice } from './review-practice.js?v=20261205-trap-source';
+import { ReviewPractice } from './review-practice.js?v=20261205-trap-practice';
 import { authorizeScan, setScanAvailability, showScanLock } from './scan-authorization.js?v=20261121-study-reminders';
 /**
  * Maia-3 Standalone Deep Analysis Studio Application Coordinator
@@ -662,6 +662,11 @@ class AnalysisStudioApp {
 
       if (this.practice?.inProgress) {
         if (e.key === 'Escape') { e.preventDefault(); this.practice.returnToWorkbench(); }
+        else if (e.key === 'Enter' && this.practice.mode === 'bank' && this.practice.active &&
+          this.practice.canAdvance() && !e.repeat && !document.activeElement?.closest('button, a, summary, [role="button"]')) {
+          e.preventDefault();
+          this.practice.next();
+        }
         else if (e.key === 'ArrowLeft' || e.key === 'j') { e.preventDefault(); this.practice.stepVariation(-1); }
         else if (e.key === 'ArrowRight' || e.key === 'k') { e.preventDefault(); this.practice.stepVariation(1); }
         else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); this.flipBoard(); }
@@ -1362,6 +1367,7 @@ class AnalysisStudioApp {
     if (this.checkup?.dialog?.open) this.checkup.close();
     this.tempAnalysisFen = null;
     this.tempPositionReturn = null;
+    this.setBankStudyContext(null);
     document.body.classList.remove('temp-position-analysis');
     const tempBanner = document.getElementById('temp-analysis-banner');
     if (tempBanner) tempBanner.hidden = true;
@@ -2072,17 +2078,46 @@ class AnalysisStudioApp {
     this.consequencePlayer?.stop();
     this.practice ||= new ReviewPractice(this);
     const config = Array.isArray(options) ? { queue: options } : (options || { queue: [item] });
+    if (config.mode === 'bank' && this.practice.allowed()) this.pauseWholeReview();
     this.practice.start(item, config);
     if (this.practice.inProgress) this.reviewCommentary.cancelOverview();
   }
 
+  setBankStudyContext(item, { index, total } = {}) {
+    const header = document.getElementById('bank-study-header');
+    if (!header) return;
+    header.hidden = !item;
+    document.body.classList.toggle('bank-study-active', !!item);
+    header.replaceChildren();
+    if (!item) return;
+    const round = document.createElement('span');
+    round.className = 'bank-study-round';
+    round.textContent = t('practiceRound', {
+      side: t(item.turn === 'b' ? 'reviewBlack' : 'reviewWhite'), round: item.moveNumber || 1
+    });
+    const heading = document.createElement('div');
+    heading.append(this.mistakeBank.sourceLine(item.source), round);
+    if (total > 1) {
+      const progress = document.createElement('progress');
+      progress.max = total;
+      progress.value = index + 1;
+      progress.setAttribute('aria-label', t('practiceProgress', { current: index + 1, total }));
+      heading.append(progress);
+    }
+    header.append(heading);
+    const source = this.mistakeBank.sourceGameButton(item, item.source);
+    if (source) header.append(source);
+  }
+
   enterTemporaryPositionAnalysis(item, { returnTo = 'practice', bankReport = null } = {}) {
-    if (this.scanSourceLocked || !item?.fenBefore) return;
+    if (this.scanSourceLocked || FairPlayGuard.isLiveGameInProgress() || !item?.fenBefore) return;
     if (this.isPlaying) this.toggleAutoPlay();
     this.consequencePlayer?.stop();
     clearTimeout(this.resumeReviewTimer);
     this.positionAnalysis.cancel();
     const origin = returnTo === 'practice' ? null : this.capturePracticeOrigin();
+    const bankItem = returnTo === 'bank' || this.practice?.mode === 'bank' ? item : null;
+    if (bankItem) this.pauseWholeReview();
     this.tempPositionReturn = {
       returnTo, bankReport,
       epoch: this.gameEpoch,
@@ -2093,7 +2128,7 @@ class AnalysisStudioApp {
       branchFen: this.branchFen,
       branchHistory: this.branchHistory ? [...this.branchHistory] : [],
       savedBranchCount: this.savedBranches.length,
-      origin
+      origin, boardStatus: this.el.boardStatusText.textContent
     };
     if (returnTo === 'practice') this.practice?.suspendForTempAnalysis?.();
     if (this.isBranching) {
@@ -2112,10 +2147,17 @@ class AnalysisStudioApp {
     if (backBtn) {
       backBtn.textContent = t(returnTo === 'practice' ? 'tempAnalysisBackPractice' : 'tempAnalysisBackBank');
       backBtn.onclick = () => this.exitTemporaryPositionAnalysis();
+      if (bankItem) backBtn.focus({ preventScroll: true });
     }
     this.boardUI.setOrientation(returnTo === 'practice' ? this.boardUI.orientation : (item.turn === 'b' ? 'black' : 'white'));
     const trig = item.triggerMove?.from && item.triggerMove?.to ? { from: item.triggerMove.from, to: item.triggerMove.to } : null;
     this.boardUI.setPosition(item.fenBefore, trig);
+    if (bankItem) {
+      this.setBankStudyContext(bankItem);
+      this.el.boardStatusText.textContent = t('practiceRound', {
+        side: t(item.turn === 'b' ? 'reviewBlack' : 'reviewWhite'), round: item.moveNumber || 1
+      });
+    }
     this.positionAnalysis.refresh();
   }
 
@@ -2123,6 +2165,7 @@ class AnalysisStudioApp {
     const ret = this.tempPositionReturn;
     this.tempAnalysisFen = null;
     this.tempPositionReturn = null;
+    this.setBankStudyContext(null);
     document.body.classList.remove('temp-position-analysis');
     const banner = document.getElementById('temp-analysis-banner');
     if (banner) banner.hidden = true;
@@ -2140,6 +2183,7 @@ class AnalysisStudioApp {
     this.syncBranchChart();
     this.boardUI.setOrientation(ret.orientation);
     if (ret.returnTo === 'practice' && this.practice?.suspended) {
+      this.el.boardStatusText.textContent = ret.boardStatus;
       this.practice.resumeFromTempAnalysis(ret.orientation);
       return;
     }

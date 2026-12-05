@@ -467,6 +467,13 @@ try {
       if (window.runRealReportPractice) startPractice(item, options);
     };
   });
+  await page.evaluate(() => {
+    const app = __maiaStudioApp;
+    const pgn = '[White "EntryWhite"]\n[Black "EntryBlack"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1-0';
+    if (!app.startNewSession({ pgn, originSource: 'chesscom', autoReview: false, startPly: 5 })) {
+      throw new Error('The original workbench must contain a different game');
+    }
+  });
   const replayMoves = Array.from({ length: 14 }, (_, i) =>
     `${i + 1}. ${i % 2 ? 'Ng1 Ng8' : 'Nf3 Nf6'}`).join(' ');
   const replayPgn = '[Event "Replay fixture"]\n[White "Trainee"]\n[Black "Rival"]\n[WhiteElo "2200"]\n[Result "1/2-1/2"]\n\n' +
@@ -537,7 +544,10 @@ try {
   const firstTrap = trainingReport.traps[0];
   const sourceRow = bankDialog.locator(`[data-trap-id="${firstTrap.id}"]`);
   const sourceTabPromise = context.waitForEvent('page');
-  await sourceRow.first().getByRole('button', { name: 'Review source game' }).click();
+  assert.equal(await sourceRow.locator('.bank-trap-board span').count(), 64);
+  assert.equal(await sourceRow.getByRole('button', { name: 'Watch consequence' }).count(), 0);
+  await sourceRow.locator('summary').click();
+  await sourceRow.getByRole('button', { name: 'Review source game' }).click();
   const sourceTab = await sourceTabPromise;
   await sourceTab.waitForFunction(() => window.__maiaStudioApp?.moves.length > 0);
   assert.match(await sourceTab.locator('#meta-white').innerText(), /Trainee/);
@@ -558,6 +568,7 @@ try {
     json: { status: 'draw', pgn: trainingReport.games[0].pgn }
   }));
   const legacyTabPromise = context.waitForEvent('page');
+  await legacyRow.locator('summary').click();
   await legacyRow.getByRole('button', { name: 'Review source game' }).click();
   const legacyTab = await legacyTabPromise;
   await legacyTab.waitForFunction(() => window.__maiaStudioApp?.moves.length > 0);
@@ -569,6 +580,7 @@ try {
   await page.bringToFront();
   assert((await bankPractice.boundingBox()).height >= 44);
   assert(await bankDialog.locator('#btn-bank-export').isHidden(), 'Backup tools are collapsed by default');
+  if (process.env.TEST_CHECKUP_CARDS) await bankDialog.screenshot({ path: process.env.TEST_CHECKUP_CARDS + '-diagram-bank.png' });
   await bankDialog.locator('#bank-phase-filter').selectOption('endgame');
   await bankPractice.waitFor({ state: 'hidden' });
   await bankDialog.locator('#bank-trap-list').getByRole('button', { name: 'View all saved positions' }).click();
@@ -585,11 +597,18 @@ try {
     await app.mistakeBank.store.put('traps', { ...original, source: { white: 'Wrong', black: 'Names' } });
     const rootFen = app.checkup.latestReport.traps[0].fenBefore;
     const { ChessBoard } = await import('/engine/chess-core.js');
-    window.realPracticeMove = new ChessBoard(rootFen).getLegalMoves({ includeSan: false })[0].uci;
+    const trap = app.checkup.latestReport.traps[0];
+    const board = new ChessBoard(rootFen);
+    const moves = board.getLegalMoves({ includeSan: false });
+    const wrong = moves.find(move => move.uci === trap.playedUci);
+    window.realPracticeMove = moves.find(move => move.uci !== trap.playedUci).uci;
+    board.makeMove(wrong);
+    const wrongFen = board.getFen();
+    const reply = board.getLegalMoves({ includeSan: false })[0].uci;
     const evaluate = app.stockfish.evaluate;
     window.originalPracticeEvaluate = evaluate;
     app.stockfish.evaluate = async (fen, depth) => ({
-      depth, scoreCp: fen === rootFen ? 300 : -300, pv: [window.realPracticeMove],
+      depth, scoreCp: fen === rootFen ? 300 : fen === wrongFen ? 0 : -300, pv: [fen === wrongFen ? reply : window.realPracticeMove],
       bestMove: { uci: window.realPracticeMove, san: 'Move' }
     });
     window.runRealReportPractice = true;
@@ -602,10 +621,12 @@ try {
   assert.deepEqual([recovered.white, recovered.black], ['Trainee', 'Rival']);
   await practiceFeatured.click();
   const practicePanel = page.locator('#practice-panel');
-  await practicePanel.getByRole('button', { name: 'Review source game' }).waitFor();
-  assert.equal(await practicePanel.locator('.bank-trap-source').innerText(), '⚪ Trainee · ⚫ Rival');
+  const trainingHeader = page.locator('#bank-study-header');
+  await trainingHeader.getByRole('button', { name: 'Review source game' }).waitFor();
+  assert(await page.locator('#game-meta-badge').isHidden());
+  assert.equal(await trainingHeader.locator('.bank-trap-source').innerText(), '⚪ Trainee · ⚫ Rival');
   const practiceSource = context.waitForEvent('page');
-  await practicePanel.getByRole('button', { name: 'Review source game' }).click();
+  await trainingHeader.getByRole('button', { name: 'Review source game' }).click();
   const originGame = await practiceSource;
   await originGame.waitForFunction(() => window.__maiaStudioApp?.moves.length > 0);
   assert.deepEqual(await originGame.evaluate(() => {
@@ -615,17 +636,59 @@ try {
   await originGame.close();
   await page.bringToFront();
   assert.equal(await page.evaluate(() => __maiaStudioApp.practice.item.id), firstTrap.id);
+  await practicePanel.getByRole('button', { name: 'Replay the last two moves' }).click();
+  await page.waitForFunction(fen => {
+    const app = __maiaStudioApp;
+    return !app.practice.leadInTimer && app.boardUI.chess.getFen() === fen && !app.el.boardContainer.inert;
+  }, firstTrap.fenBefore);
+  const playMove = async uci => {
+    await page.locator(`#board-container [data-square="${uci.slice(0, 2)}"]`).click();
+    await page.locator(`#board-container [data-square="${uci.slice(2, 4)}"]`).click();
+  };
+  await playMove(firstTrap.playedUci);
+  await practicePanel.getByText('You played the same move as in the game.', { exact: true }).waitFor();
+  await practicePanel.locator('.practice-stepper').waitFor();
+  await page.waitForFunction(() => __maiaStudioApp.practice.variationCursor > 0);
+  assert(await page.locator('#maia-svg-arrows-group [data-role="error"]').count());
+  const retry = practicePanel.getByRole('button', { name: 'Try again', exact: true });
+  await retry.click();
   const selectedMove = await page.evaluate(() => window.realPracticeMove);
-  await page.locator(`#board-container [data-square="${selectedMove.slice(0, 2)}"]`).click();
-  await page.locator(`#board-container [data-square="${selectedMove.slice(2, 4)}"]`).click();
+  await playMove(selectedMove);
   await practicePanel.getByText('This move works.', { exact: false }).waitFor();
-  await practicePanel.getByRole('button', { name: 'Next position' }).click();
+  assert.deepEqual(await practicePanel.locator('.practice-trap-comparison p span').allTextContents(),
+    ['Your move', 'Played in the game', 'Stockfish line']);
+  await practicePanel.getByText('Review stage 1 → 2', { exact: false }).waitFor();
+  await page.setViewportSize({width: 1440, height: 900});
+  const gameHeading = await trainingHeader.locator('.bank-trap-source').boundingBox();
+  assert(Math.abs(gameHeading.x + gameHeading.width / 2 - 720) < 3, 'The training game is centered in the desktop header');
+  if (process.env.TEST_CHECKUP_CARDS) {
+    await page.screenshot({path: process.env.TEST_CHECKUP_CARDS + '-practice-desktop.png'});
+  }
+  await page.setViewportSize({width: 390, height: 844});
+  if (process.env.TEST_CHECKUP_CARDS) {
+    await trainingHeader.scrollIntoViewIfNeeded();
+    await page.screenshot({path: process.env.TEST_CHECKUP_CARDS + '-practice-mobile.png'});
+  }
+  await practicePanel.getByRole('button', { name: 'Dual-engine analysis', exact: true }).click();
+  assert(await page.locator('#game-meta-badge').isHidden());
+  assert.equal(await trainingHeader.locator('.bank-trap-source').innerText(), '⚪ Trainee · ⚫ Rival');
+  assert(!((await page.locator('#board-status-text').innerText()).includes('Bb5')));
+  await page.locator('#btn-temp-analysis-back').click();
+  await retry.click();
+  await playMove(selectedMove);
+  await practicePanel.getByText('This move works.', { exact: false }).waitFor();
+  assert.equal(await page.evaluate(async id => (await __maiaStudioApp.mistakeBank.store.get('traps', id)).srs.stage,
+    firstTrap.id), 1, 'Retrying in the same session does not advance a second time');
+  await page.locator('#practice-panel h2').focus();
+  await page.keyboard.press('Enter');
   const skip = practicePanel.getByRole('button', { name: 'Skip for now' });
   await skip.click();
   await skip.click();
   await practicePanel.getByText('Independent 1 · With hints 0 · Revealed 0 · Retry later 2').waitFor();
   await practicePanel.getByRole('button', { name: 'Back to checkup report' }).click();
   await dialog.waitFor();
+  assert.match(await page.locator('#game-meta-badge').innerText(), /EntryWhite[\s\S]*EntryBlack/);
+  assert.equal(await page.evaluate(() => __maiaStudioApp.currentPly), 5);
   assert.equal(await page.evaluate(() => __maiaStudioApp.checkup.latestReport.id), trainingReport.id);
   await page.waitForFunction(async id => (await __maiaStudioApp.mistakeBank.store.get('traps', id))?.srs.stage === 1,
     trainingReport.traps[0].id);
