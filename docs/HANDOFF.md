@@ -11,6 +11,7 @@
 - **Next / Open Items**:
   - Chrome Web Store 当前公开版为 1.2.18。扩展源码和九语商店文案已改名，验证 ZIP 位于 `releases/verification/chessdiff-extension-v1.2.18.zip`。公开商店更新需另行发版。
   - 旧网页学习数据通过 [学习记录迁移](https://chessdiff.com/migrate/?lang=zh) 导出并导入。新域 PWA 需按新站安装。
+  - 隐私政策继续使用已配置飞书 MX 的 `contact@4chess.cc`。新域目前没有邮件接收记录。
   - 甲联直播预计算依赖当前计算主机。赛事按既有配置到期清理。
 
 ---
