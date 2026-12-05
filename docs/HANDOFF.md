@@ -6,8 +6,8 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Coco`
-- **Base Commit**: `039ab59`（错题来源与原局回看）
-- **4chess.cc Online**: Cloudflare Pages 已部署 `039ab59`，9 项 HTML、JS、CSS、PWA 与中文文案逐字节一致。390px 中文 Chrome 使用受控棋谱验证错题白黑姓名以及练习 → 新标签错着前 → 继续同一题 → 返回原报告。
+- **Base Commit**: `2dddb24`（错题本上下文隔离与直觉陷阱重练）
+- **4chess.cc Online**: Cloudflare Pages 已发布 `2dddb24`。9 项线上 HTML、JS、CSS、PWA 和中英文文案与该提交字节一致。中文版 390px Chrome 用受控棋谱验证从对局 A 打开对局 B 的错题、回看错着前原局以及回到同一份体检报告并还原对局 A 的第 5 半步。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
@@ -16,6 +16,12 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-05 · `Coco` · 错题本上下文隔离与直觉陷阱重练（`2dddb24`）
+- **Journey**: 错题卡用缩略棋盘标记对手上一步，整卡重练，次级菜单收起原局、双引擎和移出。练习与双引擎使用错题所属对局、轮次和局面，退出还原入口对局与轮次。单题隐藏进度，原局在新标签定位到错着前。能核对来源棋谱时可按需回放前两步。
+- **Feedback**: 重走实战错着有专属提示，并播放最多三个合法反击半步。答对并排展示用户选择、实战错着和 Stockfish 推荐，呈现实际复习阶段及下次日期。同一练习会话内，同一道题重复独立答对至多晋级一次。Maia 标示模型预测，损失单位为预期得分点。
+- **Verification**: `npm test`、`npm run build`（114 条预缓存 URL）和 `npm run test:browser` 通过。Chrome 桌面和 390px 尺寸覆盖跨局顶栏、来源原局定位、前情回放、红绿箭头、SRS 防重复晋级、分析返回练习、Enter 下一题和入口对局恢复。离线浏览器与单元测试使用真实 Stockfish WASM 判题。PWA 缓存为 `4chess-review-20261205-trap-practice`。
+- **Scope**: 网页工作台已发布。Chrome Web Store 扩展 1.2.18 内置工作台需随扩展后续版本更新才能获得本轮改动。
 
 ### 2026-12-05 · `Coco` · 错题来源姓名与原局回看（`039ab59`）
 - **Summary**: 棋手名取自已完赛原局 PGN，收藏时保留棋谱和来源半步。体检范围内使用该报告对应的对局，即使同一局面与错着已从另一盘棋收藏。通用错题本能够从历史报告还原来源，可识别的旧棋局链接由工作台重新抓取并核对。没有可确认来源时不展示猜测的人名。
@@ -42,11 +48,3 @@
 - **Verification**: 本地构建、单测、工作台与扩展浏览器回归、悬浮窗交接、直播浏览器回归与性能套件通过。58 半步基准中位数从 1.08 ms 降到 0.48 ms，另对照 96 条生成棋谱的完整局面链。浏览器的 120 半步记谱高亮从 0.064 ms 降到 0.046 ms。测试活局重新锁定约 3.1 ms，活局模型请求为 0。
 - **Measured Performance**: 基线 `61d8bc7`，同机 Chrome Worker、正式 Maia 5M 权重、每轮清除预测缓存、前后交替取 12 次中位数。16 条相同请求在 WASM-SIMD 为 213.60 → 13.70 ms（15.59 倍），WebGPU 为 28.00 → 6.80 ms（4.12 倍）。8 条重复加 8 条不同请求提升 1.77–1.98 倍。16 条都不同时两种后端约 1.00 倍。所测候选顺序一致，概率和热力图最大绝对差小于 6×10⁻⁷。
 - **Scope**: Maia 权重、Stockfish 搜索配置及公平竞技规则保持原样。Chrome 商店 ZIP 仍为上轮构建。
-
-### 2026-12-04 · `Ant` · 修复 `021ff27` 评审 4 项 P2（`20261204-ux10x-r2`）
-- **Summary**:
-  1. **P2 · 悬浮窗「导入棋谱」按钮无效**：`content/main-module.js` 单独处理 `mode === 'empty'`（仅在 `FairPlayGuard.phase() === 'live'` 时拦截，放行 `lobby`/`unknown` 打开空白工作台）；`content/intuition-panel.js` `openStandalone()` 返回布尔结果。
-  2. **P2 · Popup 在棋盘未就绪时误报可复盘**：`GET_PANEL_STATE` 使用真实 `extractFen()` 计算 `hasBoard`，`OPEN_STUDIO_FROM_POPUP` 异步等待实际开页结果；`popup/popup.js` 在 `phase === 'study' && !hasBoard` 时回落为待命态，且仅在 `response?.ok === true` 时关闭 Popup。
-  3. **P2 · 工作台刷新丢失来源标识**：`analysis/analysis.js` 将 `'source'` 纳入 `STUDIO_INPUT_PARAMS`，并在 `rememberSession()` / `history.state` / `active_analysis_game` 与 `background.js` 中持久化 `originSource`。
-  4. **P2 · 无 GPU 的 79M Elo 趋势阻塞前台**：`engine/maia-worker.js` 将非 WebGPU 下的 `priority <= 1` 批处理同样按 `dim_vit <= 256 ? 2 : 1` 拆小批并在块间让出事件循环；同步将 SW 缓存升至 `4chess-review-20261204-ux10x-r2`。
-- **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（`lockMs=1.2ms`）、Chromium 源码扩展端到端验真（`lobby`/`unknown` 实点导入按钮打开 `empty=1`、空盘拦截+真盘放行 `OPEN_STUDIO_FROM_POPUP`、`source=chesscom` 刷新保留 `来自 Chess.com`）及 `node scripts/test_perf_benchmark.mjs`（含 23M WASM 6 档 Elo 趋势下前台抢占 `62.5ms` 早于趋势完成、`4chess-review-20261204-ux10x-r2` SW 升级、5M 9 异盘 `11.0ms`、23M `30.4ms`、79M `102.3ms`）全部通过。
