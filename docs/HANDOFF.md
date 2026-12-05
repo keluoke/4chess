@@ -5,9 +5,9 @@
 ## Current State
 
 - **Status**: `READY`
-- **Last Agent**: `Ant`
-- **Base Commit**: `0bb05f2`（修复 Chess.com `☒` 等符号型 NAG 导致工作台棋谱截断）
-- **4chess.cc Online**: Cloudflare Pages 已部署 `0bb05f2`。`analysis/sw.js`、`analysis/index.html`、`analysis/analysis.js?v=20261205-pgn-glyphs` 与 `engine/game-analyzer.js?v=20261205-pgn-glyphs` 与该提交逐字节一致；Chromium 在线上 `https://4chess.cc/analysis/#pgn=...` 实测原复现棋谱（含 `17... Bxe6 ☒`、`19... Bxc3? ☒`、`25. Qxb7?! ☒`、`29... f4 ☒`）完整载入 59 半步（`#move-count-badge` 显示 `59`，`.notation-partial-notice` 为 `0`，末步 `a3??`）。
+- **Last Agent**: `Coco`
+- **Base Commit**: `039ab59`（错题来源与原局回看）
+- **4chess.cc Online**: Cloudflare Pages 已部署 `039ab59`，9 项 HTML、JS、CSS、PWA 与中文文案逐字节一致。390px 中文 Chrome 使用受控棋谱验证错题白黑姓名以及练习 → 新标签错着前 → 继续同一题 → 返回原报告。
 - **Next / Open Items**:
   - 甲联[运营配置](../cloudflare/live/config/ccl-2026-finals.json)已补录 `finishedAt`。到期后目录自动移除，旧链接返回 410，采集器定时清理站内棋谱和快照。
   - 预计算 LaunchAgent 已切到频道模式，持续补齐数据依赖当前计算主机运行。
@@ -16,6 +16,11 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-05 · `Coco` · 错题来源姓名与原局回看（`039ab59`）
+- **Summary**: 棋手名取自已完赛原局 PGN，收藏时保留棋谱和来源半步。体检范围内使用该报告对应的对局，即使同一局面与错着已从另一盘棋收藏。通用错题本能够从历史报告还原来源，可识别的旧棋局链接由工作台重新抓取并核对。没有可确认来源时不展示猜测的人名。
+- **Practice**: 错题卡和练习面板提供「回看原局」，新标签精确显示错着前的 FEN 与半步。原标签题目和复习进度保留。复用完赛、完整棋谱及 FEN/UCI 严格匹配校验。
+- **Verification**: `npm test`、`npm run build`（114 项预缓存）和 `npm run test:browser` 通过。浏览器覆盖同局面不同双方、旧记录回填、残缺来源隐藏、公开链接回放、原局打开定位和练习状态不变。新版 PWA 缓存为 `4chess-review-20261205-trap-source`。
 
 ### 2026-12-05 · `Ant` · 修复 Chess.com `☒` 等符号型 NAG 导致棋谱截断（`0bb05f2`）
 - **Root Cause**: Chess.com 收藏/分析页的 `board.game.getPGN()` 会把 `$9`（Miss）序列化为空格分隔的独立字符 ` ☒`（如 `17... Bxe6 ☒`），且 DOM 节点会在双标注着法中直接拼接 `☒`（如 `Bxc3☒`、`Qxb7☒`）。`GameAnalyzer.parsePgn()` 未过滤独立符号型 NAG，把 `☒` 误判为下一步着法导致 `buildPositionChain()` 在该步截断（`isPartial = true`）。
@@ -45,12 +50,3 @@
   3. **P2 · 工作台刷新丢失来源标识**：`analysis/analysis.js` 将 `'source'` 纳入 `STUDIO_INPUT_PARAMS`，并在 `rememberSession()` / `history.state` / `active_analysis_game` 与 `background.js` 中持久化 `originSource`。
   4. **P2 · 无 GPU 的 79M Elo 趋势阻塞前台**：`engine/maia-worker.js` 将非 WebGPU 下的 `priority <= 1` 批处理同样按 `dim_vit <= 256 ? 2 : 1` 拆小批并在块间让出事件循环；同步将 SW 缓存升至 `4chess-review-20261204-ux10x-r2`。
 - **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`、`npm run test:browser`（`lockMs=1.2ms`）、Chromium 源码扩展端到端验真（`lobby`/`unknown` 实点导入按钮打开 `empty=1`、空盘拦截+真盘放行 `OPEN_STUDIO_FROM_POPUP`、`source=chesscom` 刷新保留 `来自 Chess.com`）及 `node scripts/test_perf_benchmark.mjs`（含 23M WASM 6 档 Elo 趋势下前台抢占 `62.5ms` 早于趋势完成、`4chess-review-20261204-ux10x-r2` SW 升级、5M 9 异盘 `11.0ms`、23M `30.4ms`、79M `102.3ms`）全部通过。
-
-### 2026-12-04 · `Ant` · Popup / 悬浮窗 / 工作台三端体验重构（`20261204-ux10x`）
-- **Summary**:
-  1. **三端角色重构（调度台 → 随行助手 → 深度实验室）**：
-     - **悬浮窗**（`content/intuition-panel.js`、`content/styles.css`、`content/main-module.js`）：锁定/待机状态下隐藏矛盾的“当前局面”标题与 Elo 下拉；用语义化 `<article class="dg-state-card">` 卡片取代干瘪纯文本，区分 `lobby`（一键跳转本平台分析板 + 导入 PGN 打开空白工作台 + 双引擎提示）、`unknown`（状态确认 + 打开空白工作台）、`live`（公平竞技护航盾牌 + 自动解锁胶囊）；底部按钮文案在锁定态显示清晰的“打开棋盘后开启全盘分析 / 终局后自动解锁全盘分析”。
-     - **Popup 调度台**（`popup/popup.html`、`popup/popup.js`、`popup/popup.css`）：接入 `GET_PANEL_STATE` 与 `OPEN_STUDIO_FROM_POPUP`，当处于 Chess.com / Lichess 页面时顶部呈现上下文状态卡（学习态一键送入工作台并切换悬浮窗显隐、对局态展示公平竞技护航、大厅态直达分析板）；非棋类页面保持“扫描棋图”为唯一实心主按钮，工作台降为次级卡片按钮避免视觉打架。
-     - **分析工作台**（`background.js`、`analysis/index.html`、`analysis/analysis.js`、`analysis/workbench.css`）：从 Chess.com / Lichess / 棋图扫描跳转进入时透传 `source` 参数，在顶栏 `#game-meta-badge` 展示来源胶囊（`来自 Chess.com` / `来自 Lichess` / `来自棋图扫描`）。
-  2. **9 语本地化与缓存**：同步更新 9 语 `panel.json`、`studio.json` 及 `_locales/*/messages.json`；`analysis/sw.js` 升级至 `CACHE_NAME = '4chess-review-20261204-ux10x'`。
-- **Verification**: `npm run build`（114 条预缓存 URL 校验通过）、`npm test`（含 9 语 `check_i18n.mjs`）、`npm run test:browser`（`lockMs=2.1ms`）、实测源码扩展 Chromium 验真（`lobby` 状态卡片/按钮/0 模型请求、`live` 护航、`source=chesscom` 来源胶囊）及 `node scripts/test_perf_benchmark.mjs`（含 `4chess-review-20261204-ux10x` SW 升级）全部通过。
