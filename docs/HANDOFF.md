@@ -5,8 +5,8 @@
 ## Current State
 
 - **Status**: `READY`
-- **Last Agent**: `Coco`
-- **Base Commit**: 上游 `35c4890`（扩展 1.3.0），monorepo `9c8559a`（构建与整合验证）。
+- **Last Agent**: `Ant`
+- **Base Commit**: monorepo `470759d`（修复浮窗交接引擎设置被覆盖并写入铁律）。
 - **Online**: [chessdiff.com](https://chessdiff.com/) 由现有 Pages 项目从 monorepo 的 `main` 构建，根目录 `apps/chessdiff`。`4chess.cc`、`www.4chess.cc` 和 `www.chessdiff.com` 已验证 301，保留路径和查询串。旧域的 `/api/`、`/migrate/` 与已安装扩展发出的带验证令牌的识图链接保留兼容。
 - **Next / Open Items**:
   - Chrome Web Store 当前公开版为 1.2.18；`1.3.0` 商店包已生成至 `releases/chessdiff-extension-v1.3.0.zip`，九语详情文案、审核说明与权限理由见 [STORE_LISTING.md](../chrome-web-store/STORE_LISTING.md) 与 [SUBMISSION_CHECKLIST.md](../chrome-web-store/SUBMISSION_CHECKLIST.md)。商店后台截图与演示视频如仍为旧品牌画面，建议同步替换。
@@ -17,6 +17,12 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-06 · `Ant` · 修复浮窗交接引擎设置丢失并写入铁律（`470759d`）
+
+- **Root Cause & Fix**: `analysis/analysis.js` `initApp()` 不再无条件用 URL `?sf=`/`?maia=` 覆写已保存偏好，改为通过 `engine/engine-preferences.js` `resolveUrlEngineSeed()` 仅在未连接桥接且无本地保存值时吸收非默认种子；`background.js` 与 `scan/controller.js` 改用 `storedPreferencePatch()` 不再在未显式设置时伪造 `?sf=lite&maia=5m`；首次桥接握手自动将本地已保存引擎/模型回填至空 `chrome.storage.local`；同步统一 `?v=20261206-engine-prefs` 与 PWA 缓存 `chessdiff-review-20261206-engine-prefs`。
+- **Iron Law & Regression**: 在 [AGENTS.md](../AGENTS.md) 新增「引擎偏好持久化与跨端交接不覆盖」铁律；扩展 `scripts/test_preference_boundary.mjs`（并纳入 `npm test`）与 `scripts/test_floating_handoff.mjs` 回归用例。
+- **Verification & Online**: `npm test`、`npm run build`（114 项预缓存）、`verify:package`（224 files）、`test:floating-handoff`、`test_preferences_sync.mjs` 与 `npm run test:browser` 全过；`https://chessdiff.com/analysis/` 线上实测设 `standard`+`79m` 后以 `?sf=lite&maia=5m#pgn=...` 打开仍保持 `standard`+`79m`。
 
 ### 2026-12-06 · `Coco` · 切换 monorepo 构建来源（`9c8559a`）
 
