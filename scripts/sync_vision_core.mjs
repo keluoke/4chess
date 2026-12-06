@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const root = path.resolve(import.meta.dirname, "..");
 const upstream = path.resolve(
-  process.env.VISION_SOURCE || path.join(root, "../chesspuzzle"),
+  process.env.VISION_SOURCE || path.join(root, "../qimi-miniapp"),
 );
 const core = path.join(upstream, "services/vision/core");
 const sha = (value) => crypto.createHash("sha256").update(value).digest("hex");

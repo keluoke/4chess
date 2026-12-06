@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const local = process.argv.includes('--local');
 const verificationOnly = process.argv.includes('--verify-only');
 if (local && verificationOnly) throw new Error('Choose either --local or --verify-only');
-const source = resolve(process.env.VISION_SOURCE || join(root, '../chesspuzzle'));
+const source = resolve(process.env.VISION_SOURCE || join(root, '../qimi-miniapp'));
 const visionSourceVerified = !local && !verificationOnly;
 execFileSync(process.execPath, [
   join(root, 'scripts/sync_vision_core.mjs'),
