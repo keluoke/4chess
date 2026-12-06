@@ -1,6 +1,6 @@
 # Multi-Agent Handoff (`Gem` / `Coco` / `Ant`)
 
-> 本文件由 `Gem`、`Coco`、`Ant` 在 `/Volumes/AI/coding/simoextension` 的 `main` 分支上轮流维护。开工前请先阅读 [AGENTS.md](../AGENTS.md) 顶部的进场 4 步检查。
+> 本文件由 `Gem`、`Coco`、`Ant` 在 `/Volumes/AI/coding/chess-suite/apps/chessdiff` 的 `main` 分支上轮流维护（公开镜像独立发布时对应 `simoextension`）。开工前请先阅读 [AGENTS.md](../AGENTS.md) 与根目录 [AGENTS.md](../../../AGENTS.md)。
 
 ## Current State
 
