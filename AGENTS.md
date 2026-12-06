@@ -2,7 +2,7 @@
 
 ## Multi-Agent 同一工作区交接铁律（`Gem` / `Coco` / `Ant`）
 
-本仓库由 `Gem`、`Coco`、`Ant` 三个代号协同迭代，共用本地工作区 `/Volumes/AI/coding/simoextension` 并直接交付到 `main`。
+本仓库由 `Gem`、`Coco`、`Ant` 三个代号协同迭代，在 `chess-suite/apps/chessdiff` 开发并交付私有仓 `main`，以 monorepo 根交接为准。独立检出公开仓时使用原 `/Volumes/AI/coding/simoextension` 工作区与其交接。
 
 ### 1. 进场 4 步检查（开工前必做）
 1. 阅读本文件及 [docs/HANDOFF.md](docs/HANDOFF.md) 顶部状态。

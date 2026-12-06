@@ -1,3 +1,4 @@
+import { visionSourceRoot } from './vision-source.mjs';
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,7 +25,7 @@ class LocalAdapter extends WebAdapter {
   }
 }
 const rec = new VisionRecognizerCore({ adapter: new LocalAdapter() });
-const sourceRoot = process.env.VISION_SOURCE || path.resolve(root, "../qimi-miniapp");
+const sourceRoot = visionSourceRoot(root);
 let source;
 if (process.argv.includes("--source")) {
   const require = createRequire(import.meta.url);

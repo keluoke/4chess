@@ -1,13 +1,14 @@
+import { visionSourceRoot } from './vision-source.mjs';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync, mkdtempSync, rmSync, copyFileSync, renameSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const local = process.argv.includes('--local');
 const verificationOnly = process.argv.includes('--verify-only');
 if (local && verificationOnly) throw new Error('Choose either --local or --verify-only');
-const source = resolve(process.env.VISION_SOURCE || join(root, '../qimi-miniapp'));
+const source = visionSourceRoot(root);
 const visionSourceVerified = !local && !verificationOnly;
 execFileSync(process.execPath, [
   join(root, 'scripts/sync_vision_core.mjs'),
