@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
-import {preferencePatch} from '../engine/engine-preferences.js';
+import {preferencePatch, resolveUrlEngineSeed} from '../engine/engine-preferences.js';
 import {loadStandardWorker} from '../engine/stockfish-standard-web.js';
 import {STOCKFISH_VARIANTS} from '../engine/engine-variants.js';
 import {ModelCache} from '../engine/model-cache.js';
 assert.deepEqual(preferencePatch(null),{});
 assert.deepEqual(preferencePatch({maiaVariant:'__proto__',stockfishVariant:'constructor',defaultElo:'2200',command:'go depth 20',pgn:'secret',cloudflareCdnUrl:'https://invalid.test'}),{});
 assert.deepEqual(preferencePatch({maiaVariant:'79m',defaultElo:1700,maia3_lang:'en',showHeatmap:true}),{maiaVariant:'79m',defaultElo:1700,maia3_lang:'en',showHeatmap:true,maia3_target_elo:1700});
+assert.deepEqual(resolveUrlEngineSeed({sf:'lite',maia:'5m'},{stockfishVariant:'standard',maiaVariant:'79m'},{linked:false}),{});
+assert.deepEqual(resolveUrlEngineSeed({sf:'lite',maia:'5m'},{},{linked:true}),{});
+assert.deepEqual(resolveUrlEngineSeed({sf:'standard',maia:'79m'},{},{linked:true}),{});
+assert.deepEqual(resolveUrlEngineSeed({sf:'lite',maia:'5m'},{},{linked:false}),{});
+assert.deepEqual(resolveUrlEngineSeed({sf:'standard',maia:'79m'},{},{linked:false}),{stockfishVariant:'standard',maiaVariant:'79m'});
+assert.deepEqual(resolveUrlEngineSeed({sf:'standard',maia:'79m'},{maiaVariant:'23m'},{linked:false}),{stockfishVariant:'standard'});
+assert.deepEqual(resolveUrlEngineSeed({sf:'__proto__',maia:'bad'},{},{linked:false}),{});
 const original={bytes:STOCKFISH_VARIANTS.standard.bytes,fetch:globalThis.fetch,get:ModelCache.getModel,save:ModelCache.saveModel};
 let saved=0;
 try {

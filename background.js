@@ -5,7 +5,7 @@ import './scan/controller.js';
  */
 
 import { ChessBoard } from './engine/chess-core.js';
-import { normalizeEnginePreferences } from './engine/engine-preferences.js';
+import { storedPreferencePatch } from './engine/engine-preferences.js';
 import { startCheckupReminders } from './engine/checkup-reminders-background.js';
 
 import { gameLinkInput, parseStudioElo, tcnToSanMoves, movesToPgn } from './engine/chess-notation.js';
@@ -212,10 +212,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           if (platform) params.set('source', platform);
           if (gameData.pgn && platform) params.set('checkupSource', platform);
           if (gameData.pgn && !gameData.fen && platform) params.set('overview', '1');
-          const prefs = normalizeEnginePreferences(settings);
-          const sf = prefs.stockfishVariant;
-          const maia = prefs.maiaVariant;
-          targetUrl = `${base}/?sf=${sf}&maia=${maia}#${params}`;
+          const explicitPrefs = storedPreferencePatch(settings);
+          const query = new URLSearchParams();
+          if (explicitPrefs.stockfishVariant) query.set('sf', explicitPrefs.stockfishVariant);
+          if (explicitPrefs.maiaVariant) query.set('maia', explicitPrefs.maiaVariant);
+          targetUrl = query.size ? `${base}/?${query}#${params}` : `${base}/#${params}`;
         } else {
           const params = new URLSearchParams({ lang: settings?.maia3_lang || gameData.lang || 'en' });
           const elo = parseStudioElo(gameData.elo) || (gameData.fen && parseStudioElo(settings?.defaultElo));

@@ -4,7 +4,7 @@ import {
   validBoardPlacement,
 } from "./position.js";
 import { screenshotBoard } from "./crop.js";
-import { normalizeEnginePreferences } from "../engine/engine-preferences.js";
+import { storedPreferencePatch } from "../engine/engine-preferences.js";
 import { ChessBoard } from "../engine/chess-core.js";
 const KEY = "divergeScan";
 const popupSender = (sender) =>
@@ -295,9 +295,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       if (msg.type === "SCAN_SAVE") return { ok: true, state: s };
       if (!s.confirmed) throw Error("confirmPosition");
       await check(s.source);
-      const prefs = normalizeEnginePreferences(
-        await chrome.storage.local.get(null),
-      );
+      const allStorage = await chrome.storage.local.get(null);
+      const explicitPrefs = storedPreferencePatch(allStorage);
       const raw = await chrome.storage.local.get(["maia3_lang", "defaultElo"]);
       const token = crypto.randomUUID();
       const hash = new URLSearchParams({
@@ -308,11 +307,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         elo: String(raw.defaultElo || 1900),
       });
       const url = new URL("https://chessdiff.com/analysis/");
-      url.search = new URLSearchParams({
-        sf: prefs.stockfishVariant,
-        maia: prefs.maiaVariant,
+      const query = new URLSearchParams({
         lang: raw.maia3_lang === "zh" ? "zh" : "en",
       });
+      if (explicitPrefs.stockfishVariant) query.set("sf", explicitPrefs.stockfishVariant);
+      if (explicitPrefs.maiaVariant) query.set("maia", explicitPrefs.maiaVariant);
+      url.search = query;
       url.hash = hash;
       // Create unfocused blank tab, bind it before navigating so the studio cannot race authorization.
       const tab = await chrome.tabs.create({

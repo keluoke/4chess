@@ -6,7 +6,7 @@ import { FairPlayGuard } from '../content/fair-play-guard.js';
 import { expectedScore, intuitionKind } from '../engine/review-policy.js';
 import { RATINGS, probabilities, highlightMaiaTrend, renderMaiaTrendLegend, renderMaiaTrendPlot
 } from '../analysis/maia-elo-trend.js?v=20261204-perf-r3';
-import { engineExperienceHint, getSavedPreferences, initializePreferences, savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
+import { engineExperienceHint, getSavedPreferences, initializePreferences, savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261206-engine-prefs';
 import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { ModelCache } from '../engine/model-cache.js';
 import { modelCacheKeys } from '../engine/model-loader.js?v=20261124-mobile';

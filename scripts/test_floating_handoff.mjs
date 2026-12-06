@@ -274,6 +274,67 @@ try {
   await reopened.close();
   console.log('PASS packaged Chrome reminders: first-link offer and opt-in, real alarm without a studio tab, Popup deep link to the right profile, and subscription removal.');
 
+  // Engine preference persistence across floating handoff, legacy ?sf=lite&maia=5m URLs, and uninitialized extension storage.
+  await worker.evaluate(() => chrome.storage.local.set({ useWebReview: true }));
+  const prefsPage = await context.newPage();
+  await prefsPage.goto('https://chessdiff.com/analysis/');
+  await prefsPage.waitForFunction(() => window.__maiaStudioApp?.positions.length);
+  await prefsPage.locator('#btn-settings').click();
+  await prefsPage.locator('#engine-edition').selectOption('standard');
+  await prefsPage.locator('#intuition-edition').selectOption('79m');
+  await prefsPage.waitForFunction(() => window.__maiaStudioApp.engineVariant === 'standard' && window.__maiaStudioApp.modelVariant === '79m');
+  await prefsPage.close();
+
+  const secondGame = await open({ pgn, orientation: 'white' });
+  assert.equal(await secondGame.page.evaluate(() => __maiaStudioApp.engineVariant), 'standard');
+  assert.equal(await secondGame.page.evaluate(() => __maiaStudioApp.modelVariant), '79m');
+  await secondGame.page.close();
+
+  const legacyHandoff = await context.newPage();
+  await legacyHandoff.goto('https://chessdiff.com/analysis/?sf=lite&maia=5m#' + new URLSearchParams({ pgn }));
+  await legacyHandoff.waitForFunction(() => window.__maiaStudioApp?.moves.length === 4);
+  assert.equal(await legacyHandoff.evaluate(() => __maiaStudioApp.engineVariant), 'standard');
+  assert.equal(await legacyHandoff.evaluate(() => __maiaStudioApp.modelVariant), '79m');
+  assert.equal(await legacyHandoff.evaluate(() => new URL(location.href).searchParams.has('sf') || new URL(location.href).searchParams.has('maia')), false);
+  assert.deepEqual(await legacyHandoff.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('diverge_preferences') || '{}');
+    return { sf: p.stockfishVariant, maia: p.maiaVariant };
+  }), { sf: 'standard', maia: '79m' });
+  await legacyHandoff.close();
+
+  const unbridgedBrowser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+    const unbridgedContext = await unbridgedBrowser.newContext();
+    await unbridgedContext.route('https://weights.chessdiff.com/**', r => r.abort());
+    await unbridgedContext.route('https://chessdiff.com/**', async r => { const u = new URL(r.request().url()); const response = await r.fetch({ url: origin + u.pathname + u.search }); await r.fulfill({ response }); });
+    const unbridgedPage = await unbridgedContext.newPage();
+    await unbridgedPage.goto('https://chessdiff.com/analysis/');
+    await unbridgedPage.waitForFunction(() => window.__maiaStudioApp?.positions.length);
+    await unbridgedPage.locator('#btn-settings').click();
+    await unbridgedPage.locator('#engine-edition').selectOption('standard');
+    await unbridgedPage.locator('#intuition-edition').selectOption('79m');
+    await unbridgedPage.goto('https://chessdiff.com/analysis/?sf=lite&maia=5m#' + new URLSearchParams({ pgn }));
+    await unbridgedPage.waitForFunction(() => window.__maiaStudioApp?.moves.length === 4);
+    assert.equal(await unbridgedPage.evaluate(() => __maiaStudioApp.engineVariant), 'standard');
+    assert.equal(await unbridgedPage.evaluate(() => __maiaStudioApp.modelVariant), '79m');
+    assert.deepEqual(await unbridgedPage.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('diverge_preferences') || '{}');
+      return { sf: p.stockfishVariant, maia: p.maiaVariant };
+    }), { sf: 'standard', maia: '79m' });
+    await unbridgedPage.close();
+  } finally {
+    await unbridgedBrowser.close();
+  }
+
+  await worker.evaluate(() => chrome.storage.local.remove(['maiaVariant', 'stockfishVariant', 'cloudflareCdnUrl']));
+  const emptyStorageHandoff = await open({ pgn, orientation: 'white' });
+  assert.equal(new URL(emptyStorageHandoff.response.targetUrl).searchParams.has('sf'), false);
+  assert.equal(new URL(emptyStorageHandoff.response.targetUrl).searchParams.has('maia'), false);
+  assert.equal(await emptyStorageHandoff.page.evaluate(() => __maiaStudioApp.engineVariant), 'standard');
+  assert.equal(await emptyStorageHandoff.page.evaluate(() => __maiaStudioApp.modelVariant), '79m');
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(['stockfishVariant', 'maiaVariant'])), { stockfishVariant: 'standard', maiaVariant: '79m' });
+  await emptyStorageHandoff.page.close();
+
   assert.deepEqual(pageErrors, [], 'Handoff pages must not contain uncaught application errors');
   console.log('PASS packaged MV3 handoff: web/local FEN and PGN orientation, both platform panel clicks and delayed extraction snapshots, white/black preference overrides, storage-only view, rating/language/model preferences and invalid-input recovery');
 } finally { await context.close(); server.close(); fs.rmSync(temp, { recursive: true, force: true }); }

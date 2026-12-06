@@ -78,8 +78,20 @@ export function storedPreferencePatch(raw = {}) {
   if (!patch.maiaVariant && legacyModel) patch.maiaVariant = legacyModel;
   return patch;
 }
+
+export function resolveUrlEngineSeed({ sf, maia } = {}, saved = {}, { linked = false } = {}) {
+  if (linked) return {};
+  const patch = {};
+  if (!saved?.stockfishVariant && sf && sf !== 'lite' && Object.hasOwn(STOCKFISH_VARIANTS, sf)) {
+    patch.stockfishVariant = sf;
+  }
+  if (!saved?.maiaVariant && maia && maia !== '5m' && Object.hasOwn(MAIA_VARIANTS, maia)) {
+    patch.maiaVariant = maia;
+  }
+  return patch;
+}
 const listeners = new Set();
-let snapshot = null, linked = false, initialized = false;
+let snapshot = null, linked = false, initialized = false, didInitialBridgeSync = false;
 let pendingBridgePatch = {};
 let bridgeSupportedLocales = null;
 let lastBridgeLang = null;
@@ -183,8 +195,18 @@ export async function initializePreferences() {
       if (incomingLang) lastBridgeLang = incomingLang;
       const pending = pendingBridgePatch;
       pendingBridgePatch = {};
+      const localBefore = getSavedPreferences();
+      const backfill = {};
+      if (!didInitialBridgeSync) {
+        didInitialBridgeSync = true;
+        for (const key of ['maiaVariant', 'stockfishVariant']) {
+          if (incoming[key] === undefined && pending[key] === undefined && localBefore[key] !== undefined) {
+            backfill[key] = localBefore[key];
+          }
+        }
+      }
       receive({ ...incoming, ...pending });
-      const bridgePatch = filterBridgePatch(pending);
+      const bridgePatch = filterBridgePatch({ ...backfill, ...pending });
       if (Object.keys(bridgePatch).length) window.postMessage({ type: 'DIVERGE_PREFS_WRITE', requestId, patch: bridgePatch }, location.origin);
       resolve(getPreferences());
     });

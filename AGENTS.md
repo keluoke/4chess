@@ -109,3 +109,21 @@
 3. **真实平台样本防回归与缓存同步**：
    - 凡改动 `engine/game-analyzer.js`、`engine/chess-notation.js`、`content/page-bridge.js`、`content/board-detector.js` 或 `engine/chess-core.js` 的着法解析逻辑，必须保留并通过 `scripts/test_san_case_replay.mjs`（含 Chess.com 实测 `☒` PGN、URL 往返、`Bxc3`/`bxc3` 冲突及 DOM 提谱用例）。
    - 若改动涉及 `chessdiff.com` 网页端解析，必须同步升级 `analysis/sw.js`、`analysis/index.html` 与相关 `?v=` 引用并在推送后从线上验证生效。
+
+---
+
+## ⚙️ IMMUTABLE IRON LAW: ENGINE PREFERENCE PERSISTENCE & HANDOFF SAFETY (不可逾越的铁律：引擎设置持久化与跨端交接不覆盖)
+
+> **铁律定义 (The Absolute Iron Law):**
+> **用户在工作台（`chessdiff.com/analysis`）、直播页、扩展弹窗或悬浮窗显式保存的引擎与模型偏好（`stockfishVariant`、`maiaVariant`）属于用户持久化偏好。任何外部交接 URL（悬浮窗「打开复盘」、扫码交接、Popup 入口、文章/分享链接或旧域 301 跳转携带的 `?sf=` / `?maia=`）严禁覆盖用户已保存的引擎/模型设置，扩展也严禁在用户未显式设置时将默认 `lite`/`5m` 伪造写入交接 URL。**
+
+1. **URL 参数只做缺省种子，严禁覆写已保存偏好（`analysis/analysis.js` `initApp` & `resolveUrlEngineSeed`）**：
+   - `initApp()` 必须先 `await initializePreferences()`；桥接连通（`preferencesLinked() === true`）时严禁用 URL `?sf=`/`?maia=` 覆写偏好。
+   - 桥接未连通（如旧版商店扩展 1.2.18 经旧域 301 跳转、断桥或分享链接）时，只要 `getSavedPreferences()` 已有对应设置则忽略并清理 URL 参数，严禁覆写 `localStorage`；仅在站点未保存对应偏好且 URL 为显式非默认变体（`sf !== 'lite'` / `maia !== '5m'`）时允许作为首次初始化种子。
+2. **扩展交接禁止伪造默认 `?sf=` / `?maia=`（`background.js`、`scan/controller.js`）**：
+   - 构造工作台交接链接时必须使用 `storedPreferencePatch(settings)` 仅传递用户显式保存过的 `stockfishVariant`/`maiaVariant`，严禁使用 `normalizeEnginePreferences()` 把未设置的 `undefined` 补成 `lite`/`5m` 写入 `?sf=&maia=`。
+3. **桥接初次回填与 ES 模块单例一致（`engine/engine-preferences.js`）**：
+   - 首次收到 `DIVERGE_PREFS_SNAPSHOT` 时，若扩展存储缺失 `stockfishVariant`/`maiaVariant` 而站点 `localStorage` 已有保存值，必须保留本地值并自动回填到 `chrome.storage.local`。
+   - 所有导入 `engine/engine-preferences.js` 的网页模块必须共用同一 `?v=` 查询串，禁止模块单例分裂。
+4. **回归防线与缓存同步**：
+   - 凡改动上述偏好/交接文件，必须保留并通过 `scripts/test_preference_boundary.mjs`、`scripts/test_floating_handoff.mjs`（覆盖站内设为 `standard` + `79m` 后经悬浮窗打开另一盘棋、带 `?sf=lite&maia=5m` 旧链接跳转、以及扩展存储未初始化时的交接）与 `scripts/test_preferences_sync.mjs`；若涉及网页端改动，必须同步升级 `analysis/sw.js`、`analysis/index.html` 与相关 `?v=` 并完成线上验证。

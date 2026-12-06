@@ -37,7 +37,7 @@ import { soundEffects } from './sound-effects.js?v=20261025-v115';
 import { boardShortcut, bindBoardWheel, playNavigationSound } from './board-controls.js?v=20261130-navbar-r2';
 import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-lang-dock';
 import { normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
-import { initializePreferences, getPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint } from '../engine/engine-preferences.js?v=20261130-i18n-r2';
+import { initializePreferences, getPreferences, getSavedPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint, resolveUrlEngineSeed } from '../engine/engine-preferences.js?v=20261206-engine-prefs';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
 
 const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'source', 'checkupSource', 'overview', 'ply', 'broadcast', 'trapPly', 'trapMove', 'trapFen'];
@@ -1626,9 +1626,11 @@ class AnalysisStudioApp {
     }
     this.engineVariant = engine;
     this.modelVariant = model;
-    if (persist) savePreferences({ maiaVariant: model, ...(location.protocol === 'chrome-extension:' ? {} : { stockfishVariant: engine }) });
+    if (persist) {
+      savePreferences({ maiaVariant: model, ...(location.protocol === 'chrome-extension:' ? {} : { stockfishVariant: engine }) });
+      try { localStorage.setItem('diverge_engine_versions', JSON.stringify({ engine, model })); } catch {}
+    }
     this.updatePreferenceNotes();
-    try { localStorage.setItem('diverge_engine_versions', JSON.stringify({ engine, model })); } catch {}
     const url = new URL(location.href);
     if (url.searchParams.has('sf') || url.searchParams.has('maia')) {
       url.searchParams.set('sf', engine);
@@ -2886,11 +2888,17 @@ async function initApp() {
   await initializePreferences();
   const url = new URL(location.href), hash = new URLSearchParams(url.hash.slice(1));
   const value = key => hash.get(key) || url.searchParams.get(key);
-  const intent = {};
-  if (value('sf')) intent.stockfishVariant = value('sf');
-  if (value('maia')) intent.maiaVariant = value('maia');
-  if (Object.keys(intent).length) {
-    await savePreferences(intent);
+  const sfParam = value('sf');
+  const maiaParam = value('maia');
+  if (sfParam || maiaParam) {
+    const intent = resolveUrlEngineSeed(
+      { sf: sfParam, maia: maiaParam },
+      getSavedPreferences(),
+      { linked: preferencesLinked() }
+    );
+    if (Object.keys(intent).length) {
+      await savePreferences(intent);
+    }
     for (const key of ['sf', 'maia']) { url.searchParams.delete(key); hash.delete(key); }
     url.hash = hash.toString(); history.replaceState(history.state, '', url);
   }
