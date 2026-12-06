@@ -5,9 +5,9 @@
 ## Current State
 
 - **Status**: `READY`
-- **Last Agent**: `Ant`
-- **Base Commit**: `e3626ed` 之后新增 `1.3.0` 品牌迁移评审优化与商店发版准备。
-- **Online**: Cloudflare Pages 生产站为 [chessdiff.com](https://chessdiff.com/)。`4chess.cc`、`www.4chess.cc` 和 `www.chessdiff.com` 已验证 301，保留路径和查询串。旧域的 `/api/`、`/migrate/` 与已安装扩展发出的带验证令牌的识图链接保留兼容。
+- **Last Agent**: `Coco`
+- **Base Commit**: 上游 `35c4890`（扩展 1.3.0），monorepo `9c8559a`（构建与整合验证）。
+- **Online**: [chessdiff.com](https://chessdiff.com/) 由现有 Pages 项目从 monorepo 的 `main` 构建，根目录 `apps/chessdiff`。`4chess.cc`、`www.4chess.cc` 和 `www.chessdiff.com` 已验证 301，保留路径和查询串。旧域的 `/api/`、`/migrate/` 与已安装扩展发出的带验证令牌的识图链接保留兼容。
 - **Next / Open Items**:
   - Chrome Web Store 当前公开版为 1.2.18；`1.3.0` 商店包已生成至 `releases/chessdiff-extension-v1.3.0.zip`，九语详情文案、审核说明与权限理由见 [STORE_LISTING.md](../chrome-web-store/STORE_LISTING.md) 与 [SUBMISSION_CHECKLIST.md](../chrome-web-store/SUBMISSION_CHECKLIST.md)。商店后台截图与演示视频如仍为旧品牌画面，建议同步替换。
   - 旧网页学习数据通过 [学习记录迁移](https://chessdiff.com/migrate/?lang=zh) 导出并导入。新域 PWA 需按新站安装。
@@ -17,6 +17,12 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-06 · `Coco` · 切换 monorepo 构建来源（`9c8559a`）
+
+- 顶层工作流执行 ChessDiff 浏览器回归与包校验，识图源码同时兼容 monorepo、独立仓和显式路径。
+- 现有 Pages 项目换到 monorepo `main`，自定义域、旧域规则与 `LIVE_COLLECTOR` 保留。生产验证覆盖 10 项静态文件与新旧域直播接口。
+- 扩展验证包 224 文件，存于 `releases/verification`。GitHub 私有仓、商店与独立公开源码镜像分别交付。
 
 ### 2026-12-06 · `Ant` · 品牌迁移评审优化与 v1.3.0 商店发版准备
 - **Upgrade & Fixes**:
