@@ -1058,18 +1058,21 @@ try {
   await multiPage.locator('#channel-game-filter').fill('Gukesh Two');
   assert.equal(await multiPage.locator('#channel-rounds li ul button').count(), 1);
 
-  const homeEntry = multiPage.locator('[data-live-entry]');
+  const homeEntry = multiPage.locator('header nav a[href^="/live/"]');
+  const homeListing = multiPage.locator('[data-live-list]');
   await multi.route('**/api/live/channel', route => route.fulfill({ json: { current: null, events: [] } }), { times: 1 });
   const emptyListing = multiPage.waitForResponse('**/api/live/channel');
   await multiPage.goto(origin + '/en/');
   await emptyListing;
-  assert.equal(await homeEntry.isVisible(), false, 'The mobile home page hides an empty broadcast listing');
+  assert.equal(await homeListing.isVisible(), false, 'The mobile home page hides an empty broadcast listing');
+  assert.equal(await homeEntry.getAttribute('href'), '/live/?lang=en', 'The channel entry keeps its place before live data arrives');
+  const fullListing = multiPage.waitForResponse('**/api/live/channel');
   await multiPage.goto(origin + '/en/');
-  await multiPage.waitForFunction(() => document.querySelector('[data-live-entry]')?.getAttribute('href') === '/live/?lang=en');
-  for (const [language, normalized] of [['pt_PT', 'pt-BR'], ['zh-Hant', 'zh'], ['zho', 'en']]) {
-    await multiPage.evaluate(tag => { document.documentElement.lang = tag; }, language);
-    assert.equal(await homeEntry.getAttribute('href'), '/live/?lang=' + normalized);
-  }
+  await fullListing;
+  await homeListing.waitFor({ state: 'visible' });
+  assert.equal(await homeEntry.getAttribute('href'), '/live/?lang=en');
+  await multiPage.goto(origin + '/zh/');
+  assert.equal(await homeEntry.getAttribute('href'), '/live/?lang=zh');
   await multi.close();
 
   const team = await browser.newContext({ viewport: { width: 320, height: 720 }, isMobile: true, hasTouch: true });

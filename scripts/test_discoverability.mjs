@@ -46,6 +46,7 @@ try {
     [`${site}/?event=1533745&round=4`, `${db}/?event=1533745&round=4`, 302],
     [`${site}/?fideID=999`, `${db}/?fideID=999`, 302],
     ['https://4chess.cc/api/v1/manifest.json', `${db}/api/v1/manifest.json`, 308],
+    ['https://4chess.cc/?fideID=invalid', `${site}/?fideID=invalid`, 301],
     [`${site}/guide/?lang=zh&v=3`, `${site}/zh/guide/?v=3`, 301],
     [`${site}/guide/`, `${site}/en/guide/`, 301],
     ['https://4chess-review.pages.dev/en/pgn-analysis/', `${site}/en/pgn-analysis/`, 301]

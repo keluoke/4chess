@@ -42,6 +42,9 @@ export async function onRequest({request, next}) {
     params.delete('lang');
     return Response.redirect(`https://${MAIN_HOST}/${lang}/guide/${url.search}`, 301);
   }
+  if (['4chess.cc', 'www.4chess.cc'].includes(url.hostname) && legacyRoot.has(url.pathname)) {
+    return Response.redirect(`https://${MAIN_HOST}/${url.search}`, 301);
+  }
   if (url.hostname === PAGES_HOST && !url.pathname.startsWith('/api/')) {
     return Response.redirect(`https://${MAIN_HOST}${url.pathname}${url.search}`, 301);
   }
