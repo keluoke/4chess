@@ -5,11 +5,12 @@
 ## Current State
 
 - **Status**: `READY`
-- **Last Agent**: `Ant`
-- **Base Commit**: monorepo `470759d`（修复浮窗交接引擎设置被覆盖并写入铁律）。
-- **Online**: [chessdiff.com](https://chessdiff.com/) 由现有 Pages 项目从 monorepo 的 `main` 构建，根目录 `apps/chessdiff`。`4chess.cc`、`www.4chess.cc` 和 `www.chessdiff.com` 已验证 301，保留路径和查询串。旧域的 `/api/`、`/migrate/` 与已安装扩展发出的带验证令牌的识图链接保留兼容。
+- **Last Agent**: `Coco`
+- **Base Commit**: monorepo `e8d7eab`（待确认的引擎偏好、发布审计、SEO 和 GEO 页面）。
+- **Online**: [chessdiff.com](https://chessdiff.com/) 由现有 Pages 项目从 monorepo `main` 构建，根目录 `apps/chessdiff`。双语指南、查找与复盘样例、`llms.txt`、sitemap 已部署。旧 ChessDB 棋手和赛事链接单跳到对应产品，旧的直播 API、学习记录迁移和识图交接路径保持兼容。
 - **Next / Open Items**:
-  - Chrome Web Store 当前公开版为 1.2.18；`1.3.0` 商店包已生成至 `releases/chessdiff-extension-v1.3.0.zip`，九语详情文案、审核说明与权限理由见 [STORE_LISTING.md](../chrome-web-store/STORE_LISTING.md) 与 [SUBMISSION_CHECKLIST.md](../chrome-web-store/SUBMISSION_CHECKLIST.md)。商店后台截图与演示视频如仍为旧品牌画面，建议同步替换。
+  - Chrome Web Store 公开版 `1.3.0`。`1.3.1` 已在同一条目提交审核并关闭自动发布，包在 `releases/chessdiff-extension-v1.3.1.zip`。审核通过后由维护者发布，再从 Chrome 更新服务核对实际分发包及回归路径。
+  - Search Console 已接收新版 sitemap。固定中英文问题及平台观测口径见 monorepo 根 `docs/SEARCH_DISCOVERY.md`。
   - 旧网页学习数据通过 [学习记录迁移](https://chessdiff.com/migrate/?lang=zh) 导出并导入。新域 PWA 需按新站安装。
   - 隐私政策继续使用已配置飞书 MX 的 `contact@4chess.cc`。新域目前没有邮件接收记录。
   - 甲联直播预计算依赖当前计算主机。赛事按既有配置到期清理。
@@ -17,6 +18,13 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-07 · `Coco` · 偏好交接送审、网站 SEO / GEO 上线（`e8d7eab`）
+
+- 收尾补丁 `fe7697e` 覆盖非法旧查询回退、稳定直播导航的浏览器验收与 CI 验证包路径。
+
+- 工作台将未确认的显式引擎选择保留在同源浏览器存储，桥接重连后补送，收到对应确认再移除。刷新、关闭窗口、旧查询参数与无扩展路径均有回归覆盖。
+- 双语指南、棋图文件与可重放的 82 半步 PGN 样例生产可访问。新版 PWA 预缓存 114 个 URL，分享、挑战和迁移保留 `noindex`。公开镜像审计本轮待发布的每棵提交树。
 
 ### 2026-12-06 · `Ant` · 修复浮窗交接引擎设置丢失并写入铁律（`470759d`）
 
