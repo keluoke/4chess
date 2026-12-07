@@ -6,10 +6,10 @@
 
 - **Status**: `READY`
 - **Last Agent**: `Coco`
-- **Base Commit**: monorepo `e8d7eab`（待确认的引擎偏好、发布审计、SEO 和 GEO 页面）。
-- **Online**: [chessdiff.com](https://chessdiff.com/) 由现有 Pages 项目从 monorepo `main` 构建，根目录 `apps/chessdiff`。双语指南、查找与复盘样例、`llms.txt`、sitemap 已部署。旧 ChessDB 棋手和赛事链接单跳到对应产品，旧的直播 API、学习记录迁移和识图交接路径保持兼容。
+- **Base Commit**: `4aaef04`修复断桥后较新的引擎选择被待确认记录覆盖，并更新正式别名与扩展指南路由。
+- **Online**: [chessdiff.com](https://chessdiff.com/) 由现有 Pages 项目从 monorepo `main` 构建，根目录 `apps/chessdiff`。普通静态内容直接由 Pages 返回，正式 `pages.dev` 别名由边缘规则执行 301，旧的 ChessDB、直播 API、学习记录迁移和识图交接路径保留兼容。
 - **Next / Open Items**:
-  - Chrome Web Store 公开版 `1.3.0`。`1.3.1` 已在同一条目提交审核并关闭自动发布，包在 `releases/chessdiff-extension-v1.3.1.zip`。审核通过后由维护者发布，再从 Chrome 更新服务核对实际分发包及回归路径。
+  - 上轮 Chrome Web Store 公开版为 `1.3.0`，`1.3.1` 已提交审核并关闭自动发布。此次扩展指南直链与打包代码改动纳入后续版本。审核通过后由维护者发布，再从 Chrome 更新服务核对实际分发包及回归路径。
   - Search Console 已接收新版 sitemap。固定中英文问题及平台观测口径见 monorepo 根 `docs/SEARCH_DISCOVERY.md`。
   - 旧网页学习数据通过 [学习记录迁移](https://chessdiff.com/migrate/?lang=zh) 导出并导入。新域 PWA 需按新站安装。
   - 隐私政策继续使用已配置飞书 MX 的 `contact@4chess.cc`。新域目前没有邮件接收记录。
@@ -18,6 +18,11 @@
 ---
 
 ## Recent Rounds (最近交接记录，仅保留近 5 轮)
+
+### 2026-12-07 · `Coco` · 断桥偏好、边缘重定向与帮助入口（`4aaef04`）
+
+- 后保存的引擎选择会替换同一偏好尚未被扩展确认的记录，即使保存时桥接中断。重连只补送最后一次选择，并沿用原有写入确认与公平竞技检查。
+- 正式 Pages 别名的 301 由 Cloudflare Bulk Redirect 规则执行，测试保留了旧指南、ChessDB 查询、旧 API 兼容。弹窗及悬浮窗使用直接的 `/en/guide/` 与 `/zh/guide/`，本地离线指南保留现有入口。
 
 ### 2026-12-07 · `Coco` · 偏好交接送审、网站 SEO / GEO 上线（`e8d7eab`）
 
