@@ -279,15 +279,26 @@ try {
   const prefsPage = await context.newPage();
   await prefsPage.goto('https://chessdiff.com/analysis/');
   await prefsPage.waitForFunction(() => window.__maiaStudioApp?.positions.length);
+  await prefsPage.evaluate(() => {
+    const post = window.postMessage.bind(window);
+    window.postMessage = (data, ...args) => {
+      if (data?.type === 'DIVERGE_PREFS_WRITE' && (data.patch.stockfishVariant || data.patch.maiaVariant)) return;
+      return post(data, ...args);
+    };
+  });
   await prefsPage.locator('#btn-settings').click();
   await prefsPage.locator('#engine-edition').selectOption('standard');
+  await prefsPage.locator('#intuition-edition').selectOption('23m');
   await prefsPage.locator('#intuition-edition').selectOption('79m');
   await prefsPage.waitForFunction(() => window.__maiaStudioApp.engineVariant === 'standard' && window.__maiaStudioApp.modelVariant === '79m');
   await prefsPage.close();
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(['stockfishVariant', 'maiaVariant'])), { stockfishVariant: 'lite', maiaVariant: '5m' });
 
   const secondGame = await open({ pgn, orientation: 'white' });
   assert.equal(await secondGame.page.evaluate(() => __maiaStudioApp.engineVariant), 'standard');
   assert.equal(await secondGame.page.evaluate(() => __maiaStudioApp.modelVariant), '79m');
+  await secondGame.page.waitForFunction(() => !localStorage.getItem('diverge_pending_engine_preferences'));
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(['stockfishVariant', 'maiaVariant'])), { stockfishVariant: 'standard', maiaVariant: '79m' });
   await secondGame.page.close();
 
   const legacyHandoff = await context.newPage();

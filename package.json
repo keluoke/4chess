@@ -1,6 +1,6 @@
 {
   "name": "chessdiff",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "ChessDiff · Compare chess engine analysis and human intuition across webpage diagrams and completed games",
   "type": "module",
   "scripts": {

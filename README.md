@@ -4,7 +4,7 @@ English | [简体中文](https://github.com/keluoke/4chess/blob/main/README.zh-C
 
 **See where chess engines and human intuition disagree.** Open a finished game or scan a chess diagram. Compare Stockfish’s best move with the move Maia predicts a player at your chosen rating is most likely to play.
 
-[Open the studio](https://chessdiff.com/analysis/?lang=en) · [Chrome Web Store](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo) · [User guide](https://chessdiff.com/guide/)
+[Open the studio](https://chessdiff.com/analysis/?lang=en) · [Chrome Web Store](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo) · [User guide](https://chessdiff.com/en/guide/)
 
 [![Verify](https://github.com/keluoke/4chess/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/keluoke/4chess/actions/workflows/verify.yml) [![License details](https://img.shields.io/badge/license-component_notices-59665d)](LICENSE) ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest_V3-396454) ![WebAssembly](https://img.shields.io/badge/runtime-WebAssembly-504881)
 

@@ -4,7 +4,7 @@
 
 **同一个局面，引擎想走哪一步，人又最可能走哪一步？** 打开一盘完赛棋局，或扫描一张静态棋图。ChessDiff 把 Stockfish 的首选和 Maia 对指定等级棋手的走法预测摆在同一块棋盘上。
 
-[打开在线工作台](https://chessdiff.com/analysis/?lang=zh) · [Chrome 应用商店](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo) · [使用指南](https://chessdiff.com/guide/)
+[打开在线工作台](https://chessdiff.com/analysis/?lang=zh) · [Chrome 应用商店](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo) · [使用指南](https://chessdiff.com/zh/guide/)
 
 [![Verify](https://github.com/keluoke/4chess/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/keluoke/4chess/actions/workflows/verify.yml) [![许可证说明](https://img.shields.io/badge/license-component_notices-59665d)](LICENSE) ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest_V3-396454) ![WebAssembly](https://img.shields.io/badge/runtime-WebAssembly-504881)
 

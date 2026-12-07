@@ -37,7 +37,7 @@ import { soundEffects } from './sound-effects.js?v=20261025-v115';
 import { boardShortcut, bindBoardWheel, playNavigationSound } from './board-controls.js?v=20261130-navbar-r2';
 import { t, getLang, setLanguage, toggleLanguage, initI18n, applyTranslations, onLanguageChange } from './i18n.js?v=20261130-lang-dock';
 import { normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
-import { initializePreferences, getPreferences, getSavedPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint, resolveUrlEngineSeed } from '../engine/engine-preferences.js?v=20261206-engine-prefs';
+import { initializePreferences, getPreferences, getSavedPreferences, savePreferences, subscribePreferences, preferencesLinked, engineExperienceHint, resolveUrlEngineSeed } from '../engine/engine-preferences.js?v=20261207-engine-preferences';
 import { gameLinkInput, parseStudioElo, readPgnTags, withPgnTermination } from '../engine/chess-notation.js?v=20261120-import';
 
 const STUDIO_INPUT_PARAMS = ['pgn', 'text', 'url', 'fen', 'empty', 'white', 'black', 'result', 'elo', 'fallbackElo', 'orientation', 'source', 'checkupSource', 'overview', 'ply', 'broadcast', 'trapPly', 'trapMove', 'trapFen'];
@@ -1608,6 +1608,7 @@ class AnalysisStudioApp {
     const model = document.getElementById('intuition-edition').value;
     if (engine === this.engineVariant && model === this.modelVariant) return;
     const engineChanged = engine !== this.engineVariant;
+    const modelChanged = model !== this.modelVariant;
     const retainedCore = !engineChanged && this.coreReview?.reviewMode === this.reviewMode ? this.coreReview : null;
     if (this.isPlaying) this.toggleAutoPlay();
     this.consequencePlayer?.stop();
@@ -1627,7 +1628,10 @@ class AnalysisStudioApp {
     this.engineVariant = engine;
     this.modelVariant = model;
     if (persist) {
-      savePreferences({ maiaVariant: model, ...(location.protocol === 'chrome-extension:' ? {} : { stockfishVariant: engine }) });
+      savePreferences({
+        ...(modelChanged ? { maiaVariant: model } : {}),
+        ...(engineChanged && location.protocol !== 'chrome-extension:' ? { stockfishVariant: engine } : {})
+      });
       try { localStorage.setItem('diverge_engine_versions', JSON.stringify({ engine, model })); } catch {}
     }
     this.updatePreferenceNotes();

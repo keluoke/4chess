@@ -97,6 +97,37 @@ let bridgeSupportedLocales = null;
 let lastBridgeLang = null;
 const requestId = Math.random().toString(36).slice(2);
 const hasExtensionStorage = () => !!globalThis.chrome?.storage?.local;
+const enginePreferenceKeys = ['stockfishVariant', 'maiaVariant'];
+const engineWritesKey = 'diverge_pending_engine_preferences';
+
+function readEngineWrites() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(engineWritesKey) || '{}');
+    return Object.fromEntries(enginePreferenceKeys.flatMap(key => {
+      const entry = stored?.[key];
+      return typeof entry?.id === 'string' && preferencePatch({ [key]: entry.value })[key] === entry.value
+        && typeof entry.value === 'string' ? [[key, entry]] : [];
+    }));
+  } catch { return {}; }
+}
+
+export const hasPendingEngineWrite = (key, id) => readEngineWrites()[key]?.id === id;
+
+function persistEngineWrites(writes) {
+  try {
+    if (Object.keys(writes).length) localStorage.setItem(engineWritesKey, JSON.stringify(writes));
+    else localStorage.removeItem(engineWritesKey);
+  } catch {}
+}
+
+function sendBridgePatch(patch, writes) {
+  const bridgePatch = filterBridgePatch(patch);
+  if (!Object.keys(bridgePatch).length) return;
+  const engineWriteIds = Object.fromEntries(Object.entries(writes)
+    .filter(([key, entry]) => bridgePatch[key] === entry.value)
+    .map(([key, entry]) => [key, entry.id]));
+  window.postMessage({ type: 'DIVERGE_PREFS_WRITE', requestId, patch: bridgePatch, engineWriteIds }, location.origin);
+}
 function localSnapshot() {
   let raw = {};
   try {
@@ -145,10 +176,17 @@ export async function savePreferences(raw) {
     await chrome.storage.local.set(write);
     receive(patch);
   } else {
+    const writes = readEngineWrites();
+    if (linked) {
+      // Navigation can discard a queued postMessage before the extension receives it.
+      for (const key of enginePreferenceKeys) {
+        if (patch[key] !== undefined) writes[key] = { id: crypto.randomUUID(), value: patch[key] };
+      }
+      persistEngineWrites(writes);
+    }
     receive(patch);
     if (linked) {
-      const bridgePatch = filterBridgePatch(patch);
-      if (Object.keys(bridgePatch).length) window.postMessage({ type: 'DIVERGE_PREFS_WRITE', requestId, patch: bridgePatch }, location.origin);
+      sendBridgePatch(patch, writes);
     }
     else if (initialized) Object.assign(pendingBridgePatch, patch);
   }
@@ -170,7 +208,7 @@ export async function initializePreferences() {
   window.addEventListener('storage', event => {
     if (event.key !== 'diverge_preferences' && event.key !== null) return;
     try {
-      snapshot = storedPreferencePatch(event.newValue ? JSON.parse(event.newValue) : localSnapshot());
+      snapshot = storedPreferencePatch(localSnapshot());
       notifyPreferences();
     } catch {}
   });
@@ -195,19 +233,27 @@ export async function initializePreferences() {
       if (incomingLang) lastBridgeLang = incomingLang;
       const pending = pendingBridgePatch;
       pendingBridgePatch = {};
+      const writes = readEngineWrites();
+      for (const [key, entry] of Object.entries(writes)) {
+        if (incoming[key] === entry.value && (event.data.engineWriteAcks?.[key] === entry.id || !event.data.supportsEngineWriteAcks)) {
+          delete writes[key];
+        }
+      }
+      persistEngineWrites(writes);
+      const outstanding = Object.fromEntries(Object.entries(writes).map(([key, entry]) => [key, entry.value]));
       const localBefore = getSavedPreferences();
       const backfill = {};
-      if (!didInitialBridgeSync) {
+      const firstSync = !didInitialBridgeSync;
+      if (firstSync) {
         didInitialBridgeSync = true;
-        for (const key of ['maiaVariant', 'stockfishVariant']) {
+        for (const key of enginePreferenceKeys) {
           if (incoming[key] === undefined && pending[key] === undefined && localBefore[key] !== undefined) {
             backfill[key] = localBefore[key];
           }
         }
       }
-      receive({ ...incoming, ...pending });
-      const bridgePatch = filterBridgePatch({ ...backfill, ...pending });
-      if (Object.keys(bridgePatch).length) window.postMessage({ type: 'DIVERGE_PREFS_WRITE', requestId, patch: bridgePatch }, location.origin);
+      receive({ ...incoming, ...pending, ...outstanding });
+      sendBridgePatch({ ...backfill, ...pending, ...(firstSync ? outstanding : {}) }, writes);
       resolve(getPreferences());
     });
     window.postMessage({ type: 'DIVERGE_PREFS_READ', requestId }, location.origin);

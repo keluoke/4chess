@@ -1,7 +1,7 @@
 import { initScanView } from './scan-view.js';
 import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { CHECKUP_BACKGROUND_KEY, hasNewCheckupGames, isCheckupReminderToken } from '../engine/checkup-watch.js';
-import { initializePreferences, getPreferences, savePreferences, subscribePreferences, engineExperienceHint, readEnginePreferences, studioUrl } from '../engine/engine-preferences.js?v=20261206-engine-prefs';
+import { initializePreferences, getPreferences, savePreferences, subscribePreferences, engineExperienceHint, readEnginePreferences, studioUrl } from '../engine/engine-preferences.js?v=20261207-engine-preferences';
 import { DEFAULT_LOCALE, chromeLocaleFor, guideLangFor, htmlLangFor, normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { loadNamespace } from '../i18n/loader.js?v=20261130-i18n-r2';
 

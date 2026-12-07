@@ -8,7 +8,8 @@
 <url><loc>https://chessdiff.com/zh/chess-board-scanner/</loc></url>
 <url><loc>https://chessdiff.com/zh/maia-vs-stockfish/</loc></url>
 <url><loc>https://chessdiff.com/zh/pgn-analysis/</loc></url>
-<url><loc>https://chessdiff.com/guide/</loc></url>
+  <url><loc>https://chessdiff.com/en/guide/</loc></url>
+  <url><loc>https://chessdiff.com/zh/guide/</loc></url>
 <url><loc>https://chessdiff.com/analysis/</loc></url>
 <url><loc>https://chessdiff.com/privacy/</loc></url>
 </urlset>

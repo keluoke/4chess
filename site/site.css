@@ -18,3 +18,7 @@ nav a[data-live-entry][hidden]{display:none}
 @media (max-width: 700px) { .home-live[hidden] + .hero { padding-top: 24px; } }
 
 .actions [hidden] { display: none; }
+.home-live:last-child { margin-top: 36px; }
+.scan-sample { margin: 1rem 0; }
+.scan-sample img { display: block; width: min(100%, 400px); height: auto; }
+.scan-sample figcaption { margin-block-start: .4rem; font-size: .85rem; }

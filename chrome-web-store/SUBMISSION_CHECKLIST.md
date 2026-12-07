@@ -1,8 +1,8 @@
-# 1.3.0 商店提交说明
+# 1.3.1 商店提交说明
 
-上传 `npm run package` 生成的 `releases/chessdiff-extension-v1.3.0.zip`。本版正式完成 **ChessDiff** 品牌与 `chessdiff.com` 域名重塑（由原 Diverge / `4chess.cc` 迁移），并在 `1.2.18` 基础上包含：旧版 `weights.4chess.cc` / `4chess.cc` 偏好与共享模型缓存平滑迁移、Chess.com `☒` 等符号型 NAG 棋谱完整解析修复、错题本独立上下文重练与原局错着前定位、全站及导出 PNG/ICS 品牌一致性优化，以及九语 Chrome Web Store 商品文案更新。标题和摘要见 `STORE_LISTING.md` 与 `listing-copy.json`；注意商店后台截图与演示视频如仍包含旧品牌画面，建议同步替换为 ChessDiff 新界面。
+上传 `npm run package` 生成的 `releases/chessdiff-extension-v1.3.1.zip`。此更新补齐网页与扩展的引擎偏好交接。测试时在工作台切换 Stockfish Standard 和 Maia 79M，立即关页，再从扩展打开完赛复盘。确认网页保留选择，并在扩展中同步可见。扩展未保存偏好时，打开工作台的链接只传已有的显式设置。
 
-- 根目录只有一个 manifest.json，MV3 / 1.3.0，使用原生 popup 与本地 Worker / WASM。
+- 根目录只有一个 manifest.json，MV3 / 1.3.1，使用原生 popup 与本地 Worker / WASM。
 - Maia 5M / 23M / 79M 权重仅从 CDN 加载，作为固定本地推理实现的数值数据；不包含下载执行的 JS / WASM。SF19 标准版仅在独立网页运行，扩展强制使用 Lite。
 - 轻量识别资产随包：chess-cnn.wasm、chessimg2pos_weights.bin、chessimg2pos_manifest.json；大权重不入包。
 - 公开隐私政策填写 https://chessdiff.com/privacy/ 。数据声明必须说明局面、记谱、公开玩家标签、本地复盘缓存和 UI 设置同步；不能声称一切关闭页面即删除，也不能声称所有网络请求都不涉及公开棋局数据。

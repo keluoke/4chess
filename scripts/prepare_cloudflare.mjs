@@ -1,18 +1,64 @@
-import { cpSync, mkdirSync, rmSync, readdirSync, statSync, readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, resolve, relative } from 'node:path';
+import { JSDOM } from 'jsdom';
+import { english } from '../guide/copy.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(root, 'dist/site');
 rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
 // Deploy only the public website. Local service, popup experiments, releases and secrets never enter this output.
-const entries = ['index.html','404.html','favicon.svg','robots.txt','sitemap.xml','site','en','zh','i18n','locales','analysis','live','engine','content/fair-play-guard.js','lib','models','ui','icons','guide','privacy','migrate','LICENSE','LICENSES','THIRD_PARTY_NOTICES.md'];
+const entries = ['index.html','404.html','favicon.svg','robots.txt','sitemap.xml','llms.txt','site','en','zh','i18n','locales','analysis','live','engine','content/fair-play-guard.js','lib','models','ui','icons','guide','privacy','migrate','LICENSE','LICENSES','THIRD_PARTY_NOTICES.md'];
 for (const entry of entries) {
   mkdirSync(resolve(output, entry, '..'), { recursive: true });
   cpSync(resolve(root, entry), resolve(output, entry), { recursive: true });
 }
 cpSync(resolve(root, 'cloudflare/headers'), resolve(output, '_headers'));
 cpSync(resolve(root, 'cloudflare/redirects'), resolve(output, '_redirects'));
+cpSync(resolve(root, 'cloudflare/routes.json'), resolve(output, '_routes.json'));
+
+for (const lang of ['en', 'zh']) {
+  const origin = 'https://chessdiff.com';
+  const dom = new JSDOM(readFileSync(join(root, 'guide/index.html'), 'utf8'));
+  const { document } = dom.window;
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+  document.documentElement.dataset.guideLocale = lang;
+  if (lang === 'en') {
+    document.title = 'Chess diagram scanner and game review guide | ChessDiff';
+    document.querySelector('meta[name="description"]').content = 'Scan chess diagrams, review finished games, and compare Stockfish analysis with Maia move predictions.';
+    document.querySelector('.guide-toc').setAttribute('aria-label', 'Table of contents');
+    for (const node of document.querySelectorAll('[data-copy]')) {
+      if (!english[node.dataset.copy]) throw new Error(`Missing English Guide translation: ${node.dataset.copy}`);
+      node.textContent = english[node.dataset.copy];
+    }
+  }
+  for (const node of document.querySelectorAll('[href], [src]')) {
+    const attribute = node.hasAttribute('href') ? 'href' : 'src';
+    const value = node.getAttribute(attribute);
+    if (!value || /^(?:#|[a-z]+:)/i.test(value)) continue;
+    const url = new URL(value, `${origin}/guide/`);
+    if (url.pathname === '/') url.pathname = `/${lang}/`;
+    if (url.pathname === '/analysis/') url.searchParams.set('lang', lang);
+    node.setAttribute(attribute, url.pathname + url.search + url.hash);
+  }
+  const other = lang === 'en' ? 'zh' : 'en';
+  const switchLanguage = document.createElement('a');
+  switchLanguage.href = `/${other}/guide/`;
+  switchLanguage.lang = other === 'en' ? 'en' : 'zh-CN';
+  switchLanguage.textContent = other === 'en' ? 'English' : '简体中文';
+  document.getElementById('language-toggle').replaceWith(switchLanguage);
+  for (const [code, localized] of [['', lang], ['en', 'en'], ['zh-Hans', 'zh'], ['x-default', 'en']]) {
+    const link = document.createElement('link');
+    link.href = `${origin}/${localized}/guide/`;
+    link.rel = code ? 'alternate' : 'canonical';
+    if (code) link.hreflang = code;
+    document.head.append(link);
+  }
+  const out = resolve(output, lang, 'guide');
+  mkdirSync(out, {recursive: true});
+  writeFileSync(join(out, 'index.html'), dom.serialize());
+  dom.window.close();
+}
 function verify(dir) {
   for (const item of readdirSync(dir, { withFileTypes: true })) {
     const file = join(dir, item.name), path = relative(output, file).replaceAll('\\', '/');

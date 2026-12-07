@@ -1,0 +1,21 @@
+# ChessDiff
+
+> ChessDiff is a free browser-based chess study tool for static diagrams, analysis boards and finished games. It was previously called Diverge.
+
+Stockfish evaluates chess positions and variations. Maia predicts human move choices at a selected rating. ChessDiff locks analysis, arrows and heatmaps during active games and on unconfirmed interactive sources.
+
+## Help and examples
+
+- [English guide](https://chessdiff.com/en/guide/)
+- [简体中文使用指南](https://chessdiff.com/zh/guide/)
+- [Free PGN analysis and reproducible finished-game example](https://chessdiff.com/en/pgn-analysis/)
+- [Static board diagram to FEN](https://chessdiff.com/en/chess-board-scanner/)
+- [Maia and Stockfish on the same position](https://chessdiff.com/en/maia-vs-stockfish/)
+- [Privacy and browser storage](https://chessdiff.com/privacy/)
+- [Chrome extension](https://chromewebstore.google.com/detail/egiimjkekgiaimaagaljiclacljmdkmo)
+- [Public source and releases](https://github.com/keluoke/4chess)
+
+## ChessDB
+
+- [中国国际象棋棋手数据库](https://chessdb.aigclabs.cc/)
+- [棋手、等级分与棋谱的数据方法](https://chessdb.aigclabs.cc/methodology)
