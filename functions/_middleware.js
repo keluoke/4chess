@@ -45,7 +45,8 @@ export async function onRequest({request, next}) {
   if (['4chess.cc', 'www.4chess.cc'].includes(url.hostname) && legacyRoot.has(url.pathname)) {
     return Response.redirect(`https://${MAIN_HOST}/${url.search}`, 301);
   }
-  if (url.hostname === PAGES_HOST && !url.pathname.startsWith('/api/')) {
+  if (url.hostname === PAGES_HOST && legacyRoot.has(url.pathname)) {
+    // The edge rule bypasses legacy query links, including those that fail validation here.
     return Response.redirect(`https://${MAIN_HOST}${url.pathname}${url.search}`, 301);
   }
   return next();

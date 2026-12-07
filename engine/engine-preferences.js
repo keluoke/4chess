@@ -177,13 +177,14 @@ export async function savePreferences(raw) {
     receive(patch);
   } else {
     const writes = readEngineWrites();
-    if (linked) {
-      // Navigation can discard a queued postMessage before the extension receives it.
-      for (const key of enginePreferenceKeys) {
-        if (patch[key] !== undefined) writes[key] = { id: crypto.randomUUID(), value: patch[key] };
-      }
-      persistEngineWrites(writes);
+    let writesChanged = false;
+    for (const key of enginePreferenceKeys) {
+      if (patch[key] === undefined || (!linked && !writes[key])) continue;
+      // A later choice supersedes an unacknowledged write, even while disconnected.
+      writes[key] = { id: crypto.randomUUID(), value: patch[key] };
+      writesChanged = true;
     }
+    if (writesChanged) persistEngineWrites(writes);
     receive(patch);
     if (linked) {
       sendBridgePatch(patch, writes);

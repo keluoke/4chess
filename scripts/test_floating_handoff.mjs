@@ -39,7 +39,14 @@ try {
     chrome.tabs.create = (options, callback) => { globalThis.handoffTargetUrl = options.url; return create({ ...options, url: 'about:blank' }, callback); };
   });
   await worker.evaluate(() => chrome.storage.local.set({ maiaVariant: '5m', stockfishVariant: 'lite', defaultElo: 2050, maia3_lang: 'en', useWebReview: true }));
-  const popup = await context.newPage(); await popup.goto(`chrome-extension://${id}/popup/popup.html`);
+  const popup = await context.newPage();
+  for (const locale of ['zh', 'en']) {
+    await worker.evaluate(maia3_lang => chrome.storage.local.set({ maia3_lang }), locale);
+    await popup.goto(`chrome-extension://${id}/popup/popup.html`);
+    const guideUrl = `https://chessdiff.com/${locale}/guide/`;
+    await popup.waitForFunction(url => document.querySelector('#guide-link')?.href === url, guideUrl);
+    assert.equal(await popup.locator('.popup-footer a').getAttribute('href'), guideUrl + '#about');
+  }
   const send = data => popup.evaluate(gameData => new Promise(resolve => chrome.runtime.sendMessage({ type: 'OPEN_ANALYSIS_TAB', gameData }, resolve)), data);
   const open = async data => {
     const pagePromise = context.waitForEvent('page'); const response = await send(data); assert.equal(response.ok, true);
@@ -76,6 +83,7 @@ try {
     await context.route(sourceUrl, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' + board + '</body>' }));
     const host = await context.newPage(); await host.goto(sourceUrl);
     await host.waitForFunction(() => document.querySelector('#maia3-intuition-panel')?.dataset.fairPlayLocked === 'false');
+    assert.equal(await host.locator('[data-dg-guide][data-dg-text="about"]').getAttribute('href'), 'https://chessdiff.com/en/guide/#about');
     const tabId = await worker.evaluate(async url => (await chrome.tabs.query({})).find(tab => tab.url === url).id, sourceUrl);
     const openedPage = context.waitForEvent('page');
     await worker.evaluate(async ({ tabId, id, platform, pgn }) => {
@@ -345,6 +353,43 @@ try {
   assert.equal(await emptyStorageHandoff.page.evaluate(() => __maiaStudioApp.modelVariant), '79m');
   assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(['stockfishVariant', 'maiaVariant'])), { stockfishVariant: 'standard', maiaVariant: '79m' });
   await emptyStorageHandoff.page.close();
+
+  // A change made after losing the bridge must supersede an unconfirmed write from another tab.
+  const pendingPage = await context.newPage();
+  await pendingPage.goto('https://chessdiff.com/analysis/');
+  await pendingPage.waitForFunction(() => window.__maiaStudioApp?.positions.length);
+  await pendingPage.evaluate(() => {
+    const post = window.postMessage.bind(window);
+    window.postMessage = (data, ...args) => {
+      if (data?.type === 'DIVERGE_PREFS_WRITE' && data.patch.maiaVariant) return;
+      return post(data, ...args);
+    };
+  });
+  await pendingPage.locator('#btn-settings').click();
+  await pendingPage.locator('#intuition-edition').selectOption('23m');
+  await pendingPage.waitForFunction(() => JSON.parse(localStorage.getItem('diverge_pending_engine_preferences') || '{}').maiaVariant?.value === '23m');
+  await pendingPage.close();
+
+  const offlinePage = await context.newPage();
+  await offlinePage.addInitScript(() => {
+    const post = window.postMessage.bind(window);
+    window.postMessage = (data, ...args) => {
+      if (data?.type === 'DIVERGE_PREFS_READ') return;
+      return post(data, ...args);
+    };
+  });
+  await offlinePage.goto('https://chessdiff.com/analysis/');
+  await offlinePage.waitForFunction(() => window.__maiaStudioApp?.modelVariant === '23m');
+  await offlinePage.locator('#btn-settings').click();
+  await offlinePage.locator('#intuition-edition').selectOption('5m');
+  await offlinePage.close();
+  assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get('maiaVariant')).maiaVariant), '79m');
+
+  const restored = await open({ pgn, orientation: 'white' });
+  assert.deepEqual(await restored.page.evaluate(() => [__maiaStudioApp.engineVariant, __maiaStudioApp.modelVariant]), ['standard', '5m']);
+  await restored.page.waitForFunction(() => !localStorage.getItem('diverge_pending_engine_preferences'));
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(['stockfishVariant', 'maiaVariant'])), { stockfishVariant: 'standard', maiaVariant: '5m' });
+  await restored.page.close();
 
   assert.deepEqual(pageErrors, [], 'Handoff pages must not contain uncaught application errors');
   console.log('PASS packaged MV3 handoff: web/local FEN and PGN orientation, both platform panel clicks and delayed extraction snapshots, white/black preference overrides, storage-only view, rating/language/model preferences and invalid-input recovery');

@@ -1,5 +1,5 @@
 /* Appearance preference only; no engine or game state is touched. */
-import { savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261207-engine-preferences';
+import { savePreferences, subscribePreferences } from '../engine/engine-preferences.js?v=20261207-offline-preferences';
 import { DEFAULT_LOCALE, normalizeLocale } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { getCachedDict, loadNamespace, translateFromCache } from '../i18n/loader.js?v=20261130-i18n-r2';
 

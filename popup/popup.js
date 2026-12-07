@@ -1,7 +1,7 @@
 import { initScanView } from './scan-view.js';
 import { MAIA_VARIANTS } from '../engine/engine-variants.js';
 import { CHECKUP_BACKGROUND_KEY, hasNewCheckupGames, isCheckupReminderToken } from '../engine/checkup-watch.js';
-import { initializePreferences, getPreferences, savePreferences, subscribePreferences, engineExperienceHint, readEnginePreferences, studioUrl } from '../engine/engine-preferences.js?v=20261207-engine-preferences';
+import { initializePreferences, getPreferences, savePreferences, subscribePreferences, engineExperienceHint, readEnginePreferences, studioUrl } from '../engine/engine-preferences.js?v=20261207-offline-preferences';
 import { DEFAULT_LOCALE, chromeLocaleFor, guideLangFor, htmlLangFor, normalizeLocale, populateLanguageSelect } from '../i18n/registry.js?v=20261130-i18n-r2';
 import { loadNamespace } from '../i18n/loader.js?v=20261130-i18n-r2';
 
@@ -177,8 +177,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     elo.value = String(prefs.defaultElo); model.value = prefs.maiaVariant; sf.value = prefs.stockfishVariant;
     populateLanguageSelect(language, code);
     const guideLang = guideLangFor(code);
-    document.getElementById('guide-link').href = 'https://chessdiff.com/guide/?lang=' + guideLang;
-    document.querySelector('.popup-footer a').href = 'https://chessdiff.com/guide/?lang=' + guideLang + '#about';
+    const guideUrl = `https://chessdiff.com/${guideLang}/guide/`;
+    document.getElementById('guide-link').href = guideUrl;
+    document.querySelector('.popup-footer a').href = guideUrl + '#about';
     document.getElementById('studio-link').href = studioUrl(prefs, prefs.defaultElo, code);
     renderReminders();
     renderTabContext();

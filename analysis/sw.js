@@ -4,7 +4,7 @@
  * Implements Network-First for entry HTML and Cache-First for static assets.
  */
 
-const CACHE_NAME = 'chessdiff-review-20261207-engine-preferences';
+const CACHE_NAME = 'chessdiff-review-20261207-offline-preferences';
 
 // Exact URLs used by the workbench and its local workers. The Pages build validates this list.
 const STATIC_ASSETS = [
@@ -12,7 +12,7 @@ const STATIC_ASSETS = [
   "./shared.html",
   "./challenge.html",
   "./live-entry.js?v=20261201-team-r4",
-  "./shared-review.js?v=20261207-engine-preferences",
+  "./shared-review.js?v=20261207-offline-preferences",
   "./review-share.css?v=20261125-poster-focus",
   "./review-share.js?v=20261206-v130",
   "./review-snapshot.js?v=20261130-ux-r2",
@@ -27,8 +27,8 @@ const STATIC_ASSETS = [
   "../ui/chessboard.css?v=20261025-v115",
   "../ui/fonts/InterVariable.woff2?v=4.1",
   "./workbench.css?v=20261205-trap-practice",
-  "../ui/theme.js?v=20261207-engine-preferences",
-  "./analysis.js?v=20261207-engine-preferences",
+  "../ui/theme.js?v=20261207-offline-preferences",
+  "./analysis.js?v=20261207-offline-preferences",
   "./recent-games.js?v=20261130-i18n-r2",
   "./board-controls.js?v=20261130-navbar-r2",
   "../ui/studio-controls.svg",
@@ -78,7 +78,7 @@ const STATIC_ASSETS = [
   "../engine/chess-core.js?v=20261025-v115",
   "../engine/chess-notation.js",
   "../engine/chess-notation.js?v=20261120-import",
-  "../engine/engine-preferences.js?v=20261207-engine-preferences",
+  "../engine/engine-preferences.js?v=20261207-offline-preferences",
   "../engine/engine-variants.js",
   "../engine/engine-variants.js?v=20261025-v115",
   "../engine/game-analyzer.js?v=20261205-pgn-glyphs",

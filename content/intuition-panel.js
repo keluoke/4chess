@@ -312,7 +312,7 @@ export class IntuitionPanel {
         </div>
       </div>
 
-      <div class="diverge-collapsed-summary"><strong id="compact-title"></strong><p id="compact-help"></p><button type="button" id="maia-restore" data-dg-text="expand"></button><a href="https://chessdiff.com/guide/" target="_blank" rel="noopener" data-dg-text="guide"></a></div>
+      <div class="diverge-collapsed-summary"><strong id="compact-title"></strong><p id="compact-help"></p><button type="button" id="maia-restore" data-dg-text="expand"></button><a href="https://chessdiff.com/en/guide/" target="_blank" rel="noopener" data-dg-text="guide" data-dg-guide></a></div>
       <!-- Settings Dropdown Drawer (隐藏在设置胶囊内) -->
       <div id="cdn-config-drawer" class="weui-drawer-overlay" style="display: none;">
         <div class="weui-drawer-header">
@@ -371,8 +371,8 @@ export class IntuitionPanel {
           <p class="diverge-help" data-dg-text="modelHelp"></p>
           <p class="diverge-help" id="engine-experience-hint" role="note" aria-live="polite"></p>
           <div id="model-switch-hint" role="status" class="diverge-help"></div>
-          <a class="diverge-guide-link" href="https://chessdiff.com/guide/" target="_blank" rel="noopener" data-dg-text="guide"></a>
-          <a class="diverge-guide-link" href="https://chessdiff.com/guide/#about" target="_blank" rel="noopener" data-dg-text="about"></a>
+          <a class="diverge-guide-link" href="https://chessdiff.com/en/guide/" target="_blank" rel="noopener" data-dg-text="guide" data-dg-guide></a>
+          <a class="diverge-guide-link" href="https://chessdiff.com/en/guide/#about" target="_blank" rel="noopener" data-dg-text="about" data-dg-guide></a>
         </div>
       </div>
 
@@ -451,7 +451,7 @@ export class IntuitionPanel {
     legend.innerHTML = `<h3 data-dg-text="visualLegend"></h3>
       <span class="legend-consensus" data-dg-text="consensusLegend"></span>
       <p data-dg-text="probabilityHelp"></p><p data-dg-text="scoreHelp"></p>
-      <a href="https://chessdiff.com/guide/#dual-engines" target="_blank" rel="noopener" data-dg-text="guide"></a>`;
+      <a href="https://chessdiff.com/en/guide/#dual-engines" target="_blank" rel="noopener" data-dg-text="guide" data-dg-guide></a>`;
     const appearance = document.createElement('div');
     appearance.className = 'weui-drawer-item';
     appearance.innerHTML = `<label for="panel-theme" data-dg-text="theme"></label>
@@ -678,8 +678,9 @@ export class IntuitionPanel {
     if (this.fab) { this.fab.title = this.t('expand'); this.fab.setAttribute('aria-label', this.t('expand')); }
     this.syncCompactSummary();
     this.syncAction();
-    this.container.querySelectorAll('a[href*="chessdiff.com/guide"]').forEach(link => {
-      const url = new URL(link.href); url.searchParams.set('lang', guideLangFor(this.lang)); link.href = url.href;
+    const guideUrl = `https://chessdiff.com/${guideLangFor(this.lang)}/guide/`;
+    this.container.querySelectorAll('[data-dg-guide]').forEach(link => {
+      link.href = guideUrl + link.hash;
     });
   }
 

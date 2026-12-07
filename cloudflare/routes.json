@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/", "/index.html", "/en", "/en/*", "/zh", "/zh/*", "/guide", "/guide/*", "/analysis", "/analysis/", "/live", "/live/", "/privacy", "/privacy/", "/privacy.html", "/robots.txt", "/sitemap.xml", "/llms.txt", "/api/*", "/data/pgn/by-player/*"],
+  "include": ["/", "/index.html", "/guide", "/guide/*", "/api/*", "/data/pgn/by-player/*"],
   "exclude": ["/guide/guide.css", "/guide/guide.js", "/guide/copy.js"]
 }

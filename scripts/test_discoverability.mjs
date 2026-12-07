@@ -8,6 +8,8 @@ const db = 'https://chessdb.aigclabs.cc';
 const build = new URL('../dist/site/', import.meta.url);
 const read = path => readFileSync(new URL(path, build), 'utf8');
 const routes = [...read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
+const middlewareRoutes = JSON.parse(read('_routes.json'));
+assert.deepEqual(middlewareRoutes.include, ['/', '/index.html', '/guide', '/guide/*', '/api/*', '/data/pgn/by-player/*']);
 
 for (const url of routes) {
   assert.equal(new URL(url).origin, site);
@@ -49,7 +51,9 @@ try {
     ['https://4chess.cc/?fideID=invalid', `${site}/?fideID=invalid`, 301],
     [`${site}/guide/?lang=zh&v=3`, `${site}/zh/guide/?v=3`, 301],
     [`${site}/guide/`, `${site}/en/guide/`, 301],
-    ['https://4chess-review.pages.dev/en/pgn-analysis/', `${site}/en/pgn-analysis/`, 301]
+    ['https://4chess-review.pages.dev/guide/?lang=zh', `${site}/zh/guide/`, 301],
+    ['https://4chess-review.pages.dev/?fideID=8602980', `${db}/players/fide-8602980`, 301],
+    ['https://4chess-review.pages.dev/?fideID=invalid', `${site}/?fideID=invalid`, 301]
   ]) {
     const response = await request(url);
     assert.equal(response.status, status, url);
@@ -57,10 +61,10 @@ try {
   }
   for (const url of [
     'https://4chess.cc/api/live/channel', 'https://4chess.cc/migrate/', `${site}/?fen=x&event=1533745`,
-    `${site}/?event=wcc2026`, `${site}/?event=1533745&fideID=8602980`
+    `${site}/?event=wcc2026`, `${site}/?event=1533745&fideID=8602980`, 'https://4chess-review.pages.dev/api/live/channel'
   ]) assert.equal(await (await request(url)).text(), 'original Pages route', url);
   assert.match(read('llms.txt'), /Diverge/);
 } finally {
   globalThis.fetch = originalFetch;
 }
-console.log(`PASS discoverability: ${routes.length} sitemap URLs, localized guides, legacy ChessDB links and Pages alias`);
+console.log(`PASS discoverability: ${routes.length} sitemap URLs, localized guides, scoped Functions and legacy ChessDB links`);
